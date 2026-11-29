@@ -1,0 +1,8 @@
+# cli.expand — 引数の [] を直積に開き、組み合わせごとに自分を起動する
+node seek label=対象を探す
+node bracket label=[] を選択肢に分ける
+node cartesian label=組み合わせを作る
+node spawn label=子プロセスで走らせる
+link seek next bracket
+link bracket next cartesian
+link cartesian next spawn

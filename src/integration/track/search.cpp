@@ -232,7 +232,58 @@ bool TextQuery::prefilter(const std::string &data) const {
     return data.find(*needle) != std::string::npos;
 }
 
-// ---------------------------------------------------------------- FileFilter
+// ---------------------------------------------------------------- zstd
+// dsh のセッションは session.v4.jsonl.zstd。伸ばしてから走査する。
+// 伸ばせないときは「読めなかった」として数え、当たらなかったのと混ぜない。
+#if defined(__has_include)
+#  if __has_include(<zstd.h>)
+#    include <zstd.h>
+#    define NX_HAVE_ZSTD 1
+#  endif
+#endif
+
+namespace {
+
+bool ends_with(const std::string &s, const char *suffix) {
+    const size_t n = std::strlen(suffix);
+    return s.size() >= n && s.compare(s.size() - n, n, suffix) == 0;
+}
+
+#ifdef NX_HAVE_ZSTD
+bool zstd_slurp(const std::string &path, std::string *out, long max_bytes) {
+    FILE *f = std::fopen(path.c_str(), "rb");
+    if (!f) return false;
+    ZSTD_DStream *ds = ZSTD_createDStream();
+    bool ok = ds != nullptr;
+    if (ok) {
+        ZSTD_initDStream(ds);
+        std::vector<char> inbuf(ZSTD_DStreamInSize());
+        std::vector<char> outbuf(ZSTD_DStreamOutSize());
+        size_t last = 1;
+        while (ok && last != 0) {
+            const size_t got = std::fread(inbuf.data(), 1, inbuf.size(), f);
+            if (got == 0) break;
+            ZSTD_inBuffer ib{inbuf.data(), got, 0};
+            while (ib.pos < ib.size) {
+                ZSTD_outBuffer ob{outbuf.data(), outbuf.size(), 0};
+                last = ZSTD_decompressStream(ds, &ob, &ib);
+                if (ZSTD_isError(last)) { ok = false; break; }
+                out->append(outbuf.data(), ob.pos);
+                if (max_bytes > 0 && (long)out->size() > max_bytes) { ok = true; last = 0; break; }
+            }
+        }
+        ZSTD_freeDStream(ds);
+    }
+    std::fclose(f);
+    return ok;
+}
+#else
+bool zstd_slurp(const std::string &, std::string *, long) { return false; }
+#endif
+
+}  // namespace
+
+// ---------------------------------------------------------------- FileFilter"
 
 FileFilter::FileFilter(const SeekOptions &o)
     : globs_(split_globs(o.includes)), binary_(o.binary),
@@ -321,18 +372,26 @@ void Searcher::scan_file(const std::string &path, long long deadline_ms) {
         return;
     }
 
-    std::ifstream in(path, std::ios::binary);
-    if (!in) { skipped_stat_++; return; }
-    // 先頭だけ読んでバイナリを判定する。巨大な DB を丸ごと読まない。
-    char headbuf[8000];
-    in.read(headbuf, sizeof headbuf);
-    std::string head(headbuf, (size_t)in.gcount());
-    files_++;
-    if (!filter_.accept_content(head)) { skipped_binary_++; return; }
-    in.clear();
-    in.seekg(0);
-    std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    bytes_read_ += (long long)data.size();
+    std::string data;
+    if (ends_with(path, ".zstd")) {
+        /* 圧縮セッションは伸ばしてから本文として扱う。伸ばせなければ数える。 */
+        if (!zstd_slurp(path, &data, opt_.max_total_bytes)) { skipped_binary_++; return; }
+        files_++;
+        bytes_read_ += (long long)data.size();
+    } else {
+        std::ifstream in(path, std::ios::binary);
+        if (!in) { skipped_stat_++; return; }
+        // 先頭だけ読んでバイナリを判定する。巨大な DB を丸ごと読まない。
+        char headbuf[8000];
+        in.read(headbuf, sizeof headbuf);
+        std::string head(headbuf, (size_t)in.gcount());
+        files_++;
+        if (!filter_.accept_content(head)) { skipped_binary_++; return; }
+        in.clear();
+        in.seekg(0);
+        data.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        bytes_read_ += (long long)data.size();
+    }
     if (!query_.prefilter(data)) return;
 
     std::vector<std::string> lines = split_lines(data);

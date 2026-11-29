@@ -1,0 +1,155 @@
+class algo_algo_fold
+  node spec   par=0 label=左右の端と周期を書く
+  node map    par=0 label=値を 1 周期に畳む
+  node side   par=0 label=上下どちら側かを符号で選ぶ
+  node sign   par=0 label=符号を戻す
+  node check  par=0 label=仕様点を通す
+  node sweep  par=0 label=全域を掃く
+  link spec  next map
+  link map   next side
+  link side  next sign
+  link sign  next check
+  link check next sweep
+
+class algo_algo_fold2
+  node a par=0 label=x
+  node b par=0 label=y
+  node c par=0 label=z
+  link a next b
+  link b next c
+  link a requires c
+
+class cli_expand
+  node seek label=対象を探す
+  node bracket label=[] を選択肢に分ける
+  node cartesian label=組み合わせを作る
+  node spawn label=子プロセスで走らせる
+  link seek next bracket
+  link bracket next cartesian
+  link cartesian next spawn
+
+class pflow_par_matrix
+  node load.a   par=0 label=A を読む
+  node load.b   par=0 label=B を読む
+  node split    par=0 label=行ブロックに分ける
+  node dot      par=8 label=行ブロックごとに積を取る
+  node reduce   par=1 label=部分行列をまとめる
+  node store    par=1 label=C を書く
+  node bench    par=1 label=経過を見る
+  link load.a next split
+  link load.b next split
+  link split  next dot
+  link dot    next reduce
+  link reduce next store
+  link store  next bench
+  link dot    requires bench
+
+class pflow_par_grep
+  node open    par=0 label=根を開く
+  node queue   par=1 label=部分木を配る
+  node worker  par=16 label=部分木ごとに走査
+  node merge   par=1 label=結果を寄せる
+  node report  par=1 label=件数を出す
+  link open  next queue
+  link queue next worker
+  link worker next merge
+  link merge next report
+  link worker requires report
+
+class pflow_par_pipeline
+  node read   par=2 label=読む
+  node map    par=8 label=変換する
+  node filter par=4 label=捨てる
+  node write  par=2 label=書く
+  node meter  par=1 label=流量を見る
+  link read   next map
+  link map    next filter
+  link filter next write
+  link write  next meter
+  link meter  requires read
+
+class pflow_pflow_play
+  node watch.list par=1 label=対象の cpp を並べる
+  node watch.stat par=5 label=対象ごとに mtime と大きさを取る
+  node watch.par  par=5 label=対象ごとに par= を数える
+  node watch.link par=3 label=対象ごとに link の数を数える
+  node watch.diff par=3 label=前回との差を取る
+  node watch.busy par=2 label=変わったものだけ次へ送る
+  node play.tick  par=1 label=1 秒ごとに回す
+  node play.log   par=1 label=差が出たものだけ書く
+  link watch.list next watch.stat
+  link watch.list next watch.par
+  link watch.list next watch.link
+  link watch.stat next watch.diff
+  link watch.diff next watch.busy
+  link watch.busy next play.log
+  link play.tick  next watch.list
+  link play.log   requires play.tick
+
+class run_flow
+  node parse    label=記法を読む
+  node seq      label=&& 直列 (全部通れば成功)
+  node alt      label=|| 代替 (1つ通れば成功)
+  node par      label=並列 (同時に走らせる)
+  node any      label=どれか1つ
+  node all      label=全部
+  node stream   label=行ごとに中継する
+  link parse next seq
+  link seq   next alt
+  link alt   next par
+  link par   requires stream
+  link all   requires seq
+  link any   requires alt
+
+class self_analysis_self_map
+  node roots.scan   par=1 label=node 資産の根を並べる
+  node edge.read   par=6 label=根ごとに link を読む
+  node node.read   par=6 label=根ごとに node 行を読む
+  node graph.build  par=1 label=全体を 1 つのグラフにする
+  node graph.merge  par=1 label=同名ノードを寄せる
+  node graph.check  par=4 label=孤立・環・切れを出す
+  node graph.shape  par=4 label=par の配置を出す
+  node self.show    par=1 label=いまの形を書く
+  link roots.scan next edge.read
+  link roots.scan next node.read
+  link edge.read  next graph.build
+  link node.read  next graph.build
+  link graph.build next graph.merge
+  link graph.merge next graph.check
+  link graph.merge next graph.shape
+  link graph.check next self.show
+  link graph.shape next self.show
+  link self.show requires roots.scan
+
+class self_analysis_self_audit
+  node a.nodes   par=2 label=ノード数と par を数える
+  node a.edges   par=2 label=edge の種類を数える
+  node a.island  par=2 label=孤立を出す
+  node a.width   par=2 label=並列の幅が使われているか出す
+  node a.write   par=1 label=書き込み権限の範囲を出す
+  node a.report  par=1 label=直す所だけ書く
+  link a.nodes  next a.report
+  link a.edges  next a.report
+  link a.island next a.report
+  link a.width  next a.report
+  link a.write  next a.report
+
+class bridge_bridge
+  head  0 par=1
+  bit   0 play.tick   scan
+  bit   1 watch.par   roots.scan
+  bit   2 watch.stat  a.nodes
+  bit   3 watch.link  a.edges
+  bit   4 spec        roots.scan
+  bit   5 seek        play.tick
+  bit   6 open        watch.stat
+  bit   7 load.a      br.list
+  bit   8 a           spec
+  bit   9 parse       seek
+  bit  10 any         parse
+  bit  11 all         any
+  bit  12 load.b      load.a
+  bit  13 br.sum      a.write
+  sort  0 0 1
+  sort  1 2 3
+  list  0 1 2 3 4 5 6 7 8 9 10 11 12 13

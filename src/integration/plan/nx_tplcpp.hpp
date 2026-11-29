@@ -115,6 +115,9 @@ int nx_tplcpp_svg(const nx_tpl_graph_t *g, const char *path, FILE *out);
 /* 学習: グラフ単位で分岐の成否を記録する (nx_strategy の有界記憶を使う)。 */
 int nx_tplcpp_record(const nx_tpl_graph_t *g, const char *branch, int ok, FILE *out);
 
+/* 構成から cpp の骨組みを吐く。0=成功。 */
+int nx_tplcpp_emit_cpp(const nx_tpl_graph_t *g, FILE *out);
+
 /* 既定のテンプレート置き場 (~/.neodax/templates)。 */
 const char *nx_tplcpp_default_dir(void);
 

@@ -1,0 +1,19 @@
+# self.map — neodax 自身の node 群を 1 枚に集める
+node roots.scan   par=1 label=node 資産の根を並べる
+node edge.read   par=6 label=根ごとに link を読む
+node node.read   par=6 label=根ごとに node 行を読む
+node graph.build  par=1 label=全体を 1 つのグラフにする
+node graph.merge  par=1 label=同名ノードを寄せる
+node graph.check  par=4 label=孤立・環・切れを出す
+node graph.shape  par=4 label=par の配置を出す
+node self.show    par=1 label=いまの形を書く
+link roots.scan next edge.read
+link roots.scan next node.read
+link edge.read  next graph.build
+link node.read  next graph.build
+link graph.build next graph.merge
+link graph.merge next graph.check
+link graph.merge next graph.shape
+link graph.check next self.show
+link graph.shape next self.show
+link self.show requires roots.scan

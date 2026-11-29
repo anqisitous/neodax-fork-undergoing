@@ -1,0 +1,12 @@
+# algo.fold — 折り返しの設計を neodax と詰めるための一般ノード
+node spec   par=0 label=左右の端と周期を書く
+node map    par=0 label=値を 1 周期に畳む
+node side   par=0 label=上下どちら側かを符号で選ぶ
+node sign   par=0 label=符号を戻す
+node check  par=0 label=仕様点を通す
+node sweep  par=0 label=全域を掃く
+link spec  next map
+link map   next side
+link side  next sign
+link sign  next check
+link check next sweep

@@ -461,30 +461,34 @@ static void kill_tree(pid_t pid) {
 static int probe_alive(const std::string &exe, int ms) {
     if (exe.empty() || ms <= 0) return 0;
     if (ms > 60000) ms = 60000;   /* 待ちすぎない上限 */
+    const char *argv[2] = { exe.c_str(), NULL };
+    int rc = 0;
+    return nx_run_and_reap(argv, -1, ms, &rc) != 0 ? 1 : 0;
+}
+
+extern "C" int nx_run_and_reap(const char *const argv[], int fd_in, int wait_ms, int *rc_out) {
+    if (!argv || !argv[0]) return 1;
     pid_t pid = fork();
-    if (pid < 0) return 0;
+    if (pid < 0) return 1;
     if (pid == 0) {
-        /* 自分のプロセスグループを作る。これで kill(-pgid) が全体に届く。 */
         setpgid(0, 0);
-        int devnull = open("/dev/null", O_WRONLY);
-        if (devnull >= 0) { dup2(devnull, 1); dup2(devnull, 2); }
-        execl(exe.c_str(), exe.c_str(), (char *)NULL);
+        if (fd_in >= 0) { dup2(fd_in, STDIN_FILENO); }
+        execv(argv[0], (char *const *)argv);
         _exit(127);
     }
-    setpgid(pid, pid);   /* 親側でも設定 (競合回避) */
-
-    int alive = 1, waited = 0;
-    while (waited < ms) {
-        usleep(100 * 1000);
-        waited += 100;
-        int st = 0;
-        pid_t r = waitpid(pid, &st, WNOHANG);
-        if (r == pid) { alive = 0; break; }   /* 先に終了 = 失敗 */
-        if (r < 0) break;
+    setpgid(pid, pid);
+    int status = 0, ok = 1, waited = 0;
+    for (;;) {
+        pid_t r = waitpid(pid, &status, WNOHANG);
+        if (r == pid) break;
+        if (r < 0) { ok = 0; break; }
+        if (waited >= wait_ms) { ok = 0; break; }   /* 待ち時間が決まらない -> すぐ落とす */
+        usleep(10 * 1000);
+        waited += 10;
     }
-    /* 生存でも終了済でも、残った子プロセスを巻き込んで必ず落とす。 */
-    kill_tree(pid);
-    return alive;
+    kill_tree(pid);   /* 正常でも異常でも必ず根こそぎ */
+    if (rc_out) *rc_out = ok && WIFEXITED(status) ? WEXITSTATUS(status) : 2;
+    return ok ? 0 : 1;
 }
 
 extern "C" int nx_strategy_search(const char *app, const char *symbol, int apply,

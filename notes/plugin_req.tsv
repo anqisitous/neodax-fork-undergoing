@@ -1,0 +1,7 @@
+layer	key	value
+req	FoldMix	size=32768	sign=split	trigger=over
+req	Gain	0..2	default=1
+req	Mix	0..1	default=1
+req	IO	stereo	in_place=no
+data	in	0 1 2 3
+rule	fold	abs	sign	fmod	blend

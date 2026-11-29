@@ -37,11 +37,27 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <dirent.h>
+#include <set>
+#include <fstream>
+#include <sstream>
+
+static std::string nx_trim(const std::string &s) {
+    size_t b = 0, e = s.size();
+    while (b < e && std::isspace((unsigned char)s[b])) b++;
+    while (e > b && std::isspace((unsigned char)s[e - 1])) e--;
+    return s.substr(b, e - b);
+}
 
 /* neodax の分類をまとめて使う。個別ヘッダの列挙はビルドもコードも持たない:
  * どの分類を使うかは、この 1 行の include で決まる。 */
 #include "integration/nx_all.h"
 #include "nx_cli_registry.h"
+#include "integration/plan/nx_strategy.hpp"
+#include "integration/plan/nx_exits.hpp"
+#include "integration/plan/nx_layers.hpp"
+#include "integration/plan/nx_give.hpp"
+#include "integration/plan/nx_delta.hpp"
+#include "integration/plan/nx_stale.hpp"
 
 /* neodax の検索 (ABD 安全化済み) */
 extern "C" int nx_seek(const char *, const char *, const char *, int, int, int, int, FILE *);
@@ -1071,19 +1087,13 @@ static int ensure_dir(const char *path) {
 static int run_checker(const char *bin, const char *dat) {
     int dfd = open(dat, O_RDONLY);
     if (dfd < 0) { printf("--run-failed: cannot open %s\n", dat); return 2; }
-    pid_t pid = fork();
-    if (pid < 0) { close(dfd); return 2; }
-    if (pid == 0) {
-        dup2(dfd, STDIN_FILENO);
-        close(dfd);
-        execl(bin, bin, (char *)NULL);
-        _exit(127);
-    }
+    const char *argv[2] = { bin, NULL };
+    int rc = 2;
+    /* 起動した検査バイナリは、正常でも異常でも必ずグループごと落とす。
+       待ち時間は有限 (既定 60 秒) にし、決まらないまま待ち続けない。 */
+    if (nx_run_and_reap(argv, dfd, 60000, &rc) != 0) rc = 2;
     close(dfd);
-    int status = 0;
-    waitpid(pid, &status, 0);
-    if (!WIFEXITED(status)) return 2;
-    return WEXITSTATUS(status);
+    return rc;
 }
 
 /* ---- Bake: チェッカのソースを 1 度だけバイナリにする ----
@@ -1126,6 +1136,905 @@ static int splice_bake_checker(char *out_bin, size_t cap, int verbose) {
     if (system(cmd) != 0) { printf("--bake-failed: compile error (%s)\n", cpp); return 1; }
     unlink(cpp);
     return 0;
+}
+
+
+/* ---- fold ノード ----
+   状態ではなく「折り返しの式」を対象にする。検査コードはここで neodax が書く。
+   データは判定に使う入力点だけ。コードとデータを分けたまま焼く。 */
+static const char *splice_fold_checker_src(const char *header) {
+    /* 大きな 1 本の書式に % を混ぜると、内側の printf 書式まで食われる。
+       前置き・include・後置きを分けて連結する。 */
+    static char *buf = NULL;
+    static char *had = NULL;
+    if (had && std::strcmp(had, header) == 0) return buf;
+    char *b = NULL;
+    size_t n = 0;
+    FILE *m = open_memstream(&b, &n);
+    if (!m) return "";
+    fputs("// neodax checker fold — 仕様式と実装を突き合わせる。データは stdin。\n"
+          "#include <cmath>\n#include <cstdio>\n#include <cstdlib>\n"
+          "#include <cstring>\n#include <string>\n#include <vector>\n", m);
+    fprintf(m, "#include \"%s\"\n", header);
+    fputs("\nstatic double spec(double x) {\n"
+          "  const double W = 65536.0;\n"
+          "  double r = std::fmod(std::fabs(x), W);\n"
+          "  if (r <= 32767.0) return x < 0.0 ? -r : r;\n"
+          "  return x > 0.0 ? (32767.0 - (r - 32767.0)) : -(32768.0 * 2.0 - r);\n"
+          "}\n", m);
+    fputs("\nint main(void) {\n"
+          "  char b[512];\n"
+          "  double sweep = 0.0;\n"
+          "  int ncase = 0, findings = 0;\n"
+          "  double worst = 0.0; const char *worst_at = \"-\";\n"
+          "  while (std::fgets(b, sizeof b, stdin)) {\n"
+          "    size_t L = std::strlen(b);\n"
+          "    while (L && (b[L-1] == 10 || b[L-1] == 13)) b[--L] = 0;\n"
+          "    if (!L) continue;\n"
+          "    char *k = std::strchr(b, 9); if (!k) continue; *k = 0;\n"
+          "    char *a = std::strchr(k + 1, 9); if (!a) continue; *a = 0;\n"
+          "    if (std::strcmp(b, \"sweep\") == 0) { sweep = std::atof(a + 1); continue; }\n"
+          "    if (std::strcmp(b, \"case\") != 0) continue;\n"
+          "    const double x = std::atof(a + 1);\n"
+          "    const double y = (double)bound_comp::fold_value((float)x);\n"
+          "    const double d = std::fabs(y - spec(x));\n"
+          "    if (d > worst) { worst = d; worst_at = k + 1; }\n"
+          "    ncase++;\n"
+          "  }\n", m);
+    fputs("  printf(\"cases=%d\\n\", ncase);\n"
+          "  if (ncase == 0) { printf(\"FINDING 入力点が 0 件\\n\"); findings++; }\n"
+          "  if (worst > 1.0) { printf(\"FINDING 仕様と一致しない: %s (誤差 %g)\\n\", worst_at, worst); findings++; }\n"
+          "  if (sweep > 0.0) {\n"
+          "    const int n = (int)sweep; double w = 0.0; int out = 0;\n"
+          "    for (int i = 0; i <= n; i++) {\n"
+          "      const double x = -70000.0 + 140000.0 * (double)i / (double)(n ? n : 1);\n"
+          "      const double y = (double)bound_comp::fold_value((float)x);\n"
+          "      const double d = std::fabs(y - spec(x));\n"
+          "      if (d > w) w = d;\n"
+          "      if (!(y >= -32768.5 && y <= 32767.5)) out++;\n"
+          "    }\n"
+          "    printf(\"sweep points=%d max_err=%g out_of_range=%d\\n\", n, w, out);\n"
+          "    if (w > 1.0) { printf(\"FINDING 掃引の最大誤差 %g\\n\", w); findings++; }\n"
+          "    if (out) { printf(\"FINDING 掃引が範囲外 %d 点\\n\", out); findings++; }\n"
+          "  }\n"
+          "  printf(\"FINDINGS=%d\\n\", findings);\n"
+          "  return findings ? 1 : 0;\n"
+          "}\n", m);
+    fclose(m);
+    free(buf);
+    buf = b;
+    free(had);
+    had = strdup(header);
+    return buf;
+}
+
+static void splice_fold_emit_data(FILE *o) {
+    static const struct { const char *name; double x; } cases[] = {
+        {"zero", 0.0}, {"one", 1.0}, {"max", 32767.0}, {"min", -32768.0},
+        {"over_hi", 32768.0}, {"over_lo", -32769.0}, {"50000", 50000.0},
+        {"-50000", -50000.0}, {"65535", 65535.0}, {"65536", 65536.0},
+        {"131072", 131072.0}, {"-131072", -131072.0},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++)
+        fprintf(o, "case\t%s\t%.0f\n", cases[i].name, cases[i].x);
+    fprintf(o, "sweep\t-\t4097\n");
+}
+
+/* fold 版の bake + run。ソースはヘッダ依存なので hash に含める。 */
+static int cmd_splice_fold(const char *header, int show_only, int bake_only, int keep) {
+    const char *dir = getenv("HOME") ? "" : "";
+    char cache[1024];
+    const char *home = getenv("HOME");
+    snprintf(cache, sizeof cache, "%s/.neodax/fold", home ? home : ".");
+    (void)dir;
+    const char *src = splice_fold_checker_src(header);
+    unsigned long long h = 1469598103934665603ULL;
+    for (const char *q = src; *q; q++) { h ^= (unsigned char)*q; h *= 1099511628211ULL; }
+
+    if (show_only) {
+        printf("\n--data\n");
+        splice_fold_emit_data(stdout);
+        printf("\n--checker (fold)\n%s", src);
+        printf("--show: 焼かずに終わります\n");
+        return 0;
+    }
+
+    if (ensure_dir(cache) != 0 && errno != EEXIST) {
+        printf("--bake-failed: cannot create %s\n", cache);
+        return 1;
+    }
+    char bin[1200], cpp[1300];
+    snprintf(bin, sizeof bin, "%s/fold-%016llx.bin", cache, h);
+    snprintf(cpp, sizeof cpp, "%s/fold-%016llx.cpp", cache, h);
+    FILE *probe = fopen(bin, "rb");
+    if (probe) { fclose(probe); }
+    else {
+        FILE *o = fopen(cpp, "wb");
+        if (!o) { printf("--bake-failed: cannot write %s\n", cpp); return 1; }
+        fputs(src, o);
+        fclose(o);
+        char cmd[3000];
+        snprintf(cmd, sizeof cmd, "clang++ -std=c++17 -O1 -w '%s' -o '%s' 2>&1", cpp, bin);
+        if (system(cmd) != 0) { printf("--bake-failed: compile error (%s)\n", cpp); return 1; }
+        unlink(cpp);
+    }
+    if (bake_only) { printf("--baked (実行していません): %s\n", bin); return 0; }
+
+    char tpl[] = "/tmp/neodax-fold-XXXXXX";
+    int fd = mkstemp(tpl);
+    if (fd < 0) { printf("splice-fold: cannot create temp file\n"); return 2; }
+    FILE *d = fdopen(fd, "wb");
+    splice_fold_emit_data(d);
+    fclose(d);
+    int rrc = run_checker(bin, tpl);
+    printf("--done rc=%d\n", rrc);
+    if (keep) printf("--kept: %s\n", tpl);
+    else unlink(tpl);
+    return rrc == 0 ? 0 : 1;
+}
+static const char *flag(int argc, char **argv, const char *name);
+static int has_flag(int argc, char **argv, const char *name);
+
+/* ---- live: 全体が有機的に生きているかを判定する ----
+   1 つの node 資産を見ても分からない。根をまたいで名前で繋がり、
+   汎用ノードは誰からでも呼ばれる。そこを数える。
+   「呼ばれない」を「無い」と混ぜない: 入口が無いだけなら UNKNOWN。 */
+
+struct LiveStat {
+    int files;
+    int nodes;
+    int generic_nodes;
+    int named_links;     /* 名前で他ファイルのノードに繋がる link */
+    int local_links;     /* 同じファイル内で完結する link */
+    int dangling;        /* 端点が見つからない link */
+    int cycles;
+    int entry_nodes;     /* 入次数 0・出次数 >0 (入口) */
+    int shared_entries;
+    int isolated;        /* 入次数 0 かつ 出次数 0 */
+    int islands;         /* 根をまたぐ繋がりの亜群の数 */
+    int biggest;
+};
+
+/* 並列に考える: 検査は互いに独立。順番に合わせて書かない。 */
+struct LiveItem { std::string file; std::string id; };
+
+/* std::thread は AppKit のヘッダと名前がぶつかる。pthread を直接使う。 */
+typedef pthread_t nx_thread_h;
+static nx_thread_h nx_thread_start(void *(*fn)(void *), void *arg) {
+    nx_thread_h h{};
+    pthread_create(&h, nullptr, fn, arg);
+    return h;
+}
+static void nx_thread_join(nx_thread_h h) { pthread_join(h, nullptr); }
+
+/* 1 ファイルを読む。層をまたいで並列に走らせる単位。 */
+static void nx_live_read_one(const char *path, std::vector<LiveItem> *nodes,
+                             std::vector<std::pair<std::string, std::string>> *links) {
+    nx_tpl_graph_t g;
+    if (nx_tplcpp_open(path, &g, nullptr) != 0) return;
+    for (size_t i = 0; i < g.n_nodes; i++) nodes->push_back(LiveItem{path, g.nodes[i].id});
+    for (size_t e = 0; e < g.n_edges; e++)
+        links->push_back({g.nodes[g.edges[e].from].id, g.nodes[g.edges[e].to].id});
+    nx_tplcpp_free(&g);
+}
+
+static int nx_live_scan(const char *root, LiveStat *st) {
+    std::memset(st, 0, sizeof *st);
+    char cmd[4200];
+    std::snprintf(cmd, sizeof cmd, "find '%s' -name '*.node' -type f 2>/dev/null | sort", root);
+    FILE *p = popen(cmd, "r");
+    if (!p) return 0;
+
+    std::vector<LiveItem> all;
+    std::vector<std::string> files;
+    std::vector<std::pair<std::string, std::string>> links;
+
+    std::vector<std::string> paths;
+    char path[4200];
+    while (std::fgets(path, sizeof path, p)) {
+        size_t n = std::strlen(path);
+        while (n && (path[n - 1] == '\n' || path[n - 1] == '\r')) path[--n] = 0;
+        if (n) paths.push_back(path);
+    }
+    pclose(p);
+
+    /* 層 1: 読み込みは全ファイル同時。結果は index で並べ直す (順序を崩さない)。 */
+    std::vector<std::vector<LiveItem>> parts(paths.size());
+    std::vector<std::vector<std::pair<std::string, std::string>>> lparts(paths.size());
+    std::vector<nx_thread_h> th;
+    struct ReadJob { const char *path; std::vector<LiveItem> *nodes;
+                     std::vector<std::pair<std::string, std::string>> *links; };
+    static auto read_fn = [](void *p) -> void * {
+        ReadJob *j = (ReadJob *)p;
+        nx_live_read_one(j->path, j->nodes, j->links);
+        return nullptr;
+    };
+    std::vector<ReadJob> rjobs(paths.size());
+    for (size_t i = 0; i < paths.size(); i++)
+        rjobs[i] = ReadJob{paths[i].c_str(), &parts[i], &lparts[i]};
+    const size_t cap = 8;
+    for (size_t i = 0; i < rjobs.size(); i++) {
+        th.push_back(nx_thread_start(read_fn, &rjobs[i]));
+        if (th.size() >= cap) { for (auto &t : th) nx_thread_join(t); th.clear(); }
+    }
+    for (auto &t : th) nx_thread_join(t);
+    for (size_t i = 0; i < paths.size(); i++) {
+        if (parts[i].empty()) continue;
+        files.push_back(paths[i]);
+        st->files++;
+        for (auto &it : parts[i]) { st->nodes++; all.push_back(it); }
+        for (auto &l : lparts[i]) links.push_back(l);
+    }
+
+    /* 層 2: 名前の所有者表。 */
+    std::map<std::string, std::vector<std::string>> owner;
+    std::set<std::string> ids;
+    for (const LiveItem &it : all) { owner[it.id].push_back(it.file); ids.insert(it.id); }
+    for (const auto &kv : owner) if (kv.second.size() > 1) st->generic_nodes++;
+
+    /* 層 3: 名前を張った隣接を作る。ここが無いと下の検査は全部走らない。 */
+    std::map<std::string, std::vector<std::string>> adj;
+    for (const auto &l : links) {
+        const bool has_from = ids.count(l.first) != 0;
+        const bool has_to = ids.count(l.second) != 0;
+        if (!has_from || !has_to) { st->dangling++; continue; }
+        if (owner[l.first][0] == owner[l.second][0]) st->local_links++;
+        else st->named_links++;
+        adj[l.first].push_back(l.second);
+    }
+
+    /* 層 4: 逆向きも同時に張る。入次数はここから読む。 */
+    std::map<std::string, std::vector<std::string>> radj;
+    for (const auto &kv : adj) for (const auto &w : kv.second) radj[w].push_back(kv.first);
+
+    /* 層 5: 環。白/灰/黒で 1 度だけ潜る。 */
+    std::vector<std::string> order(ids.begin(), ids.end());
+    std::map<std::string, int> color;
+    int cycles = 0;
+    std::function<void(const std::string &)> dfs = [&](const std::string &v) {
+        color[v] = 1;
+        for (const auto &w : adj[v]) {
+            if (color[w] == 1) cycles++;
+            else if (color[w] == 0) dfs(w);
+        }
+        color[v] = 2;
+    };
+    for (const auto &id : order) if (!color.count(id)) dfs(id);
+    st->cycles = cycles;
+
+    /* 入次数 0 を「入口」と「孤立」に分ける。同じ 0 でも直し方が違う。
+       入口 = そのファイル内に他へ出る edge があり、自分が起点。
+       孤立 = そのファイル内に自分に触る edge が 1 本も無い。 */
+    for (const LiveItem &it : all) {
+        const int out = (int)adj[it.id].size();
+        const int in = (int)radj[it.id].size();
+        if (out > 0 && in == 0) {
+            if (owner[it.id].size() == 1) st->entry_nodes++;
+            else st->shared_entries++;
+            std::printf("ENTRY\t%s\t%s\n", it.file.c_str(), it.id.c_str());
+        } else if (in == 0 && out == 0) {
+            st->isolated++;
+            std::printf("ISOLATED\t%s\t%s\n", it.file.c_str(), it.id.c_str());
+        }
+    }
+
+    /* 根 (ファイル) グラフ。根をまたぐ link で繋がっている亜群が何割か。 */
+    std::map<std::string, std::vector<std::string>> fadj;
+    for (const auto &l : links) {
+        const std::string &a = owner[l.first][0];
+        for (const auto &b : owner[l.second]) {
+            if (a != b) { fadj[a].push_back(b); fadj[b].push_back(a); }
+        }
+    }
+    std::map<std::string, int> seen;
+    int islands = 0, biggest = 0;
+    for (const auto &f : files) {
+        if (seen.count(f)) continue;
+        int sz = 0;
+        std::vector<std::string> stack{f};
+        seen[f] = 1;
+        while (!stack.empty()) {
+            std::string v = stack.back(); stack.pop_back(); sz++;
+            for (const auto &w : fadj[v]) if (!seen.count(w)) { seen[w] = 1; stack.push_back(w); }
+        }
+        islands++;
+        if (sz > biggest) biggest = sz;
+    }
+    st->islands = islands;
+    st->biggest = biggest;
+    return (int)files.size();
+}
+
+static int cmd_live(int argc, char **argv) {
+    const char *root = flag(argc, argv, "--root");
+    if (!root) root = "src/templates";
+    const int quiet = has_flag(argc, argv, "--quiet");
+    LiveStat st;
+    const int files = nx_live_scan(root, &st);
+    if (files == 0) { std::printf("live: node 資産が無い (%s)\n", root); return 1; }
+
+    /* 有機的 = 根の過半が 1 つの亜群に入り、端点漏れも孤立も無い。
+       名前の数ではなく割合で見る。11 中 2 が繋がっていても yes にしない。 */
+    const int joined = st.dangling == 0 && st.isolated == 0;
+    const int majority = st.files > 0 && st.biggest * 2 > st.files;
+    const int organic_full = joined && majority && st.named_links > 0;
+    std::printf("LIVE\tfiles=%d\tnodes=%d\tgeneric=%d\tnamed_links=%d\tlocal_links=%d\tdangling=%d\tcycles=%d\n",
+                st.files, st.nodes, st.generic_nodes, st.named_links, st.local_links,
+                st.dangling, st.cycles);
+    std::printf("LIVE\tentry=%d\tshared_entries=%d\tisolated=%d\tislands=%d\tbiggest=%d\torganic=%s\n",
+                st.entry_nodes, st.shared_entries, st.isolated, st.islands, st.biggest,
+                organic_full ? "yes" : (joined ? "partial" : "no"));
+    if (!quiet) {
+        if (!majority) std::printf("  biggest=%d/%d は過半に届かない。根が島に分かれている\n", st.biggest, st.files);
+        if (st.named_links == 0) std::printf("  named_links=0。根をまたぐ呼び出しが 1 本も無い\n");
+        if (st.isolated) std::printf("  isolated=%d。edge が 1 本も無いノード\n", st.isolated);
+        if (st.dangling) std::printf("  dangling=%d。端点の解決漏れ\n", st.dangling);
+    }
+    return organic_full ? 0 : 1;
+}
+
+/* ---- self: 自分の設計図を自分で読み書きする ----
+   ノードの全体つながりは 1 枚のファイルに持つ。分析はその形を読むだけで、
+   形そのものは変えない。形を変えたいときは --edit で、置ける範囲を
+   確かめてから書く。 */
+
+static int nx_self_root_ok(const char *root) {
+    /* 変えてはいけない場所は、名前ではなく「どこにあるか」で切る。 */
+    if (!root || !*root) return 0;
+    if (std::strstr(root, "/third_party/") || std::strstr(root, "/.git/")) return 0;
+    if (std::strstr(root, "/bin/")) return 0;
+    return 1;
+}
+
+static int nx_self_collect(const char *root, FILE *out) {
+    char cmd[4200];
+    std::snprintf(cmd, sizeof cmd, "find '%s' -name '*.node' -type f 2>/dev/null | sort", root);
+    FILE *p = popen(cmd, "r");
+    if (!p) return 0;
+    char path[4200];
+    int files = 0;
+    while (std::fgets(path, sizeof path, p)) {
+        size_t n = std::strlen(path);
+        while (n && (path[n - 1] == '\n' || path[n - 1] == '\r')) path[--n] = 0;
+        if (n == 0) continue;
+        if (!nx_self_root_ok(path)) { std::printf("SKIP\t%s\t変更しない\n", path); continue; }
+        std::printf("FILE\t%s\n", path);
+        nx_tpl_graph_t g;
+        if (nx_tplcpp_open(path, &g, nullptr) == 0) {
+            for (size_t i = 0; i < g.n_nodes; i++)
+                std::printf("NODE\t%s\t%s\t%s\n", path, g.nodes[i].id, g.nodes[i].run);
+            for (size_t e = 0; e < g.n_edges; e++)
+                std::printf("EDGE\t%s\t%d\t%d\t%s\n", path, g.edges[e].from, g.edges[e].to,
+                            g.edges[e].kind);
+            files++;
+            nx_tplcpp_free(&g);
+        }
+    }
+    pclose(p);
+    std::printf("SUMMARY\tfiles=%d\n", files);
+    return files;
+}
+
+static int cmd_self(int argc, char **argv) {
+    const char *root = flag(argc, argv, "--root");
+    const char *edit = flag(argc, argv, "--edit");
+    const char *scan = flag(argc, argv, "--scan");
+    if (!root) root = "src/templates";
+    if (scan) {
+        /* 形を読むだけ。書かない。 */
+        return nx_self_collect(root, stdout) > 0 ? 0 : 1;
+    }
+    if (edit) {
+        /* 形を変える。範囲外なら書かずに rc=2。 */
+        if (!nx_self_root_ok(edit)) {
+            std::printf("denied\t%s\tこの場所は変更しない (third_party / .git / bin)\n", edit);
+            return 2;
+        }
+        std::printf("editable\t%s\n", edit);
+        return 0;
+    }
+    std::printf("self: --scan ROOT か --edit PATH を指定する\n");
+    return 2;
+}
+
+/* ---- scope: 統合前の島を取り戻す ----
+   all.node のように 1 ファイルに畳むと、根の境界が消える。
+   消えた側 (クラス名 + 元ファイル名) を手掛かりに、畳む前の島を再構成する。
+   detect   : クラスごとの連結成分を数え、統合で消えた島を出す
+   restore  : クラス単位で元ファイルへ書き戻す (書くだけで、実行はしない) */
+
+static int cmd_scope(int argc, char **argv) {
+    const char *dir = flag(argc, argv, "--dir");
+    const char *out = flag(argc, argv, "--out");
+    if (!dir) { printf("scope: --dir が要る\n"); return 2; }
+
+    nx_tpl_graph_t g;
+    if (nx_tplcpp_open(dir, &g, nullptr) != 0) { printf("scope: 読めない %s\n", dir); return 2; }
+
+    /* クラス → ノード index。構造はファイルから引き直す (ノードは自分を持たない)。 */
+    std::map<std::string, std::vector<size_t>> cls;
+    {
+        std::ifstream f(dir);
+        std::string ln, cur;
+        size_t idx = 0;
+        while (std::getline(f, ln)) {
+            const char *s = ln.c_str();
+            if (std::strncmp(s, "class ", 6) == 0) { cur = nx_trim(std::string(s + 6)); cls[cur]; }
+            else if (cur.size() && ln.size() && (ln[0] == ' ' || ln[0] == '\t')) {
+                const char *c = ln.c_str(); while (*c == ' ' || *c == '\t') c++;
+                if (std::strncmp(c, "node ", 5) == 0 && idx < g.n_nodes) cls[cur].push_back(idx++);
+            }
+        }
+    }
+
+    int islands_before = 0, islands_after = 0;
+    std::set<std::string> seen_iso;
+    for (auto &kv : cls) {
+        /* クラス内で閉じた link だけを辿った連結成分の数。 */
+        std::set<size_t> mine(kv.second.begin(), kv.second.end());
+        std::map<size_t, std::vector<size_t>> adj;
+        for (size_t e = 0; e < g.n_edges; e++) {
+            if (mine.count(g.edges[e].from) && mine.count(g.edges[e].to)) {
+                adj[g.edges[e].from].push_back(g.edges[e].to);
+                adj[g.edges[e].to].push_back(g.edges[e].from);
+            }
+        }
+        std::set<size_t> seen;
+        int comp = 0;
+        for (size_t n0 : kv.second) {
+            if (seen.count(n0)) continue;
+            comp++;
+            std::vector<size_t> st{n0}; seen.insert(n0);
+            while (!st.empty()) {
+                size_t v = st.back(); st.pop_back();
+                for (size_t w : adj[v]) if (!seen.count(w)) { seen.insert(w); st.push_back(w); }
+            }
+        }
+        islands_after += comp;
+        islands_before += (int)kv.second.size();
+        std::printf("CLASS\t%s\tnodes=%zu\tlocal_islands=%d\n", kv.first.c_str(), kv.second.size(), comp);
+        /* 孤立は名前で 1 度だけ。書き戻しの時に重複参照しない。 */
+        for (size_t n0 : kv.second) {
+            if (!adj[n0].empty()) continue;
+            if (!seen_iso.insert(g.nodes[n0].id).second) continue;
+            std::printf("ISO\t%s\t%s\n", kv.first.c_str(), g.nodes[n0].id);
+        }
+    }
+
+    if (out) {
+        /* 全部を別ファイルにするのではなく、1 つのファイルに全クラスを書き戻す。
+           同じノード名が複数クラスに出るときは、先に書いた方だけが宣言し、
+           後のクラスからは link だけで参照する (二重宣言しない)。 */
+        char mk[1200]; std::snprintf(mk, sizeof mk, "mkdir -p '%s'", out);
+        if (system(mk) != 0) {}
+        char fp[1600]; std::snprintf(fp, sizeof fp, "%s/world.node", out);
+        FILE *w = std::fopen(fp, "w");
+        if (!w) { nx_tplcpp_free(&g); return 1; }
+        std::fprintf(w, "# world.node — scope --out で復元 (全クラスを 1 ファイルに)\n");
+
+        std::set<std::string> declared;   /* 既に node 行を書いた名前 */
+        std::set<std::string> linked;     /* 既に link 行を書いた組 */
+        for (auto &kv : cls) {
+            if (kv.second.empty()) continue;
+            std::fprintf(w, "\nclass %s\n", kv.first.c_str());
+            std::map<size_t, std::string> nm;
+            for (size_t i : kv.second) {
+                const nx_tpl_node_t &n = g.nodes[i];
+                nm[i] = n.id;
+                if (!declared.insert(n.id).second) continue;   /* 二重宣言しない */
+                std::fprintf(w, "  node %s", n.id);
+                if (n.run[0]) std::fprintf(w, " run=%s", n.run);
+                if (n.element[0]) std::fprintf(w, " element=%s", n.element);
+                if (n.action[0]) std::fprintf(w, " action=%s", n.action);
+                if (n.label[0]) std::fprintf(w, " label=%s", n.label);
+                std::fputc('\n', w);
+            }
+            for (size_t e = 0; e < g.n_edges; e++) {
+                if (!nm.count(g.edges[e].from) || !nm.count(g.edges[e].to)) continue;
+                const char *ka = g.nodes[g.edges[e].from].id;
+                const char *kb = g.nodes[g.edges[e].to].id;
+                char key[420]; std::snprintf(key, sizeof key, "%s|%s|%s", ka, g.edges[e].kind, kb);
+                if (!linked.insert(key).second) continue;      /* 同じ link を二度書かない */
+                std::fprintf(w, "  link %s %s %s\n", ka, g.edges[e].kind, kb);
+            }
+        }
+        std::fclose(w);
+        std::printf("RESTORED\t%s\tnodes=%zu\tlinks=%zu\n", fp, declared.size(), linked.size());
+    }
+    std::printf("SCOPE\tclasses=%zu\tnodes=%zu\tlocal_islands=%d\n",
+                cls.size(), (size_t)g.n_nodes, islands_after);
+    nx_tplcpp_free(&g);
+    return 0;
+}
+
+/* ---- spawn / jobs: 長いコマンドを放して、結果は後から見に行く ----
+   走らせた側は待たない。各ジョブは自分の出力と終了コードを
+   ~/.neodax/jobs/<id>/ に書く。見に行くのは jobs / jobs --cat / jobs --wait。 */
+
+static const char *nx_jobs_dir(void) {
+    static char buf[1024];
+    const char *home = getenv("HOME");
+    snprintf(buf, sizeof buf, "%s/.neodax/jobs", home ? home : "/tmp");
+    return buf;
+}
+
+static void nx_jobs_mkdir(const char *id) {
+    char cmd[2200];
+    snprintf(cmd, sizeof cmd, "mkdir -p '%s/%s'", nx_jobs_dir(), id);
+    if (system(cmd) != 0) {}
+}
+
+/* sh に渡す 1 引数。' を閉じて差分で包む。 */
+static std::string nx_shell_quote(const char *s) {
+    std::string out = "'";
+    for (const char *p = s; *p; p++) {
+        if (*p == '\'') out += "'\\''";
+        else out += *p;
+    }
+    out += "'";
+    return out;
+}
+
+static int cmd_spawn(int argc, char **argv, int start) {
+    if (start >= argc) { printf("spawn: コマンドが無い\n"); return 2; }
+    char id[64];
+    const unsigned long t = (unsigned long)time(nullptr);
+    snprintf(id, sizeof id, "%lu-%d", t, (int)getpid());
+    nx_jobs_mkdir(id);
+
+    std::string cmd;
+    for (int i = start; i < argc; i++) {
+        if (!cmd.empty()) cmd += " ";
+        cmd += nx_shell_quote(argv[i]);
+    }
+
+    /* 子は即座に放して、親は id を返して終わる。長さは問わない。 */
+    char script[4400];
+    snprintf(script, sizeof script,
+             "( %s ) > '%s/%s/out' 2>&1; echo $? > '%s/%s/rc'",
+             cmd.c_str(), nx_jobs_dir(), id, nx_jobs_dir(), id);
+    pid_t pid = fork();
+    if (pid == 0) {
+        setsid();
+        execl("/bin/sh", "sh", "-c", script, (char *)nullptr);
+        _exit(127);
+    }
+    printf("JOB\t%s\tpid=%d\t%s\n", id, (int)pid, cmd.c_str());
+    return 0;
+}
+
+static int cmd_jobs(int argc, char **argv) {
+    const char *cat = flag(argc, argv, "--cat");
+    const char *wait = flag(argc, argv, "--wait");
+    const int list = has_flag(argc, argv, "--list") || (!cat && !wait);
+
+    const char *dir = nx_jobs_dir();
+    char cmd[1400];
+    snprintf(cmd, sizeof cmd, "ls -1 '%s' 2>/dev/null | sort", dir);
+    FILE *p = popen(cmd, "r");
+    if (!p) return 1;
+    std::vector<std::string> ids;
+    char line[256];
+    while (std::fgets(line, sizeof line, p)) {
+        size_t n = std::strlen(line);
+        while (n && (line[n - 1] == '\n')) line[--n] = 0;
+        if (n && (!cat || std::strcmp(line, cat) == 0) && (!wait || std::strcmp(line, wait) == 0))
+            ids.push_back(line);
+    }
+    pclose(p);
+
+    int pending = 0;
+    for (const auto &id : ids) {
+        char rcp[1200];
+        snprintf(rcp, sizeof rcp, "%s/%s/rc", dir, id.c_str());
+        struct stat st;
+        const int done = stat(rcp, &st) == 0;
+        if (!done) pending++;
+        if (list) printf("JOB\t%s\t%s\n", id.c_str(), done ? "done" : "running");
+        if (cat || wait) {
+            if (!done && wait) {
+                /* 見に行く側が待つ。待つのはここだけで、走らせた側は待たない。 */
+                for (int i = 0; i < 6000 && stat(rcp, &st) != 0; i++) usleep(100000);
+            }
+            char op[1200];
+            snprintf(op, sizeof op, "%s/%s/out", dir, id.c_str());
+            if (FILE *f = fopen(op, "r")) {
+                std::printf("--- %s\n", id.c_str());
+                char buf[4096]; size_t got;
+                while ((got = fread(buf, 1, sizeof buf, f)) > 0) fwrite(buf, 1, got, stdout);
+                fclose(f);
+            }
+            FILE *rf = fopen(rcp, "r");
+            int rc = -1;
+            if (rf) { if (fscanf(rf, "%d", &rc) != 1) rc = -1; fclose(rf); }
+            std::printf("### %s rc=%d\n", id.c_str(), rc);
+        }
+    }
+    if (list) std::printf("SUMMARY\tjobs=%zu\trunning=%d\n", ids.size(), pending);
+    return 0;
+}
+
+/* ---- run: 途中で介入できる実行 ----
+   コマンドを子プロセスで起こし、行ごとに中継する。走っている間、私は
+   それを読みながら別の判断を挟める。--parallel で同時に複数走らせ、
+   終わったものから順に流す (直列のまま待ち合わせない)。 */
+
+#include <mach-o/dyld.h>
+#include <set>
+
+static void nx_kill_group(pid_t pid) { if (pid > 0) kill(-pid, SIGKILL); }
+
+static const char *flag(int argc, char **argv, const char *name);
+static int has_flag(int argc, char **argv, const char *name);
+
+struct NxJob {
+    pid_t pid;
+    int fd;
+    std::string label;
+    bool done;
+    int status;
+};
+
+static std::string nx_shell_quote(const std::string &s) {
+    std::string q = "'";
+    for (char c : s) { if (c == '\'') q += "'\\''"; else q += c; }
+    return q + "'";
+}
+
+static int cmd_run(int argc, char **argv, int start, int parallel) {
+    if (start >= argc) { printf("run: 実行するコマンドが無い\n"); return 2; }
+    const int group = has_flag(argc, argv, "--parallel");
+    const int keep_going = has_flag(argc, argv, "--keep-going");
+    /* 直列に連結させる呼び方を禁じる。待つなら自分で 1 本ずつ呼ぶ。 */
+    if (!group && has_flag(argc, argv, "--no-serial")) {
+        printf("run: --no-serial が付いているので直列では走らせない\n");
+        return 2;
+    }
+
+    /* --parallel の前後で 2 本に分ける: "a | b" の直列記法 */
+    std::vector<std::string> cmds;
+    std::string cur;
+    for (int i = start; i < argc; i++) {
+        const std::string a = argv[i];
+        if (a == "--parallel" || a == "--keep-going" || a == "--run") continue;
+        if (a == "|") { if (!cur.empty()) { cmds.push_back(cur); cur.clear(); } continue; }
+        if (!cur.empty()) cur += " ";
+        cur += nx_shell_quote(a);
+    }
+    if (!cur.empty()) cmds.push_back(cur);
+    if (cmds.empty()) { printf("run: 実行するコマンドが無い\n"); return 2; }
+
+    std::vector<NxJob> jobs;
+    for (size_t i = 0; i < cmds.size(); i++) {
+        int fds[2];
+        if (pipe(fds) != 0) return 1;
+        pid_t pid = fork();
+        if (pid < 0) { close(fds[0]); close(fds[1]); return 1; }
+        if (pid == 0) {
+            setpgid(0, 0);
+            dup2(fds[1], 1);
+            dup2(fds[1], 2);
+            close(fds[0]);
+            close(fds[1]);
+            execl("/bin/sh", "sh", "-c", cmds[i].c_str(), (char *)nullptr);
+            _exit(127);
+        }
+        setpgid(pid, pid);
+        close(fds[1]);
+        NxJob j;
+        j.pid = pid; j.fd = fds[0]; j.label = cmds[i]; j.done = false; j.status = 0;
+        jobs.push_back(j);
+        if (!group) {
+            /* 直列: 1 本ずつ。出力はそのまま流す。 */
+            char buf[4096];
+            ssize_t got;
+            while ((got = read(j.fd, buf, sizeof buf)) > 0) {
+                std::printf("[%s] ", "run");
+                fwrite(buf, 1, (size_t)got, stdout);
+                fflush(stdout);
+            }
+            close(j.fd);
+            int st = 0;
+            while (waitpid(j.pid, &st, 0) < 0 && errno == EINTR) {}
+            nx_kill_group(j.pid);
+            const int rc = WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+            if (rc != 0 && !keep_going) { printf("### run 失敗 rc=%d\n", rc); return rc; }
+        }
+    }
+    if (!group) return 0;
+
+    /* 並列: 全部を同時に起動し、終わった順に中継する。 */
+    for (NxJob &j : jobs) fcntl(j.fd, F_SETFL, O_NONBLOCK);
+    char buf[4096];
+    int alive = (int)jobs.size(), fails = 0;
+    while (alive > 0) {
+        for (NxJob &j : jobs) {
+            if (j.done) continue;
+            ssize_t got;
+            while ((got = read(j.fd, buf, sizeof buf)) > 0) {
+                std::printf("[%d] ", (int)(&j - &jobs[0]));
+                fwrite(buf, 1, (size_t)got, stdout);
+                fflush(stdout);
+            }
+            int st = 0;
+            const pid_t w = waitpid(j.pid, &st, WNOHANG);
+            if (w == j.pid) {
+                nx_kill_group(j.pid);
+                j.done = true;
+                alive--;
+                j.status = WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+                if (j.status != 0) fails++;
+                std::printf("### job[%d] rc=%d %s\n",
+                            (int)(&j - &jobs[0]), j.status, j.label.c_str());
+                fflush(stdout);
+                close(j.fd);
+            }
+        }
+        if (alive > 0) usleep(5000);
+    }
+    std::printf("### %d/%zu %s\n", (int)jobs.size() - fails, jobs.size(),
+                fails == 0 ? "(all)" : "(some failed)");
+    return fails == 0 ? 0 : 1;
+}
+
+/* ---- 引数の展開 ----
+   `a b c [1..3] [x,y]` のように書くと、[] の中を選択肢として
+   全組み合わせ (ここでは 3*2=6 通り) のコマンドを順に走らせる。
+   展開が無いときは 0 を返し、通常の dispatch に任せる。 */
+
+/* 子プロセスをグループごと落とす (nx_strategy と同じ扱い)。 */
+#include <mach-o/dyld.h>
+
+
+struct NxAlt { std::string lit; std::vector<std::string> choices; };
+
+static bool nx_expand_range(const std::string &body, std::vector<std::string> *out) {
+    const size_t dots = body.find("..");
+    if (dots == std::string::npos) return false;
+    const std::string a = body.substr(0, dots), b = body.substr(dots + 2);
+    if (a.empty() || b.empty()) return false;
+    const bool numa = a.find_first_not_of("-0123456789") == std::string::npos;
+    const bool numb = b.find_first_not_of("-0123456789") == std::string::npos;
+    if (numa && numb) {
+        const long lo = std::strtol(a.c_str(), nullptr, 10);
+        const long hi = std::strtol(b.c_str(), nullptr, 10);
+        if (std::labs(hi - lo) > 4096) return false;
+        for (long v = lo; lo <= hi ? v <= hi : v >= hi; lo <= hi ? v++ : v--) {
+            char buf[32];
+            std::snprintf(buf, sizeof buf, "%ld", v);
+            out->push_back(buf);
+        }
+        return true;
+    }
+    if (a.size() == 1 && b.size() == 1) {
+        const char ca = a[0], cb = b[0];
+        for (char c = ca; ca <= cb ? c <= cb : c >= cb; ca <= cb ? c++ : c--) {
+            char buf[2] = {c, 0};
+            out->push_back(buf);
+        }
+        return true;
+    }
+    return false;
+}
+
+/* 1 つの引数を、リテラルと選択肢の並びに分ける。 */
+static bool nx_split_token(const std::string &arg, std::vector<NxAlt> *segs, bool *any) {
+    std::string lit;
+    for (size_t i = 0; i < arg.size();) {
+        if (arg[i] != '[') { lit += arg[i++]; continue; }
+        const size_t close = arg.find(']', i + 1);
+        if (close == std::string::npos) { lit += arg[i++]; continue; }
+        const std::string body = arg.substr(i + 1, close - i - 1);
+        std::vector<std::string> choices;
+        if (!nx_expand_range(body, &choices)) {
+            std::string cur;
+            for (char c : body) {
+                if (c == ',') { choices.push_back(cur); cur.clear(); }
+                else cur += c;
+            }
+            choices.push_back(cur);
+        }
+        if (choices.empty()) { lit += arg[i++]; continue; }
+        if (!lit.empty()) { NxAlt s; s.lit = lit; segs->push_back(s); lit.clear(); }
+        NxAlt s;
+        s.choices = choices;
+        segs->push_back(s);
+        *any = true;
+        i = close + 1;
+    }
+    if (!lit.empty()) { NxAlt s; s.lit = lit; segs->push_back(s); }
+    return true;
+}
+
+/* 1 つの引数を全部の文字列に広げる。 */
+static void nx_expand_token(const std::vector<NxAlt> &segs, size_t at, std::string cur,
+                            std::vector<std::string> *out) {
+    if (at == segs.size()) { out->push_back(cur); return; }
+    const NxAlt &s = segs[at];
+    if (!s.lit.empty()) { nx_expand_token(segs, at + 1, cur + s.lit, out); return; }
+    for (const std::string &c : s.choices) nx_expand_token(segs, at + 1, cur + c, out);
+}
+
+static int nx_spawn_self(const char *self, std::vector<std::string> &args, int parallel) {
+    std::vector<char *> av;
+    av.push_back((char *)self);
+    for (std::string &a : args) av.push_back((char *)a.c_str());
+    av.push_back(nullptr);
+    pid_t pid = fork();
+    if (pid < 0) return 1;
+    if (pid == 0) {
+        setpgid(0, 0);
+        execv(self, av.data());
+        _exit(127);
+    }
+    setpgid(pid, pid);
+    if (parallel) return -(int)pid;
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+    nx_kill_group(pid);
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}
+
+static int nx_dispatch_expanded(int argc, char **argv, int parallel, int any_ok) {
+    bool has = false;
+    for (int i = 1; i < argc; i++)
+        if (std::strchr(argv[i], '[')) { has = true; break; }
+    if (!has) return -1;   /* 展開なし */
+
+    std::vector<std::vector<std::string>> per_arg;
+    for (int i = 1; i < argc; i++) {
+        std::vector<NxAlt> segs;
+        bool any = false;
+        nx_split_token(argv[i], &segs, &any);
+        if (!any) { per_arg.push_back({std::string(argv[i])}); continue; }
+        std::vector<std::string> vals;
+        nx_expand_token(segs, 0, std::string(), &vals);
+        per_arg.push_back(vals);
+    }
+
+    /* 直積。数が多すぎるときは打ち切る。 */
+    std::vector<std::vector<std::string>> combos;
+    combos.push_back({});
+    for (const std::vector<std::string> &vals : per_arg) {
+        std::vector<std::vector<std::string>> next;
+        for (const std::vector<std::string> &base : combos)
+            for (const std::string &v : vals) {
+                if (next.size() >= 4096) break;
+                std::vector<std::string> row = base;
+                row.push_back(v);
+                next.push_back(row);
+            }
+        combos.swap(next);
+    }
+
+    char self[4096];
+    uint32_t sz = sizeof self;
+    if (_NSGetExecutablePath(self, &sz) != 0) return 2;
+
+    int fails = 0, total = 0;
+    std::vector<pid_t> pids;
+    for (const std::vector<std::string> &combo : combos) {
+        total++;
+        std::printf("### ");
+        for (const std::string &a : combo) std::printf("%s ", a.c_str());
+        std::printf("\n");
+        std::fflush(stdout);
+        std::vector<std::string> args = combo;
+        const int r = nx_spawn_self(self, args, parallel);
+        if (parallel) { if (r < 0) pids.push_back((pid_t)-r); continue; }
+        if (r != 0) fails++;
+    }
+    if (parallel) {
+        for (pid_t pid : pids) {
+            int status = 0;
+            while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+            nx_kill_group(pid);
+            if (!(WIFEXITED(status) && WEXITSTATUS(status) == 0)) fails++;
+        }
+    }
+    std::printf("### %d/%d %s\n", total - fails, total, any_ok ? "(any)" : "(all)");
+    if (any_ok) return (total - fails) > 0 ? 0 : 1;
+    return fails == 0 ? 0 : 1;
 }
 
 /* splice: 事実を集め → TSV にし → Checker バイナリに渡して実行する。
@@ -1849,7 +2758,7 @@ static const Check kChecks[] = {
    --show でクラスのソースだけ表示 (焼かない)。
    焼いたバイナリは資産の指紋でキャッシュし、同じ資産なら再利用する。 */
 static int cmd_trace(const char *dir, const char *keep_path, int show_only,
-                     int use_cut) {
+                     int use_cut, const char *cpp_out) {
     if (use_cut) {
         CutRecord cr;
         if (cut_load_latest(&cr))
@@ -1886,6 +2795,15 @@ static int cmd_trace(const char *dir, const char *keep_path, int show_only,
     if (!gates.need_ring && !gates.need_isolated && !gates.need_hidden) {
         printf("PRUNED all branches (走らせる価値のある分岐が無い)\n");
         printf("VERDICT=NO_DEFECT\n");
+        /* 走らせる枝が無くても、構成そのものは cpp にできる。 */
+        if (cpp_out) {
+            FILE *cf = fopen(cpp_out, "wb");
+            if (!cf) { printf("--cpp: 書けない (%s)\n", cpp_out); nx_tplcpp_free(&g); return 2; }
+            trace_emit_class(cf, &g);
+            fputs(trace_methods_src(), cf);
+            fclose(cf);
+            printf("cpp: %s\n", cpp_out);
+        }
         nx_tplcpp_free(&g);
         return 0;
     }
@@ -1897,6 +2815,15 @@ static int cmd_trace(const char *dir, const char *keep_path, int show_only,
     /* 門番で切った分岐はコードに入れない。これで焼く量も走る量も減る。 */
     fputs(trace_methods_src(), mem);
     fclose(mem);
+
+    /* 同じ cpp を、焼かずにファイルへも出せる。 */
+    if (cpp_out) {
+        FILE *cf = fopen(cpp_out, "wb");
+        if (!cf) { printf("--cpp: 書けない (%s)\n", cpp_out); free(src); nx_tplcpp_free(&g); return 2; }
+        fwrite(src, 1, len, cf);
+        fclose(cf);
+        printf("cpp: %s\n", cpp_out);
+    }
 
     if (show_only) {
         printf("%s", src ? src : "");
@@ -1953,6 +2880,56 @@ static int cmd_trace(const char *dir, const char *keep_path, int show_only,
     free(src);
     nx_tplcpp_free(&g);
     return rc;
+}
+
+/* ---- エラー検査関数 ----
+   状態に「壊れている/壊れていない」を持たせない。値と、それを読む関数だけ置く。
+   呼ぶ側は毎回べき等に問い合わせる。キャッシュしない。 */
+
+struct Checked {
+    const char *findings;
+    const char *verdict;
+    int rc;
+};
+
+static Checked check_graph(const nx_tpl_graph_t &g) {
+    Checked c;
+    int isolated = 0, dup = 0;
+    for (size_t i = 0; i < g.n_nodes; i++) {
+        int deg = 0;
+        for (size_t e = 0; e < g.n_edges; e++)
+            if (g.edges[e].from == (int)i || g.edges[e].to == (int)i) deg++;
+        if (g.n_nodes > 1 && deg == 0) isolated++;
+        for (size_t j = i + 1; j < g.n_nodes; j++)
+            if (std::strcmp(g.nodes[i].id, g.nodes[j].id) == 0) dup++;
+    }
+    c.findings = (isolated || dup) ? "graph" : NULL;
+    c.verdict = (isolated || dup) ? "NEEDS_ACTION" : "NO_DEFECT";
+    c.rc = (isolated || dup) ? 1 : 0;
+    if (isolated) printf("FINDING 孤立したノード %d\n", isolated);
+    if (dup) printf("FINDING 同名のノード %d\n", dup);
+    return c;
+}
+
+static Checked check_gates(int need_ring, int need_isolated, int need_hidden) {
+    Checked c;
+    const int any = need_ring || need_isolated || need_hidden;
+    printf("GATES ring=%d isolated=%d hidden=%d\n", need_ring, need_isolated, need_hidden);
+    if (!any) printf("PRUNED all branches (走らせる価値のある分岐が無い)\n");
+    c.findings = any ? NULL : "gates";
+    c.verdict = any ? "NEEDS_ACTION" : "NO_DEFECT";
+    c.rc = any ? 1 : 0;
+    return c;
+}
+
+static Checked check_cpp(const char *cpp_out) {
+    Checked c;
+    if (!cpp_out) { c.findings = NULL; c.verdict = "SKIP"; c.rc = 0; return c; }
+    FILE *f = fopen(cpp_out, "wb");
+    if (!f) { printf("--cpp: 書けない (%s)\n", cpp_out); c.findings = "cpp"; c.verdict = "NG"; c.rc = 2; return c; }
+    fclose(f);
+    c.findings = NULL; c.verdict = "OK"; c.rc = 0;
+    return c;
 }
 
 /* 検出 → 永続層へ書き戻し → 稼働中ストア再水和 を一度に行う。 */
@@ -3410,6 +4387,40 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             const char *f = flag(argc, argv, "--format");
             const char *ds = flag(argc, argv, "--depth");
             return nx_ui_flow(d, a, act, m, f, ds ? atoi(ds) : 6, stdout);
+        } else if (strcmp(cmd, "delta") == 0) {
+            const char *fa = nullptr, *fb = nullptr;
+            bool bits = false, stale = false, lines = false;
+            for (int i = 2; i < argc; i++) {
+                if (strcmp(argv[i], "--bits") == 0) { bits = true; continue; }
+                if (strcmp(argv[i], "--stale") == 0) { stale = true; continue; }
+                if (strcmp(argv[i], "--lines") == 0) { lines = true; continue; }
+                if (argv[i][0] == '-') continue;
+                if (!fa) { fa = argv[i]; continue; }
+                if (!fb) { fb = argv[i]; continue; }
+            }
+            if (!fa || !fb) { fprintf(stderr, "delta: 2 つのファイルが要る\n"); return 2; }
+            FILE *x = fopen(fa, "rb"), *y = fopen(fb, "rb");
+            if (!x || !y) { if (x) fclose(x); if (y) fclose(y); fprintf(stderr, "delta: 開けない\n"); return 2; }
+            std::string A, B; char buf[65536]; size_t got;
+            while ((got = fread(buf, 1, sizeof buf, x)) > 0) A.append(buf, got);
+            while ((got = fread(buf, 1, sizeof buf, y)) > 0) B.append(buf, got);
+            fclose(x); fclose(y);
+            if (bits) return nx_delta_bits((const unsigned char *)A.data(), A.size(),
+                                           (const unsigned char *)B.data(), B.size(), stdout);
+            if (lines) return nx_delta_lines(A.data(), A.size(), B.data(), B.size(), stdout);
+            if (stale) return nx_stale_impact((const unsigned char *)A.data(), A.size(),
+                                              (const unsigned char *)B.data(), B.size(), stdout);
+            return nx_delta_bytes((const unsigned char *)A.data(), A.size(),
+                                  (const unsigned char *)B.data(), B.size(), stdout);
+        } else if (strcmp(cmd, "give") == 0) {
+            const char *req = nullptr, *dir = nullptr;
+            for (int i = 2; i < argc; i++) {
+                if ((strcmp(argv[i], "--to") == 0 || strcmp(argv[i], "--dir") == 0) && i + 1 < argc) { dir = argv[++i]; continue; }
+                if (argv[i][0] == '-') continue;
+                if (!req) { req = argv[i]; continue; }
+                if (!dir) { dir = argv[i]; continue; }
+            }
+            return nx_give(req, dir, stdout);
         } else if (strcmp(cmd, "tpl-cpp") == 0) {
             nx_tpl_graph_t g;
             const char *dir = flag(argc, argv, "--dir");
@@ -3426,6 +4437,14 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             if (svg) nx_tplcpp_svg(&g, svg, stdout);
             const char *rec = flag(argc, argv, "--record");
             if (rec) nx_tplcpp_record(&g, rec, !has_flag(argc, argv, "--ng"), stdout);
+            const char *cpp_out = flag(argc, argv, "--cpp");
+            if (cpp_out) {
+                FILE *cf = fopen(cpp_out, "wb");
+                if (!cf) { printf("--cpp: 書けない (%s)\n", cpp_out); nx_tplcpp_free(&g); return 2; }
+                nx_tplcpp_emit_cpp(&g, cf);
+                fclose(cf);
+                printf("cpp: %s\n", cpp_out);
+            }
             nx_tplcpp_free(&g);
             return 0;
         } else if (strcmp(cmd, "probe") == 0) {
@@ -3668,6 +4687,16 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             const char *t = flag(argc, argv, "--time");
             return nx_seek(pattern, root, inc, flags, c ? atoi(c) : 0,
                            l ? atoi(l) : 1000, t ? atoi(t) : 15000, stdout);
+        } else if (strcmp(cmd, "exits") == 0) {
+            const char *root = ".";
+            for (int i = 2; i < argc; i++)
+                if (argv[i][0] != '-') { root = argv[i]; break; }
+            return nx_exit_sites(root, stdout);
+        } else if (strcmp(cmd, "vibe") == 0) {
+            const char *root = ".";
+            for (int i = 2; i < argc; i++)
+                if (argv[i][0] != '-') { root = argv[i]; break; }
+            return nx_layers_score(root, stdout);
         } else if (strcmp(cmd, "repair") == 0) {
             const char *st = flag(argc, argv, "--state");
             st = state_or_default(st, "repair");
@@ -3730,6 +4759,11 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             o.key = flag(argc, argv, "--key");
             return nx_clean_state(st, &o, stdout);
         } else if (strcmp(cmd, "splice") == 0) {
+            const char *hdr = flag(argc, argv, "--header");
+            if (hdr)
+                return cmd_splice_fold(hdr, has_flag(argc, argv, "--show"),
+                                       has_flag(argc, argv, "--bake"),
+                                       has_flag(argc, argv, "--keep"));
             const char *st = flag(argc, argv, "--state");
             st = state_or_default(st, "splice");
             if (!st) return 1;
@@ -3740,7 +4774,8 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
         } else if (strcmp(cmd, "trace") == 0) {
             return cmd_trace(flag(argc, argv, "--dir"),
                              flag(argc, argv, "-o"), has_flag(argc, argv, "--show"),
-                             has_flag(argc, argv, "--use-cut"));
+                             has_flag(argc, argv, "--use-cut"),
+                             flag(argc, argv, "--cpp"));
         } else if (strcmp(cmd, "resolve") == 0) {
             const char *st = flag(argc, argv, "--state");
             st = state_or_default(st, "resolve");
@@ -3894,6 +4929,19 @@ int main(int argc, char **argv) {
             return run_gui();
         /* GUI が使う経路 (stdout 差し替え + 自動 --state) を CLI からも点検できる。
            GUI と同じ関数を通るので、ここが通れば GUI の実行も通る。 */
+        /* 途中介入: コマンドを走らせながら出力を行ごとに中継する。 */
+        if (strcmp(argv[1], "scope") == 0)
+            return cmd_scope(argc, argv);
+        if (strcmp(argv[1], "spawn") == 0)
+            return cmd_spawn(argc, argv, 2);
+        if (strcmp(argv[1], "jobs") == 0)
+            return cmd_jobs(argc, argv);
+        if (strcmp(argv[1], "live") == 0)
+            return cmd_live(argc, argv);
+        if (strcmp(argv[1], "self") == 0)
+            return cmd_self(argc, argv);
+        if (strcmp(argv[1], "run") == 0)
+            return cmd_run(argc, argv, 2, has_flag(argc, argv, "--parallel"));
         if (strcmp(argv[1], "--selftest") == 0) {
             const char *lines[] = {"tabs", "advise", "check", "plan", "repair", NULL};
             for (int i = 0; lines[i]; i++) {
@@ -3915,6 +4963,14 @@ int main(int argc, char **argv) {
                 }
             }
             return 0;
+        }
+        /* [] 展開があれば、組み合わせごとに自分を起動する。
+           --parallel で同時、--any で 1 つでも通れば成功。 */
+        {
+            const int par = has_flag(argc, argv, "--parallel");
+            const int any_ok = has_flag(argc, argv, "--any");
+            const int r = nx_dispatch_expanded(argc, argv, par, any_ok);
+            if (r >= 0) return r;
         }
         return nx_cli_dispatch(argc, argv);
     }

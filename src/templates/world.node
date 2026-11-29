@@ -1,0 +1,2 @@
+# world.node — 全体。class がノードを持ち、ノードはクラスを知らない
+class world

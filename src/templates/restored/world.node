@@ -1,0 +1,128 @@
+# world.node — scope --out で復元 (全クラスを 1 ファイルに)
+
+class algo_algo_fold
+  node spec label=par=0 label=左右の端と周期を書く
+  node map label=par=0 label=値を 1 周期に畳む
+  node side label=par=0 label=上下どちら側かを符号で選ぶ
+  node sign label=par=0 label=符号を戻す
+  node check label=par=0 label=仕様点を通す
+  node sweep label=par=0 label=全域を掃く
+  link spec next map
+  link map next side
+  link side next sign
+  link sign next check
+  link check next sweep
+
+class algo_algo_fold2
+  node a label=par=0 label=x
+  node b label=par=0 label=y
+  node c label=par=0 label=z
+  link a next b
+  link b next c
+  link a requires c
+
+class cli_expand
+  node seek label=label=対象を探す
+  node bracket label=label=[] を選択肢に分ける
+  node cartesian label=label=組み合わせを作る
+  node spawn label=label=子プロセスで走らせる
+  link seek next bracket
+  link bracket next cartesian
+  link cartesian next spawn
+
+class pflow_par_grep
+  node open label=par=0 label=根を開く
+  node queue label=par=1 label=部分木を配る
+  node worker label=par=16 label=部分木ごとに走査
+  node merge label=par=1 label=結果を寄せる
+  node report label=par=1 label=件数を出す
+  link open next queue
+  link queue next worker
+  link worker next merge
+  link merge next report
+  link worker requires report
+
+class pflow_par_matrix
+  node load.a label=par=0 label=A を読む
+  node load.b label=par=0 label=B を読む
+  node split label=par=0 label=行ブロックに分ける
+  node dot label=par=8 label=行ブロックごとに積を取る
+  node reduce label=par=1 label=部分行列をまとめる
+  node store label=par=1 label=C を書く
+  node bench label=par=1 label=経過を見る
+  link load.a next split
+  link load.b next split
+  link split next dot
+  link dot next reduce
+  link reduce next store
+  link store next bench
+  link dot requires bench
+  link load.b next load.a
+
+class pflow_par_pipeline
+  node read label=par=2 label=読む
+  node filter label=par=4 label=捨てる
+  node write label=par=2 label=書く
+  node meter label=par=1 label=流量を見る
+  node watch.list label=par=1 label=対象の cpp を並べる
+  link filter next write
+  link write next meter
+  link meter requires read
+
+class pflow_pflow_play
+  node watch.stat label=par=5 label=対象ごとに mtime と大きさを取る
+  node watch.par label=par=5 label=対象ごとに par= を数える
+  node watch.link label=par=3 label=対象ごとに link の数を数える
+  node watch.diff label=par=3 label=前回との差を取る
+  node watch.busy label=par=2 label=変わったものだけ次へ送る
+  node play.tick label=par=1 label=1 秒ごとに回す
+  node play.log label=par=1 label=差が出たものだけ書く
+  node parse label=label=記法を読む
+  link watch.stat next watch.diff
+  link watch.diff next watch.busy
+  link watch.busy next play.log
+  link play.log requires play.tick
+
+class run_flow
+  node seq label=label=&& 直列 (全部通れば成功)
+  node alt label=label=|| 代替 (1つ通れば成功)
+  node par label=label=並列 (同時に走らせる)
+  node any label=label=どれか1つ
+  node all label=label=全部
+  node stream label=label=行ごとに中継する
+  node roots.scan label=par=1 label=node 資産の根を並べる
+  link seq next alt
+  link alt next par
+  link par requires stream
+  link all requires seq
+  link any requires alt
+  link all next any
+
+class self_analysis_self_audit
+  node a.edges label=par=2 label=edge の種類を数える
+  node a.island label=par=2 label=孤立を出す
+  node a.width label=par=2 label=並列の幅が使われているか出す
+  node a.write label=par=1 label=書き込み権限の範囲を出す
+  node a.report label=par=1 label=直す所だけ書く
+  node scan label=bit0
+  link a.edges next a.report
+  link a.island next a.report
+  link a.width next a.report
+  link a.write next a.report
+
+class self_analysis_self_map
+  node edge.read label=par=6 label=根ごとに link を読む
+  node node.read label=par=6 label=根ごとに node 行を読む
+  node graph.build label=par=1 label=全体を 1 つのグラフにする
+  node graph.merge label=par=1 label=同名ノードを寄せる
+  node graph.check label=par=4 label=孤立・環・切れを出す
+  node graph.shape label=par=4 label=par の配置を出す
+  node self.show label=par=1 label=いまの形を書く
+  node a.nodes label=par=2 label=ノード数と par を数える
+  link edge.read next graph.build
+  link node.read next graph.build
+  link graph.build next graph.merge
+  link graph.merge next graph.check
+  link graph.merge next graph.shape
+  link graph.check next self.show
+  link graph.shape next self.show

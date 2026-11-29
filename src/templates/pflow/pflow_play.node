@@ -1,0 +1,17 @@
+# pflow.play — 3 本の並列プログラムを、分析役が絶えず軽く見張る
+node watch.list par=1 label=対象の cpp を並べる
+node watch.stat par=5 label=対象ごとに mtime と大きさを取る
+node watch.par  par=5 label=対象ごとに par= を数える
+node watch.link par=3 label=対象ごとに link の数を数える
+node watch.diff par=3 label=前回との差を取る
+node watch.busy par=2 label=変わったものだけ次へ送る
+node play.tick  par=1 label=1 秒ごとに回す
+node play.log   par=1 label=差が出たものだけ書く
+link watch.list next watch.stat
+link watch.list next watch.par
+link watch.list next watch.link
+link watch.stat next watch.diff
+link watch.diff next watch.busy
+link watch.busy next play.log
+link play.tick  next watch.list
+link play.log   requires play.tick

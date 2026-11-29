@@ -1,0 +1,14 @@
+# run.flow — コマンド列を && || ; の記法で組み、直列/並列で走らせる
+node parse    label=記法を読む
+node seq      label=&& 直列 (全部通れば成功)
+node alt      label=|| 代替 (1つ通れば成功)
+node par      label=並列 (同時に走らせる)
+node any      label=どれか1つ
+node all      label=全部
+node stream   label=行ごとに中継する
+link parse next seq
+link seq   next alt
+link alt   next par
+link par   requires stream
+link all   requires seq
+link any   requires alt

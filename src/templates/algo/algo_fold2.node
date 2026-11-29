@@ -1,0 +1,7 @@
+# algo.fold2 — neodax に読ませて形を作る
+node a par=0 label=x
+node b par=0 label=y
+node c par=0 label=z
+link a next b
+link b next c
+link a requires c

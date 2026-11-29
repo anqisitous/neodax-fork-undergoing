@@ -57,6 +57,12 @@ typedef struct {
     char why[200];
 } nx_choice_t;
 
+/* 子プロセスを 1 本だけ作って待ち、必ずプロセスグループごと落としてから戻る。
+ * fd_in >= 0 なら子の stdin に繋ぐ。argv[0] は実行ファイル。
+ * 戻り値: 0=正常終了 (exit code は *rc_out)、1=作り直し・待ち失敗。
+ * 「起動した子は必ず根こそぎ落とす」を 1 か所に集約するための入口。 */
+int nx_run_and_reap(const char *const argv[], int fd_in, int wait_ms, int *rc_out);
+
 /* Facts を集める。戻り値 0=成功。 */
 int nx_strategy_observe(const char *app, const char *symbol, nx_facts_t *f, FILE *out);
 

@@ -119,7 +119,9 @@ LIB_ARCHIVES = $(LIB_DIR)/libnxc_core.a $(LIB_DIR)/libnxc_attach.a \
 # build.sh と同じフラグ (挙動を変えない)
 CAT_CXXFLAGS = -std=c++17 -O2
 # 分類の中身を「分類名なし」で include できるようにする (ヘッダを増やさない)。
-CAT_INCLUDES = -I. -I../include -Iintegration -Iintegration/attach \
+# zstd があれば seek は圧縮セッションも読む (無ければ読めないまま)
+ZSTD_INCLUDES := $(shell test -f /opt/homebrew/include/zstd.h && echo -I/opt/homebrew/include || (test -f /usr/local/include/zstd.h && echo -I/usr/local/include))
+CAT_INCLUDES = -I. -I../include -Iintegration -Iintegration/attach $(ZSTD_INCLUDES) \
 	-Iintegration/plan -I$(OS_DIR) -Ianalysis
 
 # All source files

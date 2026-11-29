@@ -29,11 +29,19 @@ struct RawLink {
     std::string a, kind, b;
 };
 
+struct BitLink { int no; std::string a, b; };
+
 struct RawTpl {
     std::string id, kind, target, graph;
     std::vector<RawNode> nodes;
     std::vector<RawLink> links;
     std::string file;
+    std::string head;                 /* head 行 (固定欄) */
+    std::vector<BitLink> bits;        /* bit N from to */
+    std::vector<std::vector<int>> sorts;  /* sort 行 (同時に走らせる組) */
+    std::vector<std::vector<int>> lists;  /* list 行 (羅列) */
+    std::vector<std::string> classes;                 /* class 名 */
+    std::vector<std::vector<size_t>> class_members;   /* class → node index */
 };
 
 std::string trim(const std::string &s) {
@@ -528,14 +536,41 @@ static void parse_svg(const std::string &s, RawTpl &t) {
 /* node 形式 (TSV / 空白区切り) を読む。
      node <id> [label...]
      link <from> <kind> <to>                                     */
+/* クラスはノードを持ち、ノードはクラスを知らない。
+   parse の間だけ「今どのクラスの中か」を 1 つ持ち、ノード名に番号を振る。
+   振った番号は表 (class → [node index]) に置き、ノード側には足さない。 */
+struct ClassScope {
+    std::vector<std::string> names;
+    std::vector<std::vector<size_t>> members;
+    size_t index_of(const std::string &n) const {
+        for (size_t i = 0; i < names.size(); i++) if (names[i] == n) return i;
+        return (size_t)-1;
+    }
+};
+
 static void parse_node_lines(const std::string &s, RawTpl &t) {
     std::istringstream is(s);
     std::string ln;
+    ClassScope scope;
+    int current_class = -1;
     while (std::getline(is, ln)) {
-        std::string c = trim(ln);
+        std::string raw = ln;
+        const bool indented = !raw.empty() && (raw[0] == ' ' || raw[0] == '\t');
+        std::string c = trim(raw);
         if (c.empty() || c[0] == '#') continue;
         std::istringstream ls(c);
         std::string kw; ls >> kw;
+        if (kw == "class") {
+            std::string name; ls >> name;
+            if (!name.empty() && scope.index_of(name) == (size_t)-1) {
+                scope.names.push_back(name);
+                scope.members.push_back({});
+                if (t.id.empty()) t.id = name;
+            }
+            current_class = (int)(scope.names.size() - 1);
+            continue;
+        }
+        const size_t before = t.nodes.size();
         if (kw == "node") {
             RawNode n;
             parse_node(c.substr(5), n);
@@ -543,6 +578,32 @@ static void parse_node_lines(const std::string &s, RawTpl &t) {
         } else if (kw == "link") {
             RawLink l;
             if (ls >> l.a >> l.kind >> l.b) t.links.push_back(l);
+        } else if (kw == "head") {
+            /* ヘッダ。番号つきの固定欄。ノードは作らない。 */
+            std::string no, rest; ls >> no;
+            t.head = trim(c.substr(4));
+        } else if (kw == "bit") {
+            /* 実行内容。番号がそのままビット位置、from と to は名前。 */
+            std::string no, a, b;
+            if (ls >> no >> a >> b) {
+                RawLink l; l.a = a; l.kind = "next"; l.b = b;
+                t.links.push_back(l);
+                t.bits.push_back({(int)strtol(no.c_str(), nullptr, 10), a, b});
+            }
+        } else if (kw == "sort" || kw == "list") {
+            /* 整理・羅列。ビット番号の集合。 */
+            std::string grp, tok;
+            ls >> grp;
+            std::vector<int> set;
+            while (ls >> tok) set.push_back((int)strtol(tok.c_str(), nullptr, 10));
+            if (kw == "sort") t.sorts.push_back(set);
+            else t.lists.push_back(set);
+        }
+        /* この行で増えたノードは、今のクラスの持ち物にする。
+           ノード自体には何も足さない (クラス → ノード の向きだけ)。 */
+        if (indented && current_class >= 0 && current_class < (int)scope.members.size()) {
+            for (size_t i = before; i < t.nodes.size(); i++)
+                scope.members[(size_t)current_class].push_back(i);
         }
     }
 }
@@ -633,8 +694,19 @@ extern "C" int nx_tplcpp_open(const char *src, nx_tpl_graph_t *out,
         tpls.push_back(t);
     } else if (k == NX_TPL_SRC_NODE) {
         parse_node_lines(body, t);
-        if (t.nodes.empty()) return -1;
+        if (t.nodes.empty() && t.bits.empty()) return -1;
         if (t.id.empty()) t.id = "node";
+        /* bit 行は link でしかない。端点をノードとして補う (ここで初めて名前が出る)。 */
+        for (const BitLink &b : t.bits) {
+            auto ensure = [&](const std::string &name) {
+                for (const RawNode &n : t.nodes) if (n.name == name) return;
+                RawNode n; n.name = name;
+                char buf[32]; std::snprintf(buf, sizeof buf, "bit%d", b.no);
+                n.label = buf;
+                t.nodes.push_back(n);
+            };
+            ensure(b.a); ensure(b.b);
+        }
         tpls.push_back(t);
     } else if (k == NX_TPL_SRC_HEX) {
         parse_hex(body, t);
@@ -745,6 +817,84 @@ extern "C" int nx_tplcpp_svg(const nx_tpl_graph_t *g, const char *path, FILE *ou
     std::fprintf(f, "</svg>\n");
     std::fclose(f);
     if (out) std::fprintf(out, "svg: %s (analysis only; app layout is not replaced)\n", path);
+    return 0;
+}
+
+
+/* ---- cpp を吐く ----
+   ノードを 1 メソッドにし、order の順に呼ぶ骨組みを出す。
+   中身は空 (true を返すだけ)。ここで意味を捏造しない。 */
+static void emit_cpp_name(const char *in, char *out, size_t cap) {
+    size_t w = 0;
+    if (cap == 0) return;
+    for (const char *p = in; *p && w + 1 < cap; p++) {
+        const char c = *p;
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                        (c >= '0' && c <= '9');
+        out[w++] = ok ? c : '_';
+    }
+    out[w] = 0;
+}
+
+extern "C" int nx_tplcpp_emit_cpp(const nx_tpl_graph_t *g, FILE *out) {
+    if (!g || !out) return -1;
+    char graph[200];
+    emit_cpp_name(g->graph[0] ? g->graph : "asset", graph, sizeof graph);
+    fprintf(out, "// neodax tpl-cpp: graph=%s nodes=%zu edges=%zu\n",
+            g->graph[0] ? g->graph : "asset", g->n_nodes, g->n_edges);
+    fprintf(out, "// 実行順:");
+    for (size_t i = 0; i < g->n_order; i++)
+        fprintf(out, " %s", g->nodes[g->order[i]].id);
+    fprintf(out, "\n#pragma once\n\nnamespace tplgen {\n\n");
+
+    /* link の向きに沿った順 (入ってくる next が無い所から) に並べる。
+       同じノードは 1 回だけ呼ぶ。並べられない分は g.order の残りで補う。 */
+    std::vector<int> call;
+    std::vector<char> used(g->n_nodes, 0);
+    for (size_t pass = 0; pass < g->n_nodes; pass++) {
+        int pick = -1;
+        for (size_t i = 0; i < g->n_nodes && pick < 0; i++) {
+            if (used[i]) continue;
+            int indeg = 0;
+            for (size_t e = 0; e < g->n_edges; e++) {
+                const nx_tpl_edge_t &ed = g->edges[e];
+                if (ed.to == (int)i && ed.from != (int)i && !used[ed.from]) indeg++;
+            }
+            if (indeg == 0) pick = (int)i;
+        }
+        if (pick < 0) break;
+        used[pick] = 1;
+        call.push_back(pick);
+    }
+    for (size_t i = 0; i < g->n_order; i++)
+        if (!used[g->order[i]]) { used[g->order[i]] = 1; call.push_back(g->order[i]); }
+
+    char cls[220];
+    emit_cpp_name(g->graph[0] ? g->graph : "asset", cls, sizeof cls);
+    fprintf(out, "class %s {\n public:\n", cls);
+    for (int idx : call) {
+        const nx_tpl_node_t &n = g->nodes[idx];
+        char m[220];
+        emit_cpp_name(n.id, m, sizeof m);
+        fprintf(out, "  // %s%s%s\n", n.label[0] ? n.label : n.id,
+                n.run[0] ? " / run=" : "", n.run[0] ? n.run : "");
+        fprintf(out, "  bool step_%s() { return true; }\n", m);
+    }
+    fprintf(out, "\n  void run() {\n");
+    for (int idx : call) {
+        char m[220];
+        emit_cpp_name(g->nodes[idx].id, m, sizeof m);
+        fprintf(out, "    step_%s();\n", m);
+    }
+    fprintf(out, "  }\n};\n\n");
+
+    for (size_t i = 0; i < g->n_edges; i++) {
+        const nx_tpl_edge_t &e = g->edges[i];
+        if (e.from < 0 || e.to < 0) continue;
+        fprintf(out, "// %s -%s-> %s\n", g->nodes[e.from].id, e.kind[0] ? e.kind : "next",
+                g->nodes[e.to].id);
+    }
+    fprintf(out, "\n} // namespace tplgen\n");
     return 0;
 }
 

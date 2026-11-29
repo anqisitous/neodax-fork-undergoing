@@ -1,0 +1,15 @@
+# par.matrix — 行列積。並列がノードとして明示してある
+node load.a   par=0 label=A を読む
+node load.b   par=0 label=B を読む
+node split    par=0 label=行ブロックに分ける
+node dot      par=8 label=行ブロックごとに積を取る
+node reduce   par=1 label=部分行列をまとめる
+node store    par=1 label=C を書く
+node bench    par=1 label=経過を見る
+link load.a next split
+link load.b next split
+link split  next dot
+link dot    next reduce
+link reduce next store
+link store  next bench
+link dot    requires bench

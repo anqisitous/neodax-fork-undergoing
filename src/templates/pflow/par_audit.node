@@ -1,0 +1,17 @@
+# par.audit — 並列プログラムを機械的に分析する
+node scan      par=1  label=ノードと edge を読む
+node fanout    par=4  label=入次数・出次数を数える
+node widths    par=4  label=par を集計する
+node orphan    par=2  label=辺の無いノードを探す
+node serialish par=2  label=par=0 が並んでいる連結を探す
+node racey     par=2  label=par>1 同士が直列に連なる箇所を探す
+node report    par=1  label=表にまとめる
+link scan   next fanout
+link scan   next widths
+link scan   next orphan
+link fanout next serialish
+link fanout next racey
+link widths next report
+link orphan next report
+link serialish next report
+link racey  next report

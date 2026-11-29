@@ -41,6 +41,10 @@ for t in detect screen; do
     echo "built: bin/neodax-$t"
 done
 
+# --- ビルド名: 途中経過がジョブ名として長く出ないように短く保つ ---
+set +x
+BUILD_TARGET=ui
+
 # --- minimal CLI (GUI とは独立の別プロセス) ---
 # 画面キャプチャ + タブ状態の可読出力/選択削除/シミュレーション。
 # GUI 版の描画・操作は変更しない。
@@ -50,11 +54,21 @@ done
 # gui/neodax-ui.mm が include したヘッダで決まる。
 # ここに個別の .o を並べない (コードとビルドで同じことを 2 回書かない)。
 make -s -C src nx-categories
+ZSTD_CFLAGS=""
+ZSTD_LIBS=""
+if [ -f /opt/homebrew/include/zstd.h ]; then
+    ZSTD_CFLAGS="-I/opt/homebrew/include"
+    ZSTD_LIBS="-L/opt/homebrew/lib -lzstd"
+elif [ -f /usr/local/include/zstd.h ]; then
+    ZSTD_CFLAGS="-I/usr/local/include"
+    ZSTD_LIBS="-L/usr/local/lib -lzstd"
+fi
+
 clang++ -std=c++17 -ObjC++ -fobjc-arc -O2 -DNX_REVIEWER=1 \
-    -I src -I include \
+    -I src -I include $ZSTD_CFLAGS \
     -framework Cocoa -framework CoreGraphics -framework ImageIO -framework CoreFoundation \
     -framework ApplicationServices \
-    gui/neodax-ui.mm gui/nx_cli_registry.c src/lib/*.a -lpthread -lm -lsqlite3 \
+    gui/neodax-ui.mm gui/nx_cli_registry.c src/lib/*.a -lpthread -lm -lsqlite3 $ZSTD_LIBS \
     -o bin/neodax-ui
 echo "built: bin/neodax-ui"
 

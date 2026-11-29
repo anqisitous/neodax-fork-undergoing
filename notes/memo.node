@@ -1,0 +1,8 @@
+# memo.node — 行動を分岐させたいメモ。固定長・1 行 1 ビット。
+# ノードではない。起点にしない。neodax には読ませるだけ。
+bit 0  parallel    ビルドと分析は同時に投げる
+bit 1  noserial    直列で待つ組み方はしない
+bit 2  shortname   ビルド名は 1 語
+bit 3  bridge      根をまたぐ link は別ファイルに置く
+bit 4  define      表は 1 回作って配る
+bit 5  process     検査は表を読むだけ

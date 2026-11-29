@@ -1,0 +1,12 @@
+# self.audit — self_map の出力を、形のまま検査する
+node a.nodes   par=2 label=ノード数と par を数える
+node a.edges   par=2 label=edge の種類を数える
+node a.island  par=2 label=孤立を出す
+node a.width   par=2 label=並列の幅が使われているか出す
+node a.write   par=1 label=書き込み権限の範囲を出す
+node a.report  par=1 label=直す所だけ書く
+link a.nodes  next a.report
+link a.edges  next a.report
+link a.island next a.report
+link a.width  next a.report
+link a.write  next a.report

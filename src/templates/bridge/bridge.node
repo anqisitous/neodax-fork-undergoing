@@ -1,0 +1,22 @@
+# bridge.node — 根をまたぐ link だけをここに置く
+# 書式: <head> <bit> <from> <to>
+head  0 par=1
+bit   0 play.tick   scan
+bit   1 watch.par   roots.scan
+bit   2 watch.stat  a.nodes
+bit   3 watch.link  a.edges
+bit   4 spec        roots.scan
+bit   5 seek        play.tick
+bit   6 open        watch.stat
+bit   7 load.a      br.list
+bit   8 a           spec
+bit   9 parse       seek
+bit  10 any         parse
+bit  11 all         any
+bit  12 load.b      load.a
+bit  13 br.sum      a.write
+# 整理: par で同時に走らせる組
+sort  0 0 1
+sort  1 2 3
+# 羅列: 全部
+list  0 1 2 3 4 5 6 7 8 9 10 11 12 13
