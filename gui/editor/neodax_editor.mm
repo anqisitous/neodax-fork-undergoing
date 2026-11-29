@@ -19,6 +19,8 @@
 //   - セルを空にすると、そのセル (と対応ノード) を削除
 
 #import <Cocoa/Cocoa.h>
+#import <AVFoundation/AVFoundation.h>
+#import <objc/message.h>
 
 #include "nx_editor_model.hpp"
 
@@ -31,13 +33,14 @@
 static NSString *const NxLinePasteboardType = @"org.neodax.editor.line";
 static NSString *const NxFilePasteboardType = @"org.neodax.editor.file";
 
-static NSColor *NxBg(void)    { return [NSColor colorWithCalibratedRed:0.07 green:0.08 blue:0.10 alpha:1]; }
-static NSColor *NxPanel(void) { return [NSColor colorWithCalibratedRed:0.10 green:0.11 blue:0.14 alpha:1]; }
-static NSColor *NxCellBg(void){ return [NSColor colorWithCalibratedRed:0.12 green:0.13 blue:0.17 alpha:1]; }
-static NSColor *NxLine(void)  { return [NSColor colorWithCalibratedRed:0.30 green:0.33 blue:0.40 alpha:1]; }
-static NSColor *NxText(void)  { return [NSColor colorWithCalibratedRed:0.88 green:0.90 blue:0.94 alpha:1]; }
-static NSColor *NxDim(void)   { return [NSColor colorWithCalibratedRed:0.55 green:0.59 blue:0.67 alpha:1]; }
-static NSColor *NxAccent(void){ return [NSColor colorWithCalibratedRed:0.95 green:0.66 blue:0.22 alpha:1]; }
+static NSColor *NxBg(void)     { return [NSColor colorWithCalibratedRed:0.08 green:0.09 blue:0.11 alpha:1]; }
+static NSColor *NxPanel(void)  { return [NSColor colorWithCalibratedRed:0.11 green:0.12 blue:0.15 alpha:1]; }
+static NSColor *NxCellBg(void) { return [NSColor colorWithCalibratedRed:0.13 green:0.14 blue:0.18 alpha:1]; }
+static NSColor *NxLine(void)   { return [NSColor colorWithCalibratedRed:0.24 green:0.27 blue:0.33 alpha:1]; }
+static NSColor *NxText(void)   { return [NSColor colorWithCalibratedRed:0.86 green:0.88 blue:0.92 alpha:1]; }
+static NSColor *NxDim(void)    { return [NSColor colorWithCalibratedRed:0.50 green:0.54 blue:0.62 alpha:1]; }
+static NSColor *NxAccent(void) { return [NSColor colorWithCalibratedRed:0.36 green:0.62 blue:0.92 alpha:1]; }
+static NSColor *NxSelect(void) { return [NSColor colorWithCalibratedRed:0.22 green:0.35 blue:0.52 alpha:1]; }
 
 static NSString *NxTrim(NSString *s) {
     return [s stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -206,6 +209,19 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 @property (nonatomic) SEL action;
 @end
 
+/* 作業用フォルダを決める小さなポップアップ。
+   標準のシートは角丸なので使わない。枠は 1px の直線だけ。
+   上から: 見出し → パスの入力 → 最近使った候補 → 決定 / 中止。
+   Enter で決定、Esc で中止。マウスが要らない。 */
+@interface NxWorkFolderPanel : NSPanel <NSTextFieldDelegate>
+@property (nonatomic, copy) void (^onDone)(NSString *path);
+@property (nonatomic, strong) NxSquareField *pathField;
+@property (nonatomic, strong) NSTextField *hint;
+@property (nonatomic, strong) NSMutableArray<NSString *> *recent;
+@property (nonatomic) NSInteger pick;
+- (void)presentInWindow:(NSWindow *)parent defaultPath:(NSString *)path recent:(NSArray<NSString *> *)recent;
+@end
+
 @implementation NxSquareButton
 - (instancetype)initWithFrame:(NSRect)frame title:(NSString *)title {
     self = [super initWithFrame:frame];
@@ -227,6 +243,257 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
         [NSApp sendAction:self.action to:self.target from:self];
 }
 @end
+@implementation NxWorkFolderPanel
+
+- (instancetype)init {
+    NSRect r = NSMakeRect(0, 0, 560, 232);
+    self = [super initWithContentRect:r
+                            styleMask:NSWindowStyleMaskBorderless
+                              backing:NSBackingStoreBuffered
+                                defer:NO];
+    if (!self) return nil;
+    self.backgroundColor = NxPanel();
+    self.opaque = YES;
+    self.hasShadow = YES;
+    self.level = NSFloatingWindowLevel;
+    [self setReleasedWhenClosed:NO];
+
+    NxFlippedView *root = [[NxFlippedView alloc] initWithFrame:r];
+    root.wantsLayer = YES;
+    root.layer.borderWidth = 1;
+    root.layer.borderColor = NxLine().CGColor;
+    [self setContentView:root];
+
+    NSTextField *title = [NSTextField labelWithString:@"作業用フォルダ"];
+    title.font = [NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightSemibold];
+    title.textColor = NxText();
+    title.frame = NSMakeRect(18, 16, 300, 18);
+    [root addSubview:title];
+
+    NSTextField *sub = [NSTextField labelWithString:
+        @"ブラウザのチートと取り込んだ HTML は、ここに置く。"];
+    sub.font = [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular];
+    sub.textColor = NxDim();
+    sub.frame = NSMakeRect(18, 38, 500, 14);
+    [root addSubview:sub];
+
+    self.pathField = [[NxSquareField alloc] initWithFrame:NSMakeRect(18, 62, 524, 28)
+                                             placeholder:@"~/Documents/作業  (Tab で候補 / Enter で決定)"];
+    self.pathField.field.delegate = self;
+    self.pathField.field.target = self;
+    self.pathField.field.action = @selector(commit);
+    [root addSubview:self.pathField];
+
+    self.hint = [NSTextField labelWithString:@""];
+    self.hint.font = [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular];
+    self.hint.textColor = NxAccent();
+    self.hint.frame = NSMakeRect(18, 96, 524, 60);
+    self.hint.maximumNumberOfLines = 3;
+    [root addSubview:self.hint];
+
+    NxSquareButton *ok = [[NxSquareButton alloc] initWithFrame:NSMakeRect(404, 190, 66, 26)
+                                                         title:@"決定"];
+    ok.target = self;
+    ok.action = @selector(commit);
+    [root addSubview:ok];
+
+    NxSquareButton *cancel = [[NxSquareButton alloc] initWithFrame:NSMakeRect(476, 190, 66, 26)
+                                                             title:@"中止"];
+    cancel.target = self;
+    cancel.action = @selector(cancel);
+    [root addSubview:cancel];
+
+    NSTextField *keys = [NSTextField labelWithString:@"Enter 決定    Esc 中止    Tab 候補"];
+    keys.font = [NSFont monospacedSystemFontOfSize:9 weight:NSFontWeightRegular];
+    keys.textColor = NxDim();
+    keys.frame = NSMakeRect(18, 194, 360, 14);
+    [root addSubview:keys];
+    return self;
+}
+
+- (BOOL)canBecomeKeyWindow { return YES; }
+
+- (void)presentInWindow:(NSWindow *)parent defaultPath:(NSString *)path recent:(NSArray<NSString *> *)recent {
+    self.recent = [recent mutableCopy] ?: [NSMutableArray array];
+    self.pick = 0;
+    self.pathField.textValue = path ?: [self suggestedPath];
+    [self refreshHint];
+    NSRect pf = parent.frame;
+    NSRect r = self.frame;
+    r.origin.x = NSMidX(pf) - NSWidth(r) / 2;
+    r.origin.y = NSMidY(pf) - NSHeight(r) / 2;
+    [self setFrame:r display:YES];
+    [parent addChildWindow:self ordered:NSWindowAbove];
+    [self makeKeyAndOrderFront:nil];
+    [self makeFirstResponder:self.pathField.field];
+    [self.pathField.field selectText:nil];
+}
+
+- (NSString *)suggestedPath {
+    NSString *home = NSHomeDirectory();
+    return [home stringByAppendingPathComponent:@"Documents/作業用"];
+}
+
+- (void)refreshHint {
+    NSMutableString *m = [NSMutableString string];
+    [m appendFormat:@"候補 %ld 件", (long)self.recent.count];
+    if (self.recent.count) {
+        NSInteger i = self.pick % (NSInteger)self.recent.count;
+        [m appendFormat:@"   現在: %@", self.recent[(NSUInteger)i]];
+    }
+    NSString *p = self.pathField.textValue;
+    if (p.length) {
+        BOOL dir = NO;
+        BOOL exists = [[NSFileManager defaultManager] fileExistsAtPath:p isDirectory:&dir];
+        [m appendFormat:@"\n%@ %@", exists && dir ? @"既存" : @"新規作成", p];
+    }
+    self.hint.stringValue = m;
+}
+
+- (void)controlTextDidChange:(NSNotification *)n { [self refreshHint]; }
+
+- (BOOL)control:(NSControl *)c textView:(NSTextView *)tv doCommandBySelector:(SEL)sel {
+    if (sel == @selector(insertTab:)) {
+        if (self.recent.count) {
+            self.pick = (self.pick + 1) % (NSInteger)self.recent.count;
+            self.pathField.textValue = self.recent[(NSUInteger)self.pick];
+            [self refreshHint];
+        }
+        return YES;
+    }
+    if (sel == @selector(cancelOperation:)) { [self cancel]; return YES; }
+    return NO;
+}
+
+- (void)commit {
+    NSString *p = [self.pathField.textValue stringByExpandingTildeInPath];
+    while (p.length > 1 && [p hasSuffix:@"/"]) p = [p substringToIndex:p.length - 1];
+    if (!p.length) { NSBeep(); return; }
+    if (self.onDone) self.onDone(p);
+    [self close];
+}
+
+- (void)cancel {
+    [self close];
+}
+
+@end
+
+
+// ------------------------------------------------------------------
+// 開いている元ファイルのタブ (キーボードだけで切り替える)
+//
+// 左のファイル番号欄と重複させない。番号は番号欄が持ち、
+// ここは「開いた順の列」と「今どれか」を示す位置表示に絞る。
+// ------------------------------------------------------------------
+@interface NxTabBar : NxBinaryView
+@property (nonatomic, weak) id controller;
+@property (nonatomic, strong) NSMutableArray<NSNumber *> *files;   // file id
+@property (nonatomic) NSInteger current;                          // files の添字
+- (void)openFileId:(NSInteger)fid;
+- (void)selectOffset:(NSInteger)delta;
+- (void)selectIndex:(NSInteger)i;
+@end
+
+@implementation NxTabBar
+
+- (instancetype)initWithFrame:(NSRect)frame {
+    self = [super initWithFrame:frame];
+    if (!self) return nil;
+    self.files = [NSMutableArray array];
+    self.current = 0;
+    return self;
+}
+
+- (BOOL)canBecomeKeyView { return YES; }
+- (BOOL)acceptsFirstResponder { return YES; }
+
+- (void)openFileId:(NSInteger)fid {
+    if (fid <= 0) return;
+    for (NSInteger i = 0; i < (NSInteger)self.files.count; i++) {
+        if (self.files[(NSUInteger)i].integerValue == fid) {
+            [self selectIndex:i];
+            return;
+        }
+    }
+    [self.files addObject:@(fid)];
+    [self selectIndex:(NSInteger)self.files.count - 1];
+}
+
+- (void)selectOffset:(NSInteger)delta {
+    if (!self.files.count) return;
+    NSInteger n = (NSInteger)self.files.count;
+    [self selectIndex:((self.current + delta) % n + n) % n];
+}
+
+- (void)selectIndex:(NSInteger)i {
+    if (i < 0 || i >= (NSInteger)self.files.count) return;
+    self.current = i;
+    self.needsDisplay = YES;
+    [(id)self.controller performSelector:@selector(showFileId:line:)
+                                        withObject:@(self.files[(NSUInteger)i].integerValue)
+                                        withObject:@(0)];
+}
+
+- (NSDictionary *)attrs:(BOOL)selected {
+    return @{NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10
+                                             weight:selected ? NSFontWeightSemibold : NSFontWeightRegular],
+             NSForegroundColorAttributeName: selected ? NxText() : NxDim()};
+}
+
+- (void)drawRect:(NSRect)dirty {
+    [super drawRect:dirty];
+    if (!self.controller) return;
+    nxedit::Project *proj = (nxedit::Project *)(__bridge void *)((id (*)(id, SEL))objc_msgSend)(self.controller, @selector(project));
+    CGFloat x = 4, h = self.bounds.size.height;
+    for (NSInteger i = 0; i < (NSInteger)self.files.count; i++) {
+        NSInteger fid = self.files[(NSUInteger)i].integerValue;
+        const nxedit::SourceFile *f = proj ? proj->file_by_id((int)fid) : nullptr;
+        if (!f) continue;
+        // ファイル名だけを出し、同じファイル内の行はラベル側で示す。
+        std::string name = f->path;
+        size_t sl = name.find_last_of('/');
+        if (sl != std::string::npos) name = name.substr(sl + 1);
+        BOOL sel = (i == self.current);
+        NSString *t = [NSString stringWithFormat:@"%d %s", f->id, name.c_str()];
+        NSDictionary *a = [self attrs:sel];
+        NSSize sz = [t sizeWithAttributes:a];
+        CGFloat w = sz.width + 12;
+        NSRect r = NSMakeRect(x, 2, w, h - 4);
+        [(sel ? NxSelect() : NxPanel()) setFill];
+        NSRectFill(r);
+        if (sel) {
+            [NxAccent() setFill];
+            NSRectFill(NSMakeRect(x, h - 3, w, 2));
+        }
+        [t drawAtPoint:NSMakePoint(x + 6, (h - sz.height) / 2) withAttributes:a];
+        x += w + 2;
+    }
+    if (!self.files.count) {
+        [@"(まだ無し)" drawAtPoint:NSMakePoint(6, (h - 12) / 2) withAttributes:[self attrs:NO]];
+    }
+}
+
+// クリックしたタブへ切り替える (マウスでも同じ列を使えるようにする)。
+- (void)mouseDown:(NSEvent *)event {
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    nxedit::Project *proj = (nxedit::Project *)(__bridge void *)((id (*)(id, SEL))objc_msgSend)(self.controller, @selector(project));
+    CGFloat x = 4;
+    for (NSInteger i = 0; i < (NSInteger)self.files.count; i++) {
+        NSInteger fid = self.files[(NSUInteger)i].integerValue;
+        const nxedit::SourceFile *f = proj ? proj->file_by_id((int)fid) : nullptr;
+        if (!f) continue;
+        std::string name = f->path;
+        size_t sl = name.find_last_of('/');
+        if (sl != std::string::npos) name = name.substr(sl + 1);
+        NSString *t = [NSString stringWithFormat:@"%d %s", f->id, name.c_str()];
+        CGFloat w = [t sizeWithAttributes:[self attrs:YES]].width + 12;
+        if (p.x >= x && p.x < x + w) { [self selectIndex:i]; return; }
+        x += w + 2;
+    }
+}
+
+@end
 
 @interface NxTitleBar : NxFlippedView
 @property (nonatomic, weak) NSWindow *hostWindow;
@@ -242,6 +509,7 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 @end
 
 @interface NxSquareWindow : NSWindow
+@property (nonatomic, weak) NxEditorController *controller;
 @end
 
 // ==================================================================
@@ -262,6 +530,7 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 @property (nonatomic, strong) NSScrollView *cellScroll;
 @property (nonatomic, strong) NxCellStackView *stack;
 @property (nonatomic, strong) NxSquareField *searchBox;
+@property (nonatomic, strong) NxTabBar *tabBar;
 @property (nonatomic, strong) NxSquareField *fileBox;
 @property (nonatomic, strong) NxSquareButton *saveButton;
 @property (nonatomic, strong) NSTextField *fileLabel;
@@ -270,13 +539,31 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 @property (nonatomic, strong) NSMutableArray<NxEditorCell *> *cells;
 @property (nonatomic, copy) NSString *rootPath;
 @property (nonatomic, copy) NSString *mapPath;
+@property (nonatomic, copy) NSString *workPath;   // 作業用フォルダ (ブラウザのチートの置き場)
+@property (nonatomic, strong) NxWorkFolderPanel *workPanel;
 @property (nonatomic) NSInteger currentFileId;
 @property (nonatomic) BOOL loaded;
+/* 編集中のどこにいても効く 1 本のコマンド入力。
+   ":" で始め、引数は数字。モードは持たない (切替の 1 操作を挟まない)。 */
+@property (nonatomic, copy) NSMutableString *cmd;
+@property (nonatomic) BOOL cmdOpen;
+@property (nonatomic, copy) NSString *lastVerified;
+@property (nonatomic, strong) AVAudioPlayer *player;   // 鳴らすための 1 個を使い回す
+@property (nonatomic, strong) NSTextField *cmdLabel;
 
 - (nxedit::Project *)project;
 - (void)reloadNodeTable;
 - (void)showNodeAtIndex:(NSInteger)idx;
 - (void)showFileId:(NSInteger)fid line:(NSInteger)line;
+- (void)nextFileTab;
+- (void)prevFileTab;
+- (void)focusSearchCell;
+- (void)focusFileCell;
+- (void)verifyCurrent;
+- (NSString *)autoAnalyzeFor:(NSString *)example;
+- (void)scheduleVerify;
+- (NSString *)specForNodeDir:(NSString *)dir;
+- (NSString *)lastLine:(NSString *)out prefix:(NSString *)prefix;
 - (void)addSemanticCellForTextView:(NxCodeTextView *)tv above:(BOOL)above;
 - (void)focusCellFromTextView:(NxCodeTextView *)tv delta:(NSInteger)delta;
 - (void)cellTextChanged:(NxCodeTextView *)tv;
@@ -284,6 +571,11 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 - (NSInteger)insertIndexForDrop:(NSPoint)p;
 - (void)acceptDropItems:(NSArray<NSPasteboardItem *> *)items atIndex:(NSInteger)idx;
 - (void)saveAll;
+- (void)commandKey:(NSString *)ch keyCode:(unsigned short)code ctrl:(BOOL)ctrl;
+- (void)commandFlush;
+- (void)commandClear;
+- (void)commandSelectCell:(NSInteger)num;
+- (void)commandRun:(NSString *)body;
 @end
 
 // ==================================================================
@@ -302,6 +594,32 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
         [self.controller saveAll];
         return;
     }
+
+    // タブ切り替えはセル内にカーソルを置いたまま、Ctrl だけで完結させる。
+    if (ctrl && key == 48) { // Ctrl+Tab
+        if (flags & NSEventModifierFlagShift) [self.controller prevFileTab];
+        else [self.controller nextFileTab];
+        return;
+    }
+    if (ctrl && key >= 18 && key <= 26) { // Ctrl+1..9 (18=1, 26=9)
+        [self.controller.tabBar selectIndex:(NSInteger)key - 18];
+        return;
+    }
+
+    // ---- よく使う操作をキーボードだけで (マウス不要) ----
+    // セル移動は ⌥↑/⌥↓ (行頭でなくてもセルをまたぐ)。
+    // ↑/↓ はテキスト内の移動に残すので、行の端に居るときだけ受け取る。
+    if (flags & NSEventModifierFlagOption) {
+        if (key == 126) { [self.controller focusCellFromTextView:self delta:-1]; return; }
+        if (key == 125) { [self.controller focusCellFromTextView:self delta:1];  return; }
+    }
+    // ノード一覧の絞り込みへ (⌥F) / ファイル番号欄へ (⌥N)
+    if (ctrl && key == 3) { [self.controller focusSearchCell]; return; }   // Ctrl+F
+    if (ctrl && key == 45) { [self.controller focusFileCell]; return; }    // Ctrl+N
+    // 保存は ⌘S のほか Ctrl+S でも (Ctrl 系で完結させたいとき用)
+    if (ctrl && key == 1) { [self.controller saveAll]; return; }           // Ctrl+S
+    // 元ファイルへ (Ctrl+Enter) / 手順の検証 (Ctrl+R)
+    // セル内の行の先頭/末尾 (⌘↑/⌘↓ は既に文書端なのでそのまま)
 
     if (ctrl && key == 36) { // Ctrl+Enter
         NSUInteger loc = self.selectedRange.location;
@@ -544,10 +862,19 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 @implementation NxSquareRowView
 - (void)drawSelectionInRect:(NSRect)dirty {
     if (!self.selected) return;
-    [[NxAccent() colorWithAlphaComponent:0.22] setFill];
+    // 選択は沈んだ青。文字は白のままなので、選択中も本文が読める。
+    [NxSelect() setFill];
     NSRectFill(self.bounds);
     [NxAccent() setFill];
     NSRectFill(NSMakeRect(0, 0, 2, self.bounds.size.height));
+}
+
+- (NSColor *)selectionHighlightColor {
+    return NxSelect();
+}
+
+- (NSTextField *)textForRow:(NSInteger)row {
+    return self.subviews.count ? (NSTextField *)self.subviews[0] : nil;
 }
 - (void)drawBackgroundInRect:(NSRect)dirty {
     [NxPanel() setFill];
@@ -666,8 +993,43 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 
 @implementation NxSquareWindow
 
+// どのビューがファーストレスポンダでも、":" から始まる入力はここで受ける。
+// テキスト編集中でも動くので、モードを先に切り替える操作が要らない。
+- (void)sendEvent:(NSEvent *)event {
+    if (event.type == NSEventTypeKeyDown && self.controller) {
+        NSEventModifierFlags f =
+            event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+        BOOL cmdKey = (f & NSEventModifierFlagCommand) != 0;
+        BOOL ctrl = (f & NSEventModifierFlagControl) != 0;
+        NSString *ch = event.charactersIgnoringModifiers ?: @"";
+
+        // コマンドが開いている間は、全てのキーをここに集める (エディタに漏らさない)
+        if (self.controller.cmdOpen && !cmdKey) {
+            [self.controller commandKey:ch keyCode:event.keyCode ctrl:ctrl];
+            return;
+        }
+        // 開いていない状態で ":" (Shift+;) が来たら開始。他は普段どおり通す。
+        if (!cmdKey && [ch isEqualToString:@":"]) {
+            [self.controller commandKey:ch keyCode:event.keyCode ctrl:ctrl];
+            return;
+        }
+        // Ctrl+Tab / Ctrl+1..9 は、どのビューにフォーカスがあっても窓で受ける。
+        if (ctrl && event.keyCode == 48) {
+            if (f & NSEventModifierFlagShift) [self.controller prevFileTab];
+            else [self.controller nextFileTab];
+            return;
+        }
+        if (ctrl && event.keyCode >= 18 && event.keyCode <= 26) {
+            [self.controller.tabBar selectIndex:(NSInteger)event.keyCode - 18];
+            return;
+        }
+    }
+    [super sendEvent:event];
+}
+
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (BOOL)canBecomeMainWindow { return YES; }
+
 
 @end
 
@@ -690,6 +1052,8 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)a { return YES; }
 
+
+
 - (void)buildWindow {
     NSRect frame = NSMakeRect(80, 80, 1280, 820);
     self.window = [[NxSquareWindow alloc]
@@ -699,6 +1063,7 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
                       defer:NO];
     self.window.backgroundColor = NxBg();
     self.window.hasShadow = YES;
+    self.window.controller = self;
     [self.window center];
 
     NxFlippedView *root = [[NxFlippedView alloc] initWithFrame:frame];
@@ -783,6 +1148,15 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     self.fileBox.field.action = @selector(fileBoxChanged:);
     [left addSubview:self.fileBox];
     self.status = [NSTextField labelWithString:@"読み込み中..."];
+    // その場コマンドの表示。普段は短いヒントだけ出し、":" を押すと入力中の文字になる。
+    self.cmdLabel = [NSTextField labelWithString:@""];
+    self.cmdLabel.font = [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightMedium];
+    self.cmdLabel.textColor = NxAccent();
+    self.cmdLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    self.cmdLabel.frame = NSMakeRect(10, H - 126, leftW - 20, 18);
+    self.cmdLabel.autoresizingMask = NSViewMaxYMargin;
+    [left addSubview:self.cmdLabel];
+    [self commandShow];
     self.status.font = [NSFont monospacedSystemFontOfSize:9 weight:NSFontWeightRegular];
     self.status.textColor = NxDim();
     self.status.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -808,20 +1182,26 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     [center addSubview:self.cellScroll];
 
     // ---- 右 ----
+    // 上から: タブ列 (Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+数字) → ファイル名 → 行一覧
+    self.tabBar = [[NxTabBar alloc] initWithFrame:NSMakeRect(0, 0, rightW, 24)];
+    self.tabBar.controller = self;
+    self.tabBar.autoresizingMask = NSViewWidthSizable;
+    [right addSubview:self.tabBar];
+
     self.fileLabel = [NSTextField labelWithString:@"元ファイル"];
     self.fileLabel.font = [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightSemibold];
     self.fileLabel.textColor = NxText();
     self.fileLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
-    self.fileLabel.frame = NSMakeRect(8, 8, rightW - 48, 22);
+    self.fileLabel.frame = NSMakeRect(8, 32, rightW - 48, 22);
     self.fileLabel.autoresizingMask = NSViewWidthSizable;
     [right addSubview:self.fileLabel];
 
     self.fileDrag = [[NxFileDragHandle alloc] initWithFrame:
-        NSMakeRect(rightW - 34, 6, 26, 26)];
+        NSMakeRect(rightW - 34, 30, 26, 26)];
     self.fileDrag.autoresizingMask = NSViewMinXMargin;
     [right addSubview:self.fileDrag];
 
-    self.lineTable = [[NSTableView alloc] initWithFrame:NSMakeRect(0, 0, rightW, H - 40)];
+    self.lineTable = [[NSTableView alloc] initWithFrame:NSMakeRect(0, 0, rightW, H - 64)];
     self.lineTable.dataSource = self;
     self.lineTable.delegate = self;
     self.lineTable.rowHeight = 16;
@@ -833,7 +1213,7 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     lc.width = rightW;
     [self.lineTable addTableColumn:lc];
     [self.lineTable setDraggingSourceOperationMask:NSDragOperationCopy forLocal:YES];
-    self.lineScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 40, rightW, H - 40)];
+    self.lineScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 64, rightW, H - 64)];
     self.lineScroll.hasVerticalScroller = NO;
     self.lineScroll.hasHorizontalScroller = NO;
     self.lineScroll.autohidesScrollers = YES;
@@ -847,17 +1227,40 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     [self.window makeKeyAndOrderFront:nil];
 }
 
+/* フォルダを選ぶダイアログは角丸の標準パネルを使わず、自前の直線だけの枠にする。
+   決めたフォルダは作業用フォルダ (ブラウザのチートの置き場) としても使う。 */
 - (void)openFolderAction:(id)s {
-    NSOpenPanel *p = [NSOpenPanel openPanel];
-    p.canChooseFiles = NO;
-    p.canChooseDirectories = YES;
-    p.allowsMultipleSelection = NO;
-    p.message = @"解析するソースのフォルダを選ぶ";
-    if ([p runModal] == NSModalResponseOK && p.URL) {
-        self.rootPath = p.URL.path;
-        self.mapPath = nil;
-        [self resetProject];
+    [self showWorkFolderPanel];
+}
+
+- (NSString *)workFolder {
+    if (self.workPath.length) return self.workPath;
+    NSString *d = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/作業用"];
+    self.workPath = d;
+    return d;
+}
+
+- (void)showWorkFolderPanel {
+    if (!self.workPanel) {
+        self.workPanel = [[NxWorkFolderPanel alloc] init];
+        __weak NxEditorController *weakSelf = self;
+        self.workPanel.onDone = ^(NSString *path) {
+            NxEditorController *me = weakSelf;
+            if (!me) return;
+            [[NSFileManager defaultManager] createDirectoryAtPath:path
+                                      withIntermediateDirectories:YES
+                                                       attributes:nil
+                                                            error:nil];
+            me.workPath = path;
+            me.rootPath = path;
+            me.mapPath = nil;
+            [me resetProject];
+        };
     }
+    [self.workPanel presentInWindow:self.window
+                        defaultPath:[self workFolder]
+                             recent:@[self.workPath ?: @"",
+                                      [NSHomeDirectory() stringByAppendingPathComponent:@"Documents"]]];
 }
 
 - (void)resetProject {
@@ -1012,17 +1415,24 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
         NSTextField *a = [[NSTextField alloc] initWithFrame:NSMakeRect(4, 0, 370, 16)];
         a.editable = NO; a.bordered = NO; a.drawsBackground = NO; a.tag = 1;
         a.font = [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular];
-        a.textColor = NxText();
         a.lineBreakMode = NSLineBreakByClipping;
         [c addSubview:a];
         c.textField = a;
     }
-    c.textField.stringValue = @"";
+    c.textField.attributedStringValue = [[NSAttributedString alloc] initWithString:@""];
     if (_project) {
         const nxedit::SourceFile *f = _project->file_by_id((int)self.currentFileId);
         if (f && row >= 0 && row < (NSInteger)f->lines.size()) {
-            c.textField.stringValue = [NSString stringWithFormat:@"%5ld │ %s",
-                (long)row + 1, f->lines[(size_t)row].c_str()];
+            NSString *ln = [NSString stringWithFormat:@"%5ld ", (long)row + 1];
+            NSString *code = [NSString stringWithFormat:@"│ %s", f->lines[(size_t)row].c_str()];
+            NSMutableAttributedString *as = [[NSMutableAttributedString alloc] init];
+            NSDictionary *numAttr = @{NSForegroundColorAttributeName: NxDim(),
+                                      NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular]};
+            NSDictionary *codeAttr = @{NSForegroundColorAttributeName: NxText(),
+                                       NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular]};
+            [as appendAttributedString:[[NSAttributedString alloc] initWithString:ln attributes:numAttr]];
+            [as appendAttributedString:[[NSAttributedString alloc] initWithString:code attributes:codeAttr]];
+            c.textField.attributedStringValue = as;
         }
     }
     return c;
@@ -1066,7 +1476,297 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
         [self.lineTable scrollRowToVisible:(NSInteger)(line - 1)];
     }
     [self.fileBox setTextValue:[NSString stringWithFormat:@"%d", f->id]];
+    if (self.tabBar && self.tabBar.files.count &&
+        self.tabBar.files[(NSUInteger)self.tabBar.current].integerValue != fid) {
+        [self.tabBar openFileId:fid];
+    }
 }
+
+/* 検証は neodax 本体の node-verify に任せる (判定を 2 か所に持たない)。
+   ここではコマンドを組み立てて呼び、結果をステータス行に出すだけ。 */
+/* neodax 側のコマンドを 1 本だけ呼び、結果の行を返す共通の入口。
+   判定も修復も neodax 本体が持つ。ここは起動と表示だけ。 */
+- (NSString *)runTool:(NSArray<NSString *> *)args {
+    NSString *tool = [[NSBundle mainBundle] pathForResource:@"neodax-ui" ofType:nil];
+    if (!tool) {
+        NSString *exe = [[NSBundle mainBundle] executablePath] ?: @"";
+        NSString *cand = [[exe stringByDeletingLastPathComponent]
+            stringByAppendingPathComponent:@"neodax-ui"];
+        if ([[NSFileManager defaultManager] isExecutableFileAtPath:cand]) tool = cand;
+    }
+    if (!tool) tool = @"./bin/neodax-ui";
+    if (!_project) return @"";
+    NSString *dir = [NSString stringWithUTF8String:_project->root().c_str()];
+    NSTask *t = [[NSTask alloc] init];
+    t.executableURL = [NSURL fileURLWithPath:tool];
+    NSMutableArray<NSString *> *full = [NSMutableArray arrayWithObject:args.firstObject ?: @""];
+    [full addObjectsFromArray:[args subarrayWithRange:NSMakeRange(1, args.count - 1)]];
+    [full addObjectsFromArray:@[@"--dir", dir]];
+    if (args.count > 1 && [args[1] isEqualToString:@"node-verify"]) {
+        [full addObjectsFromArray:@[@"--example", self.lastVerified ?: @""]];
+    }
+    t.arguments = full;
+    NSPipe *pipe = [NSPipe pipe];
+    t.standardOutput = pipe;
+    t.standardError = [NSPipe pipe];
+    @try {
+        [t launchAndReturnError:nil];
+        [t waitUntilExit];
+    } @catch (NSException *e) {
+        return @"";
+    }
+    NSData *d = [pipe.fileHandleForReading readDataToEndOfFile];
+    return [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] ?: @"";
+}
+
+/* ノードが変わったら自動で: 検証 → 合わなければ修復 (neodax の fix) → 再検証
+   → それでも通らなければ vibe に手順を組ませる。人は何も押さない。
+   同じ並びでは 1 回だけ走る (二重処理をしない)。 */
+- (void)runVerifyWithExample:(NSString *)example {
+    NSString *verdict = [self autoAnalyzeFor:example];
+    self.status.stringValue = verdict.length ? verdict : @"分析: 結果なし";
+}
+
+/* 分析の段取りはここ 1 箇所だけ。呼ぶ側は結果だけ受け取る。 */
+- (NSString *)autoAnalyzeFor:(NSString *)example {
+    if (!example.length) return @"";
+
+    /* 1) まず検算。 */
+    NSString *out = [self runTool:@[@"node-verify", @"node-verify", example]];
+    NSString *verdict = [self lastLine:out prefix:@"VERDICT"];
+
+    /* 2) 合わなければ neodax に直させる。直したら読み直す。 */
+    if (verdict.length && ![verdict containsString:@"FIT"]) {
+        NSString *fix = [self runTool:@[@"node-fix", @"node-fix", example]];
+        [self resetProject];   /* 直した結果を画面とモデルに反映する */
+        NSString *after = [self runTool:@[@"node-verify", @"node-verify", example]];
+        NSString *v2 = [self lastLine:after prefix:@"VERDICT"];
+        if (v2.length) verdict = v2;
+        NSString *head = [self lastLine:fix prefix:@"FIX"];
+        if (head.length) return [NSString stringWithFormat:@"修復: %@  →  %@", head, verdict];
+        return verdict;
+    }
+
+    /* 3) まだ通らなければ、手順そのものを組ませる (vibe)。 */
+    if (verdict.length && ![verdict containsString:@"FIT"]) {
+        NSString *dir = [NSString stringWithUTF8String:_project ? _project->root().c_str() : "/"];
+        NSString *spec = [self specForNodeDir:dir];
+        if (spec.length) {
+            NSString *v = [self runTool:@[@"vibe", @"vibe", @"--spec", spec]];
+            NSString *pv = [self lastLine:v prefix:@"PICK"];
+            if (pv.length) return [NSString stringWithFormat:@"%@  /  %@", verdict, pv];
+        }
+    }
+    return verdict;
+}
+
+/* 作業フォルダのノードを、vibe が読む 1 行形式に直す。 */
+- (NSString *)specForNodeDir:(NSString *)dir {
+    NSString *node = [dir stringByAppendingPathComponent:@"ui.node"];
+    NSString *tsv = [dir stringByAppendingPathComponent:@"ui.tsv"];
+    NSMutableString *spec = [NSMutableString string];
+    NSString *a = [NSString stringWithContentsOfFile:node encoding:NSUTF8StringEncoding error:nil];
+    NSString *b = [NSString stringWithContentsOfFile:tsv encoding:NSUTF8StringEncoding error:nil];
+    for (NSString *src in @[a ?: @"", b ?: @""]) {
+        for (NSString *line in [src componentsSeparatedByString:@"\n"]) {
+            if (!line.length) continue;
+            if ([line hasPrefix:@"node "]) {
+                NSArray *f = [line componentsSeparatedByString:@" "];
+                if (f.count >= 4) {
+                    /* node <id> <kind> <label> → "step <id> <label>" */
+                    NSString *rest = [[f subarrayWithRange:NSMakeRange(3, f.count - 3)]
+                                      componentsJoinedByString:@" "];
+                    [spec appendFormat:@"step %@ %@\n", f[1], rest];
+                }
+            } else if ([line hasPrefix:@"link "]) {
+                NSArray *f = [line componentsSeparatedByString:@" "];
+                if (f.count >= 4 && [f[2] isEqualToString:@"next"])
+                    [spec appendFormat:@"flow-@%@ %@\n", f[1], f[3]];
+            } else if ([line rangeOfString:@"\t"].location != NSNotFound) {
+                NSArray *f = [line componentsSeparatedByString:@"\t"];
+                if (f.count >= 3) [spec appendFormat:@"step %@ %@\n", f[1], f[2]];
+            }
+        }
+    }
+    return spec;
+}
+
+/* 出力から 1 行だけ拾う。 */
+- (NSString *)lastLine:(NSString *)out prefix:(NSString *)prefix {
+    NSString *hit = @"";
+    for (NSString *l in [out componentsSeparatedByString:@"\n"])
+        if ([l hasPrefix:prefix]) hit = l;
+    return hit;
+}
+
+- (void)focusSearchCell {
+    [self.window makeFirstResponder:self.searchBox.field];
+    [self.searchBox.field selectText:nil];
+}
+
+- (void)focusFileCell {
+    [self.window makeFirstResponder:self.fileBox.field];
+    [self.fileBox.field selectText:nil];
+}
+
+/* 手順の検証 (node-verify) をキーボードから呼ぶ。
+   模範例は今のセルの並びから作るので、引数を打たなくてよい。 */
+
+// ---- その場コマンド (編集中のテキストの上でキーを打つだけで移動する) ----
+//
+// モード切替を挟まない。":" を押した瞬間だけ入力バッファに切り替わり、
+// 数字を打って Enter で確定、Esc で取り消し。それ以外の状態は持たないので、
+// テキスト編集中でも「1 操作 + 数字」で移動できる。
+//
+// 解決規則: 対象を 1 文字目、番号を後ろに書く。番号 0 は「元ファイル」。
+//   :7      … ファイル 7 を元ファイル欄で開く
+//   :t3     … 3 番目のタブへ (番号はタブの並び順)
+//   :c2     … 2 番目のセルへ
+//   :n12    … ノード 12 のセルへ
+//   :s<語>  … ノード絞り込みへ (語は空でもよい)
+- (void)commandClear {
+    self.cmd = [NSMutableString string];
+    self.cmdOpen = NO;
+    self.cmdLabel.stringValue = @"";
+}
+
+- (void)commandShow {
+    NSString *hint = @":  7=ファイル / t3=タブ / c2=セル / n12=ノード / s=検索";
+    self.cmdLabel.stringValue = self.cmdOpen
+        ? [@":" stringByAppendingString:self.cmd]
+        : hint;
+}
+
+- (void)commandKey:(NSString *)ch keyCode:(unsigned short)code ctrl:(BOOL)ctrl {
+    (void)ctrl;
+    if (!self.cmd) [self commandClear];
+    if (code == 53) { [self commandClear]; [self commandShow]; return; }           // Esc
+    if (code == 36 || code == 76) { [self commandFlush]; return; }                  // Enter
+    if (code == 51) {                                                               // 削除
+        if (!self.cmd.length) { self.cmdOpen = NO; [self commandShow]; return; }
+        [self.cmd deleteCharactersInRange:NSMakeRange(self.cmd.length - 1, 1)];
+        [self commandShow];
+        return;
+    }
+    if (!ch.length) return;
+    if (!self.cmdOpen) {
+        if (![ch isEqualToString:@":"]) return;   // ":" 以外では始めない (誤爆防止)
+        self.cmdOpen = YES;
+        [self.cmd setString:@""];
+        [self commandShow];
+        return;
+    }
+    [self.cmd appendString:ch];
+    [self commandShow];
+}
+
+/* 音を鳴らす。AVFoundation のプレイヤー 1 個を使い回す。
+   再生中にもう一度 :p すると止める (トグルの 1 操作だけ)。 */
+- (void)deskPlay:(NSString *)path {
+    if (!path.length) {
+        if (self.player.isPlaying) [self.player pause];
+        self.status.stringValue = @"再生: 停止";
+        return;
+    }
+    NSString *full = [path hasPrefix:@"/"] ? path
+        : [[NSString stringWithUTF8String:_project ? _project->root().c_str() : "/"]
+              stringByAppendingPathComponent:path];
+    NSError *err = nil;
+    AVAudioPlayer *pl = [[AVAudioPlayer alloc] initWithContentsOfURL:
+        [NSURL fileURLWithPath:full] error:&err];
+    if (!pl) { self.status.stringValue = @"再生できません"; return; }
+    self.player = pl;
+    [self.player play];
+    self.status.stringValue = [NSString stringWithFormat:@"再生: %@",
+                               full.lastPathComponent];
+}
+
+/* 別アプリで開くミニマルな代わり。
+   ブラウザなら HTML を取り込んで右ペインに、楽譜なら中身の XML を、
+   PDF ならページ数を出す。実際のアプリは起動しない (状態だけ読む)。 */
+- (void)deskOpen:(NSString *)path {
+    if (!path.length) { NSBeep(); return; }
+    NSString *full = [path hasPrefix:@"/"] ? path
+        : [[NSString stringWithUTF8String:_project ? _project->root().c_str() : "/"]
+              stringByAppendingPathComponent:path];
+    NSString *out = [self runTool:@[@"desk-open", @"desk-open", full]];
+    self.status.stringValue = out.length ? out : @"開けません";
+}
+
+- (void)deskDump {
+    self.status.stringValue = [self runTool:@[@"desk-dump", @"desk-dump", @""]];
+}
+
+- (void)commandSelectCell:(NSInteger)num {
+    NSMutableArray<NxCellView *> *vs = self.stack.cellViews;
+    if (!vs.count) { NSBeep(); return; }
+    NSInteger i = num > 0 ? num - 1 : 0;
+    if (i >= (NSInteger)vs.count) i = (NSInteger)vs.count - 1;
+    [self.window makeFirstResponder:vs[(NSUInteger)i].textView];
+}
+
+- (void)commandFlush {
+    NSString *buf = [self.cmd copy];
+    BOOL open = self.cmdOpen;
+    [self commandClear];
+    [self commandShow];
+    if (!open) return;
+    [self commandRun:buf];
+}
+
+- (void)commandRun:(NSString *)body {
+    unichar head = body.length ? [body characterAtIndex:0] : (unichar)'s';
+    NSString *arg = body.length > 1 ? [body substringFromIndex:1] : @"";
+    NSInteger num = [arg integerValue];
+    char h = (char)head;
+
+    // クロスプレイ: テキスト編集中にそのまま音とブラウザと楽譜を触る。
+    if (h == 'p') { [self deskPlay:arg]; return; }       // :p<パス>  音を鳴らす
+    if (h == 'o') { [self deskOpen:arg]; return; }       // :o<パス>  別アプリのつもりで開く
+    if (h == 'd') { [self deskDump]; return; }           // :d        机の中身
+    if (h == 't') {
+        [self.tabBar selectIndex:(num > 0 ? num - 1 : 0)];
+        return;
+    }
+    if (h == 'c') { [self commandSelectCell:num]; return; }
+    if (h == 'n') {
+        if (num < 0 || num >= (NSInteger)_visibleNodeIndexes.size()) { NSBeep(); return; }
+        [self showNodeAtIndex:_visibleNodeIndexes[(NSUInteger)num]];
+        return;
+    }
+    if (h == 's') {
+        [self focusSearchCell];
+        if (arg.length) {
+            self.searchBox.field.stringValue = arg;
+            [self searchChanged:self.searchBox.field];
+        }
+        return;
+    }
+    if (num > 0) [self showFileId:num line:0];
+    else NSBeep();
+}
+
+/* 検証は「人が呼ぶ」ものではなく「ノードが変わったら勝手に走る」もの。
+   セルの並びが変わるたびに呼ばれる (cellTextChanged / セル追加削除) ので、
+   手で Ctrl+R を押す必要はない。同じ並びでは二重に走らせない。 */
+- (void)verifyCurrent {
+    NSMutableArray<NSString *> *ids = [NSMutableArray array];
+    for (id obj in self.stack.cellViews) {
+        NxEditorCell *c = ((NxCellView *)obj).cell;
+        if (c.nodeIndex < 0 || !_project) continue;
+        if ((size_t)c.nodeIndex >= _project->nodes().size()) continue;
+        const nxedit::Node &n = _project->nodes()[(size_t)c.nodeIndex];
+        [ids addObject:[NSString stringWithUTF8String:n.key.c_str()]];
+    }
+    if (!ids.count) return;
+    NSString *seq = [ids componentsJoinedByString:@" -> "];
+    if ([seq isEqualToString:self.lastVerified]) return;   // 変化なし
+    self.lastVerified = seq;
+    [self runVerifyWithExample:seq];
+}
+
+- (void)nextFileTab { [self.tabBar selectOffset:1]; }
+- (void)prevFileTab { [self.tabBar selectOffset:-1]; }
 
 - (NxEditorCell *)cellForNodeIndex:(NSInteger)idx {
     const nxedit::Node &n = _project->nodes()[(size_t)idx];
@@ -1178,7 +1878,19 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (NxTrim(tv.string).length == 0) [self removeCellViewForTextView:tv];
         });
+        return;
     }
+    /* 人が何も押さなくても、ノードの変化だけで分析が走る。
+       編集の途中で走らないよう、打鍵が落ち着いてから 1 回だけ。 */
+    [self scheduleVerify];
+}
+
+/* 連続した打鍵をまとめて 1 回にする (二重処理をしない)。 */
+- (void)scheduleVerify {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                             selector:@selector(verifyCurrent)
+                                               object:nil];
+    [self performSelector:@selector(verifyCurrent) withObject:nil afterDelay:0.6];
 }
 
 - (void)textDidChange:(NSNotification *)note {
@@ -1200,6 +1912,8 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     [self.cells removeObject:c];
     [self.stack removeCellView:v];
     self.status.stringValue = @"セルを削除しました";
+    /* 消したこともノードの変化。ここでも勝手に分析し直す。 */
+    [self scheduleVerify];
 }
 
 - (NSInteger)insertIndexForDrop:(NSPoint)p {

@@ -76,7 +76,7 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 { "trace",     "追跡",        "判定", "--dir --show --use-cut --cpp",  "収束点から辿り trace を焼いて走らせる",        NULL, NULL },
 { "resolve",   "資産を当てる","判定", "--state --key --apply",   "ノード資産を状態に当てて独立評価",            NULL, NULL },
 { "node",      "コマンドを呼ぶ","判定", "",                     "コマンドをノード経由で呼ぶ (実装を共有)",    NULL, NULL },
-{ "arena",     "board 探索",  "判定", "--state --player-a --player-b --limit --depth", "2 人の player が board を進めて finish を競う", NULL, NULL },
+{ "oblige",    "目的→手順",   "判定", "--state --goal --live --apply", "目的の義務で手順を採る (点数で選ばない)", NULL, NULL },
 { "project",   "分析の保存",  "判定", "--dir --state --analysis --run --show --list --dry-run", "分析をプロジェクトに保存 (先に path、後で書き込み)", NULL, NULL },
 
 { "fix",       "アプリ修復",  "修復", "--path --target --state --app --store --key --apply --no-live --dry-run", "AE は recipe→run、DeepAI は状態修復を 1 発で",  NULL, NULL },
@@ -96,12 +96,12 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 { "live",      "自己",        "自己", "--root --quiet", "全体が有機的に生きているかを node 資産から判定する", NULL, NULL },
 { "self",      "自己",        "自己", "--scan --edit --root", "自分の設計図 (node) を読み、変更可能範囲を返す", NULL, NULL },
 { "run",       "実行",        "実行", "--parallel --keep-going --no-serial", "走らせながら出力を中継する (途中で介入できる)", NULL, NULL },
-{ "vibe",      "バイブ検査",  "解析", "", "到達・二重・大きさの 3 点で生成コードを機械的に検査 (4 層の採点も出す)", NULL, NULL },
-{ "layers",    "4層採点",     "解析", "", "抽象ノード→配列→クラス→実装の 4 層に点数を付ける (vibe と同じ本体)", "vibe", NULL },
+{ "vibe",      "バイブ生成",  "解析", "--spec --example --ns --out --allow-auto --state --writable --flow", "要件 (--spec) から手順を組む。外部モデルは呼ばない", NULL, NULL },
+{ "layers",    "4層採点",     "解析", "", "抽象ノード→配列→クラス→実装の 4 層に点数を付ける。到達・二重・大きさも出す", NULL, NULL },
 { "give",      "要件を渡す",  "解析", "--dir", "要件文字列を対象に当て、各要件がどのファイルにあるかを出す", NULL, NULL },
 { "delta",     "差分",        "解析", "--bits --stale --lines", "2 つの対象の差分を区間で出す (--bits ビット数 / --stale 古い側を使った影響 / --lines 行単位)", NULL, NULL },
 { "asar",      "asar",        "解析", "--file --grep --find --context --limit --extract --out", "asar の一覧・検索・取り出し",  NULL, NULL },
-{ "tpl-cpp",   "テンプレート", "解析", "--dir --svg --record --ng --cpp", "cpp テンプレートの構成・annulus・学習",  NULL, NULL },
+{ "tpl-cpp",   "テンプレート", "解析", "--dir --svg --record --ng --out --ns --cpp", "cpp テンプレートの構成・annulus・学習",  NULL, NULL },
 { "ui-scan",   "UI 挙動抽出", "解析", "--path --dir --depth --include", "asar/JS から操作→コマンド→状態→永続を静的に抽出", NULL, NULL },
 { "ui-flow",   "UI アルゴリズム", "解析", "--dir --app --action --match --format --depth", "抽出済み ui.tsv から操作の流れを出す", NULL, NULL },
 { "node-new",  "ノード作成",  "解析", "--dir --app --kind --key --label", "ノードを 1 つ作る", NULL, NULL },
@@ -131,6 +131,8 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 
 { "capture",   "撮影",        "画面", "--app --out",             "画面を撮る",                                  NULL, NULL },
 { "display",   "表示",        "画面", "--app --state",           "表示する",                                    NULL, NULL },
+{ "desk-dump", "机",          "画面", "--ns",                    "いま開いているものを C++ にする",             NULL, NULL },
+{ "vibe",      "要件→手順",   "手順", "--spec --ns --out --allow-auto --state --writable --flow", "要件から手順を組む (外部モデルを呼ばない)", NULL, NULL },
 { NULL, NULL, NULL, NULL, NULL, NULL, NULL }
 };
 

@@ -88,11 +88,12 @@ store_facts_t read_store(const char *path) {
     f.max_seq = s.max_seq;
     return f;
 }
+/* 1 段。要不要と順序は「目的 (obligation)」で決める。点数は持たない。 */
 struct step_t {
     const char *id;      /* "persist" / "live-sync" / "purge-backup" / "repair-seq" */
     const char *cmd;     /* 対応する既存コマンド (記録用)                          */
     const char *why;
-    double      risk;
+    const char *meets;    /* この段が満たす目的 (durable / live / readable)        */
 };
 
 /* 1 つ先を試して、だめなら別手に切り替えるための試行を積む器。 */
@@ -222,10 +223,11 @@ static unsigned long long frame_fingerprint(const char *state_path) {
     h = (h ^ (unsigned long long)st.st_size) * 1099511628211ULL;
     return h ? h : 1;
 }
-static int budget_for(double risk_overall) {
+/* 予算は観測の種類から決める (点数のしきい値で変えない)。
+   残滓があるなら、その原因を確かめる観測を 2 回足す。 */
+static int budget_for(nx_miss_kind_t miss) {
     int f = 2;
-    if (risk_overall >= 0.9) f += 4;
-    else if (risk_overall >= 0.5) f += 2;
+    if (miss != NX_MISS_NONE) f += 2;
     if (f > 8) f = 8;
     return f;
 }
@@ -436,10 +438,7 @@ extern "C" int nx_clean_state(const char *state_path, const nx_clean_opts_t *in_
     /* ---------------- analyze 2: plan を材料として読む (任意) ----------------
        自前の観測で問題が見つかったときだけ、plan に第二の目を求める。
        plan が読めなくても analyze は成立する (自前の観測で進む)。 */
-    const double risk_overall =
-        std::max(std::max(risk.destructive, risk.order_sensitive),
-                 std::max(risk.live_sensitive, risk.subtle));
-    FrameBudget fb(budget_for(risk_overall));
+    FrameBudget fb(budget_for(miss));
 
     /* ---- 先に計算だけで切る (wait しない) ----
        候補を並べ、前提と他候補の結論だけで消す。
@@ -510,18 +509,21 @@ extern "C" int nx_clean_state(const char *state_path, const nx_clean_opts_t *in_
                  : fb.left() ? "余りあり" : "使い切った");
 
 
-    /* ---------------- 2. 選択: 状態から呼ぶ順を決める ---------------- */
+    /* ---------------- 2. 並べる: 決まった順に置く ----------------
+       状況で取捨しない。段は「目的」を持ち、満たせない段は満たせないと
+       報告する。点数の大小で並べ替えない (評価関数は使わない)。
+       順序は依存だけで決まる:
+         seq が壊れていれば、以後の書き込みが読まれない → 基盤が先
+         永続層を直さないと稼働層は次の persist で戻る       → 永続層が先
+       ここでの「要る/要らない」は観測 (seq 異常 / 退避の存在) で決まり、
+       点数では決まらない。 */
     std::vector<step_t> steps;
-    /* 順序の理由:
-       seq が汚染されていれば、値は正しくても書いた結果が読まれない。
-       基盤 (seq) → 永続層 (persist) → 退避の掃除 → 稼働層 (live-sync)。
-       稼働層を最初にすると、次の persist で戻る。 */
-    if (risk.order_sensitive >= 0.9) {
+    if (seq_poisoned) {
         steps.push_back({"repair-seq", "apply --live",
-                         "seq が異常値。実測最大+1 で書き直さないと以後の書き込みが読まれない",
-                         1.0});
+                         "seq が異常値 (観測)。実測最大+1 で書き直さないと以後の書き込みが読まれない",
+                         "readable"});
     }
-    steps.push_back({"persist", "apply", "残滓を永続層から除く (正準キーへ seq+1)", 0.5});
+    steps.push_back({"persist", "apply", "残滓を永続層から除く (正準キーへ seq+1)", "durable"});
     /* 退避キーは、解決先になっていなくても消す。
        残しておくと次に本体が書かれた瞬間に復活源になる。 */
     if (miss == NX_MISS_STORE_SPLIT || miss == NX_MISS_STALE_BACKUP) {
@@ -529,17 +531,17 @@ extern "C" int nx_clean_state(const char *state_path, const nx_clean_opts_t *in_
                          miss == NX_MISS_STORE_SPLIT
                            ? "解決先が退避コピー。本体を消すと退避側が復活源になる"
                            : "退避コピーが残っている。次に本体が書かれると復活源になる",
-                         0.6});
+                         "durable"});
     }
-    if (opts.live && risk.live_sensitive >= 0.5) {
+    if (opts.live) {
         steps.push_back({"live-sync", "heal", "永続層だけ直すと次の persist で戻る",
-                         risk.live_sensitive});
+                         "live"});
     }
 
-    std::fprintf(out, "\n  chosen steps (%zu):\n", steps.size());
+    std::fprintf(out, "\n  order (%zu):\n", steps.size());
     for (size_t i = 0; i < steps.size(); i++)
-        std::fprintf(out, "    %zu. %-12s cmd=%-12s risk=%.2f  %s\n", i + 1,
-                     steps[i].id, steps[i].cmd, steps[i].risk, steps[i].why);
+        std::fprintf(out, "    %zu. %-12s cmd=%-12s meets=%-8s %s\n", i + 1,
+                     steps[i].id, steps[i].cmd, steps[i].meets, steps[i].why);
 
     if (opts.dry_run) {
         std::fprintf(out, "  [clean] dry-run: 何も変更していません\n");

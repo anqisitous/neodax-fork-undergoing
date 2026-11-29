@@ -58,6 +58,9 @@
 /* --- board 探索 (2 人の player が finish を競う) --- */
 #include "plan/nx_arena.hpp"
 
+/* --- 目的 → 手順 (評価関数を使わない。義務で採る) --- */
+#include "plan/nx_oblige.hpp"
+
 /* --- 分析をプロジェクトファイルに保存する --- */
 #include "plan/nx_project.h"
 

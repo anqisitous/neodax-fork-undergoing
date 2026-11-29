@@ -1,4 +1,5 @@
 #include "nx_tplcpp.hpp"
+#include "nx_template.hpp"
 
 #include <cstdlib>
 #include <cstring>
@@ -21,6 +22,7 @@ namespace {
 
 struct RawNode {
     std::string name, label, run, layout, annulus, element, action;
+    std::string kind;   /* 生成時の kind。省略時は run/layout から決める。 */
     std::string file;
     int line = 0;
 };
@@ -29,19 +31,11 @@ struct RawLink {
     std::string a, kind, b;
 };
 
-struct BitLink { int no; std::string a, b; };
-
 struct RawTpl {
     std::string id, kind, target, graph;
     std::vector<RawNode> nodes;
     std::vector<RawLink> links;
     std::string file;
-    std::string head;                 /* head 行 (固定欄) */
-    std::vector<BitLink> bits;        /* bit N from to */
-    std::vector<std::vector<int>> sorts;  /* sort 行 (同時に走らせる組) */
-    std::vector<std::vector<int>> lists;  /* list 行 (羅列) */
-    std::vector<std::string> classes;                 /* class 名 */
-    std::vector<std::vector<size_t>> class_members;   /* class → node index */
 };
 
 std::string trim(const std::string &s) {
@@ -69,12 +63,13 @@ void parse_node(const std::string &v, RawNode &n) {
     while (is >> tok) {
         std::string val;
         bool ok = false;
-        const char *keys[] = {"run:", "layout:", "annulus:", "element:", "action:"};
+        const char *keys[] = {"kind:", "run:", "layout:", "annulus:", "element:", "action:"};
         for (const char *k : keys) {
             if (starts_with(tok, k)) {
                 val = tok.substr(std::strlen(k));
                 if (val.empty() && is >> val) {}
-                if (starts_with(tok, "run:")) n.run = val;
+                if (starts_with(tok, "kind:")) n.kind = val;
+                else if (starts_with(tok, "run:")) n.run = val;
                 else if (starts_with(tok, "layout:")) n.layout = val;
                 else if (starts_with(tok, "element:")) n.element = val;
                 else if (starts_with(tok, "action:")) n.action = val;
@@ -164,9 +159,10 @@ Learn load_learning() {
     std::string a, b, c;
     int d;
     while (f >> a >> b >> c >> d) {
-        /* 学習は「グラフ単位」(= 1 つの永続手続き) に寄せる。
-           個々の scratch 由来の枝は b/c に出るが、判定はグラフで行う。 */
-        const std::string k = a + "/*";
+        /* 鍵は潰さない。細かく覚えた「先に間違えた前」をそのまま使う。
+           b/c が * のものだけ、グラフ全体の成否として畳む。 */
+        const std::string k = (b == "*" && c == "*") ? (a + "/*")
+                                                     : (a + "/" + b + "/" + c);
         if (auto it = l.m.find(k); it != l.m.end()) {
             if (d > 0) it->second.first += d; else it->second.second += -d;
         } else {
@@ -302,6 +298,7 @@ static int build_graph(std::vector<RawTpl> &tpls, const std::string &graph_name,
 
     std::vector<std::string> names;
     std::vector<nx_tpl_node_t> nodes;
+    std::vector<std::string> merged;   /* 同名で寄せたノード */
     std::vector<std::string> graph_ids;
 
     for (auto &t : tpls) {
@@ -310,10 +307,14 @@ static int build_graph(std::vector<RawTpl> &tpls, const std::string &graph_name,
             nx_tpl_node_t nn;
             std::memset(&nn, 0, sizeof(nn));
             std::snprintf(nn.id, sizeof(nn.id), "%s", n.name.c_str());
-            std::snprintf(nn.kind, sizeof(nn.kind), "%s%s%s",
-                          n.layout.empty() ? "" : "layout",
-                          n.run.empty() ? "" : (n.layout.empty() ? "cmd" : "+cmd"),
-                          (n.layout.empty() && n.run.empty()) ? "step" : "");
+            if (!n.kind.empty()) {
+                std::snprintf(nn.kind, sizeof(nn.kind), "%s", n.kind.c_str());
+            } else {
+                std::snprintf(nn.kind, sizeof(nn.kind), "%s%s%s",
+                              n.layout.empty() ? "" : "layout",
+                              n.run.empty() ? "" : (n.layout.empty() ? "cmd" : "+cmd"),
+                              (n.layout.empty() && n.run.empty()) ? "step" : "");
+            }
             std::snprintf(nn.target, sizeof(nn.target), "%s", t.target.c_str());
             std::snprintf(nn.label, sizeof(nn.label), "%s", n.label.c_str());
             std::snprintf(nn.run, sizeof(nn.run), "%s", n.run.c_str());
@@ -324,14 +325,24 @@ static int build_graph(std::vector<RawTpl> &tpls, const std::string &graph_name,
             /* 同名ノードは 1 つに寄せる (部分資産が同じ persist を
                宣言していても増やさない)。 */
             if (find_node(names, t.id + "::" + n.name) >= 0 ||
-                find_node_by_id(nodes, n.name.c_str()) >= 0)
+                find_node_by_id(nodes, n.name.c_str()) >= 0) {
+                /* 同名は寄せる (部分資産が同じ名前を宣言してよい)。
+                   ただし黙って寄せると、どちらの中身が残ったか分からない。
+                   寄せたものを 1 行残す。 */
+                int keep = find_node_by_id(nodes, n.name.c_str());
+                merged.push_back(n.name + " (" + t.id + " の " + n.label +
+                                 " を捨て、" +
+                                 (keep >= 0 ? std::string("先頭の ") + nodes[keep].label : "既存") +
+                                 " を採用)");
                 continue;
+            }
             names.push_back(t.id + "::" + n.name);
             nodes.push_back(nn);
         }
     }
 
     std::vector<nx_tpl_edge_t> edges;
+    std::vector<std::string> dangling_edges;
     std::vector<std::string> edge_branch;
     std::vector<std::vector<int>> adj(nodes.size());
     for (size_t t = 0; t < tpls.size(); t++) {
@@ -342,7 +353,14 @@ static int build_graph(std::vector<RawTpl> &tpls, const std::string &graph_name,
                「全体で」名前を探す。見つかった最初のノードを使う。 */
             int a = find_node_any(names, tp.id, l.a);
             int b = find_node_any(names, tp.id, l.b);
-            if (a < 0 || b < 0) continue;
+            if (a < 0 || b < 0) {
+                /* 端点が無い辺は黙って捨てていた。捨てたことを数えて
+                   呼び側に出せるようにする (無い資産と「読めたが欠けている」
+                   資産を区別する)。 */
+                dangling_edges.push_back((a < 0 ? l.a : l.b) +
+                                         (a < 0 && b < 0 ? " と " + l.b : ""));
+                continue;
+            }
             nx_tpl_edge_t e;
             std::memset(&e, 0, sizeof(e));
             e.from = a; e.to = b;
@@ -383,25 +401,79 @@ static int build_graph(std::vector<RawTpl> &tpls, const std::string &graph_name,
             order.push_back((int)i); /* 循環はそのまま末尾 (annulus で可視化) */
     }
 
-    /* annulus: requires の深さ (detect=0 → prune=1 → persist=2 → live=3)。
-       同じ ring = 同じ段。app 側の表示を置き換えず、段の写像として使う。 */
+    /* 段 (ring) = 「どちらが上か」だけから決める。
+       辺の種類 (requires / converges / next / loops) は解釈に使わない。
+       from が to より下、という 1 方向だけを持つ。
+       上下が決まらない (環) ものは同じ段に潰す。 */
     int nring = 0;
     std::vector<int> ring(nodes.size(), 0);
-    for (int guard = 0; guard < 64; guard++) {
-        bool changed = false;
-        for (auto &e : edges) {
-            int outer = -1, inner = -1;
-            if (std::strcmp(e.kind, "requires") == 0) { outer = e.from; inner = e.to; }
-            else if (std::strcmp(e.kind, "converges") == 0) { outer = e.from; inner = e.to; }
-            else continue;
-            if (ring[outer] < ring[inner] + 1) {
-                ring[outer] = ring[inner] + 1;
-                changed = true;
+    {
+        /* above[a] = a より下にあるノード (a が上) */
+        std::vector<std::vector<int>> above(nodes.size());
+        for (auto &e : edges) above[e.to].push_back(e.from);
+        /* 環を潰す: 自分に戻れるノード同士だけ同じ段にする。 */
+        std::vector<int> group(nodes.size());
+        for (size_t i = 0; i < nodes.size(); i++) group[i] = (int)i;
+        for (size_t s = 0; s < nodes.size(); s++) {
+            std::vector<char> vis(nodes.size(), 0);
+            std::vector<int> st(above[s].begin(), above[s].end());
+            bool back_to_s = false;
+            while (!st.empty()) {
+                int v = st.back(); st.pop_back();
+                if (v == (int)s) { back_to_s = true; break; }
+                if (vis[v]) continue;
+                vis[v] = 1;
+                for (int w : above[v]) st.push_back(w);
             }
+            if (back_to_s)
+                for (size_t i = 0; i < nodes.size(); i++)
+                    if ((int)i == (int)s || vis[i]) group[i] = (int)s;
         }
-        if (!changed) break;
+        /* 段 = 最長経路。辺は「to が上」。段の値が大きいほど上。
+           環は同じ段なので増えない。 */
+        for (int guard = 0; guard < 256; guard++) {
+            bool changed = false;
+            for (auto &e : edges) {
+                if (group[e.from] != e.from || group[e.to] != e.to) continue;
+                if (ring[e.to] < ring[e.from] + 1) {
+                    ring[e.to] = ring[e.from] + 1;
+                    changed = true;
+                }
+            }
+            if (!changed) break;
+        }
+        for (size_t i = 0; i < nodes.size(); i++) ring[i] = ring[group[i]];
     }
     for (size_t i = 0; i < nodes.size(); i++) nring = std::max(nring, ring[i] + 1);
+    /* ここまでの nring は「環の数」ではなく「段 (深さ) の最大値 + 1」。
+       stage と名付けて、環は別に数える。
+       環 = 有向辺を辿って自分に戻る経路が 1 本以上あるノードの集合
+       (自己ループを含む)。無向で繋がっているだけの鎖は環ではない。 */
+    std::vector<char> in_cycle(nodes.size(), 0);
+    {
+        /* 各ノードから幅優先で辿り、自分に戻れるかを見る。
+           ノード数は資産の規模 (数百) なので、この素直な形で足りる。 */
+        std::vector<std::vector<int>> out_edges(nodes.size());
+        for (auto &e : edges) {
+            if (std::strcmp(e.kind, "requires") == 0) out_edges[e.to].push_back(e.from);
+            else if (std::strcmp(e.kind, "converges") == 0) out_edges[e.from].push_back(e.to);
+            else out_edges[e.from].push_back(e.to);
+        }
+        for (size_t s = 0; s < nodes.size(); s++) {
+            std::vector<char> vis(nodes.size(), 0);
+            std::vector<int> st(out_edges[s].begin(), out_edges[s].end());
+            while (!st.empty()) {
+                int v = st.back(); st.pop_back();
+                if (v == (int)s) { in_cycle[s] = 1; break; }
+                if (vis[v]) continue;
+                vis[v] = 1;
+                for (int w : out_edges[v]) st.push_back(w);
+            }
+        }
+    }
+    int ncycle = 0;
+    for (size_t i = 0; i < nodes.size(); i++) if (in_cycle[i]) ncycle++;
+    nring = ncycle;
     (void)adj;
 
     out->nodes = (nx_tpl_node_t *)std::calloc(nodes.size(), sizeof(nx_tpl_node_t));
@@ -420,6 +492,13 @@ static int build_graph(std::vector<RawTpl> &tpls, const std::string &graph_name,
     out->n_edges = edges.size();
     out->n_order = order.size();
     out->n_rings = nring;
+    out->n_merged = merged.size();
+    for (size_t i = 0; i < merged.size() && i < 8; i++)
+        std::snprintf(out->merged[i], sizeof(out->merged[i]), "%s", merged[i].c_str());
+    out->n_dangling = dangling_edges.size();
+    for (size_t i = 0; i < dangling_edges.size() && i < 8; i++)
+        std::snprintf(out->dangling[i], sizeof(out->dangling[i]), "%s",
+                      dangling_edges[i].c_str());
     std::snprintf(out->graph, sizeof(out->graph), "%s",
                   !graph_name.empty() ? graph_name.c_str()
                   : (graph_ids.empty() ? "" : graph_ids[0].c_str()));
@@ -520,6 +599,9 @@ static void parse_svg(const std::string &s, RawTpl &t) {
                 RawNode n; n.name = id; n.label = attr(ln, "data-label");
                 n.element = attr(ln, "data-element");
                 n.action = attr(ln, "data-action");
+                /* kind を図に持たせないと、読み戻すたびに layout が step に化ける。 */
+                n.kind = attr(ln, "data-kind");
+                n.run = attr(ln, "data-run");
                 t.nodes.push_back(n);
             }
         } else if (ln.find("<line") != std::string::npos) {
@@ -529,6 +611,9 @@ static void parse_svg(const std::string &s, RawTpl &t) {
                 RawLink l; l.a = a; l.b = b; l.kind = k.empty() ? "next" : k;
                 t.links.push_back(l);
             }
+        } else if (ln.find("data-graph") != std::string::npos) {
+            std::string gname = attr(ln, "data-graph");
+            if (!gname.empty()) t.graph = gname;
         }
     }
 }
@@ -536,41 +621,14 @@ static void parse_svg(const std::string &s, RawTpl &t) {
 /* node 形式 (TSV / 空白区切り) を読む。
      node <id> [label...]
      link <from> <kind> <to>                                     */
-/* クラスはノードを持ち、ノードはクラスを知らない。
-   parse の間だけ「今どのクラスの中か」を 1 つ持ち、ノード名に番号を振る。
-   振った番号は表 (class → [node index]) に置き、ノード側には足さない。 */
-struct ClassScope {
-    std::vector<std::string> names;
-    std::vector<std::vector<size_t>> members;
-    size_t index_of(const std::string &n) const {
-        for (size_t i = 0; i < names.size(); i++) if (names[i] == n) return i;
-        return (size_t)-1;
-    }
-};
-
 static void parse_node_lines(const std::string &s, RawTpl &t) {
     std::istringstream is(s);
     std::string ln;
-    ClassScope scope;
-    int current_class = -1;
     while (std::getline(is, ln)) {
-        std::string raw = ln;
-        const bool indented = !raw.empty() && (raw[0] == ' ' || raw[0] == '\t');
-        std::string c = trim(raw);
+        std::string c = trim(ln);
         if (c.empty() || c[0] == '#') continue;
         std::istringstream ls(c);
         std::string kw; ls >> kw;
-        if (kw == "class") {
-            std::string name; ls >> name;
-            if (!name.empty() && scope.index_of(name) == (size_t)-1) {
-                scope.names.push_back(name);
-                scope.members.push_back({});
-                if (t.id.empty()) t.id = name;
-            }
-            current_class = (int)(scope.names.size() - 1);
-            continue;
-        }
-        const size_t before = t.nodes.size();
         if (kw == "node") {
             RawNode n;
             parse_node(c.substr(5), n);
@@ -578,32 +636,6 @@ static void parse_node_lines(const std::string &s, RawTpl &t) {
         } else if (kw == "link") {
             RawLink l;
             if (ls >> l.a >> l.kind >> l.b) t.links.push_back(l);
-        } else if (kw == "head") {
-            /* ヘッダ。番号つきの固定欄。ノードは作らない。 */
-            std::string no, rest; ls >> no;
-            t.head = trim(c.substr(4));
-        } else if (kw == "bit") {
-            /* 実行内容。番号がそのままビット位置、from と to は名前。 */
-            std::string no, a, b;
-            if (ls >> no >> a >> b) {
-                RawLink l; l.a = a; l.kind = "next"; l.b = b;
-                t.links.push_back(l);
-                t.bits.push_back({(int)strtol(no.c_str(), nullptr, 10), a, b});
-            }
-        } else if (kw == "sort" || kw == "list") {
-            /* 整理・羅列。ビット番号の集合。 */
-            std::string grp, tok;
-            ls >> grp;
-            std::vector<int> set;
-            while (ls >> tok) set.push_back((int)strtol(tok.c_str(), nullptr, 10));
-            if (kw == "sort") t.sorts.push_back(set);
-            else t.lists.push_back(set);
-        }
-        /* この行で増えたノードは、今のクラスの持ち物にする。
-           ノード自体には何も足さない (クラス → ノード の向きだけ)。 */
-        if (indented && current_class >= 0 && current_class < (int)scope.members.size()) {
-            for (size_t i = before; i < t.nodes.size(); i++)
-                scope.members[(size_t)current_class].push_back(i);
         }
     }
 }
@@ -666,8 +698,57 @@ extern "C" int nx_tplcpp_open(const char *src, nx_tpl_graph_t *out,
     nx_tpl_src_kind_t k = nx_tplcpp_probe(src);
     if (kind) *kind = k;
 
-    /* ディレクトリは既存の scan に任せる (部分資産を全部読む)。 */
-    if (k == NX_TPL_SRC_DIR) return nx_tplcpp_scan(src, out);
+    /* ディレクトリは既存の scan に任せる (部分資産を全部読む)。
+       ただし ui.node / ui.tsv のような「1 行 1 ノード」だけの置き場は
+       .cpp が無いので scan では何も拾えない。そこで両方を見る。 */
+    if (k == NX_TPL_SRC_DIR) {
+        std::error_code ec2;
+        int rc = nx_tplcpp_scan(src, out);
+        const char *cand[] = {"ui.node", "ui.tsv"};
+        bool any = false;
+        for (const char *cn : cand) {
+            std::string fp = std::string(src) + "/" + cn;
+            if (!fs::is_regular_file(fp, ec2)) continue;
+            any = true;
+        }
+        if (!any) return rc;
+        if (rc == 0) nx_tplcpp_free(out);
+        std::vector<RawTpl> tpls;
+        for (const char *cn : cand) {
+            std::string fp = std::string(src) + "/" + cn;
+            if (!fs::is_regular_file(fp, ec2)) continue;
+            std::ifstream f(fp);
+            if (!f) continue;
+            std::stringstream ss; ss << f.rdbuf();
+            RawTpl t;
+            t.file = fp;
+            if (std::strcmp(cn, "ui.node") == 0) parse_node_lines(ss.str(), t);
+            else {
+                /* ui.tsv は "kind<TAB>key<TAB>value"。node 行に組み直して渡す。 */
+                std::string body;
+                std::string ln;
+                while (std::getline(ss, ln)) {
+                    std::vector<std::string> v;
+                    size_t st = 0, tb;
+                    while ((tb = ln.find('\t', st)) != std::string::npos) {
+                        v.push_back(ln.substr(st, tb - st));
+                        st = tb + 1;
+                    }
+                    if (st < ln.size()) v.push_back(ln.substr(st));
+                    if (v.size() >= 3) body += "node " + v[1] + " " + v[0] + " " + v[2] + "\n";
+                }
+                parse_node_lines(body, t);
+            }
+            /* link だけのファイル (ui.node に辺だけ書かれた場合) も捨てない。
+               捨てると、次に読んだときに辺が消える。 */
+            if (!t.nodes.empty() || !t.links.empty()) {
+                if (t.id.empty()) t.id = cn;
+                tpls.push_back(t);
+            }
+        }
+        if (tpls.empty()) return -1;
+        return build_graph(tpls, "", out);
+    }
 
     std::string body;
     std::string name = src;
@@ -690,23 +771,14 @@ extern "C" int nx_tplcpp_open(const char *src, nx_tpl_graph_t *out,
     } else if (k == NX_TPL_SRC_SVG) {
         parse_svg(body, t);
         if (t.nodes.empty()) return -1;
-        if (t.id.empty()) t.id = "svg";
+        /* 図に書かれた名前を優先する。無いときだけ "svg" にする
+           (毎回 "svg" にすると、同じ資産が読み戻すたびに別物になる)。 */
+        if (t.id.empty()) t.id = t.graph.empty() ? "svg" : t.graph;
         tpls.push_back(t);
     } else if (k == NX_TPL_SRC_NODE) {
         parse_node_lines(body, t);
-        if (t.nodes.empty() && t.bits.empty()) return -1;
-        if (t.id.empty()) t.id = "node";
-        /* bit 行は link でしかない。端点をノードとして補う (ここで初めて名前が出る)。 */
-        for (const BitLink &b : t.bits) {
-            auto ensure = [&](const std::string &name) {
-                for (const RawNode &n : t.nodes) if (n.name == name) return;
-                RawNode n; n.name = name;
-                char buf[32]; std::snprintf(buf, sizeof buf, "bit%d", b.no);
-                n.label = buf;
-                t.nodes.push_back(n);
-            };
-            ensure(b.a); ensure(b.b);
-        }
+        if (t.nodes.empty()) return -1;
+        if (t.id.empty()) t.id = t.graph.empty() ? "node" : t.graph;
         tpls.push_back(t);
     } else if (k == NX_TPL_SRC_HEX) {
         parse_hex(body, t);
@@ -728,8 +800,18 @@ extern "C" void nx_tplcpp_free(nx_tpl_graph_t *g) {
 
 extern "C" int nx_tplcpp_dump(const nx_tpl_graph_t *g, FILE *out) {
     if (!g || !out) return -1;
-    std::fprintf(out, "graph=%s nodes=%zu edges=%zu rings=%d\n",
-                 g->graph, g->n_nodes, g->n_edges, g->n_rings);
+    /* 段 (深さ) と環を分けて出す。以前は段の最大値を "rings" と書いていたので、
+       3 段の鎖が「環 3 個」に見えていた。 */
+    /* 段の数は ring[] から求める (別に持たない)。 */
+    int nst = 1;
+    for (size_t i = 0; i < g->n_nodes; i++)
+        if (g->ring && g->ring[i] + 1 > nst) nst = g->ring[i] + 1;
+    std::fprintf(out, "graph=%s nodes=%zu edges=%zu stage=%d cycle=%d\n",
+                 g->graph, g->n_nodes, g->n_edges, nst, g->n_rings);
+    for (size_t i = 0; i < g->n_dangling && i < 8; i++)
+        std::fprintf(out, "DANGLING\t%s\t端点が無いので捨てた\n", g->dangling[i]);
+    for (size_t i = 0; i < g->n_merged && i < 8; i++)
+        std::fprintf(out, "MERGED\t%s\n", g->merged[i]);
     std::fprintf(out, "order:");
     for (size_t i = 0; i < g->n_order; i++)
         std::fprintf(out, " %s", g->nodes[g->order[i]].id);
@@ -748,6 +830,1564 @@ extern "C" int nx_tplcpp_dump(const nx_tpl_graph_t *g, FILE *out) {
     return 0;
 }
 
+/* ---------------------------------------------------------------- */
+/* C++ への書き出し                                                  */
+/*                                                                   */
+/* グラフは「実行順 (order)」と「辺」しか持っていない。種類ごとの    */
+/* 専用コードは書かない。ノードは id / kind / label / run を持ち、   */
+/* 並びは order が決める。これでどんな種類でも同じ形で出せる。       */
+/* ---------------------------------------------------------------- */
+
+/* ---------------------------------------------------------------- */
+/* 2 層: 「何がしたいか」と「どう操作するか」                        */
+/*                                                                   */
+/* 目的を手順から導くと、手順を 1 つ足すたびに目的が変わってしまう。  */
+/* 逆に、目的を先に固定してから手順を組めば、手順の差し替えが         */
+/* 目的を壊さない。だから intent を先に確定させ、plan はその後に組む。*/
+/* ---------------------------------------------------------------- */
+
+extern "C" nx_tpl_layer_t nx_tplcpp_layer_of(const char *id) {
+    if (!id || !*id) return NX_TPL_KIND_OTHER;
+    std::string s = id;
+    for (char &c : s) c = (char)std::tolower((unsigned char)c);
+    if (s.rfind("intent", 0) == 0 || s.rfind("goal", 0) == 0 ||
+        s.rfind("want", 0) == 0 || s.rfind("目的", 0) == 0)
+        return NX_TPL_KIND_INTENT;
+    if (s.rfind("plan", 0) == 0 || s.rfind("step", 0) == 0 || s.rfind("手順", 0) == 0)
+        return NX_TPL_KIND_PLAN;
+    return NX_TPL_KIND_OTHER;
+}
+
+/* 添字 -> その層か。層は id だけで決まる (タグを別に持たない)。 */
+static std::vector<int> layer_nodes(const nx_tpl_graph_t *g, nx_tpl_layer_t want) {
+    std::vector<int> v;
+    for (size_t i = 0; i < g->n_nodes; i++)
+        if (nx_tplcpp_layer_of(g->nodes[i].id) == want) v.push_back((int)i);
+    return v;
+}
+
+/* 層の中だけで、辺の向きに沿った順序を作る。循環は末尾に回す。 */
+static std::vector<int> layer_order(const nx_tpl_graph_t *g, const std::vector<int> &in) {
+    std::map<int, int> idx;
+    for (size_t i = 0; i < in.size(); i++) idx[in[i]] = (int)i;
+    std::vector<std::vector<int>> next(in.size());
+    std::vector<int> indeg(in.size(), 0);
+    for (size_t e = 0; e < g->n_edges; e++) {
+        const nx_tpl_edge_t &ed = g->edges[e];
+        if (ed.pruned) continue;
+        auto a = idx.find(ed.from), b = idx.find(ed.to);
+        if (a == idx.end() || b == idx.end()) continue;
+        next[a->second].push_back(b->second);
+        indeg[b->second]++;
+    }
+    std::vector<int> q, out;
+    for (size_t i = 0; i < in.size(); i++) if (indeg[i] == 0) q.push_back((int)i);
+    while (!q.empty()) {
+        int v = q.back(); q.pop_back();
+        out.push_back(in[v]);
+        for (int w : next[v]) if (--indeg[w] == 0) q.push_back(w);
+    }
+    for (size_t i = 0; i < in.size(); i++)
+        if (std::find(out.begin(), out.end(), in[i]) == out.end()) out.push_back(in[i]);
+    return out;
+}
+
+extern "C" int nx_tplcpp_intent(const nx_tpl_graph_t *g, int *out_intent, size_t *n_intent,
+                                int *out_plan, size_t *n_plan) {
+    if (!g) return -1;
+    std::vector<int> intents = layer_nodes(g, NX_TPL_KIND_INTENT);
+    std::vector<int> plans = layer_nodes(g, NX_TPL_KIND_PLAN);
+    std::vector<int> io = layer_order(g, intents);
+    std::vector<int> po = layer_order(g, plans);
+    if (n_intent) *n_intent = io.size();
+    if (n_plan) *n_plan = po.size();
+    if (out_intent) for (size_t i = 0; i < io.size(); i++) out_intent[i] = io[i];
+    if (out_plan) for (size_t i = 0; i < po.size(); i++) out_plan[i] = po[i];
+    return 0;
+}
+
+static void cpp_str(FILE *f, const char *s) {
+    std::fputc('"', f);
+    if (s) {
+        for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+            if (*p == '"' || *p == '\\') std::fprintf(f, "\\%c", *p);
+            else if (*p < 32) std::fputc(' ', f);
+            else std::fputc(*p, f);
+        }
+    }
+    std::fputc('"', f);
+}
+
+/* ---------------------------------------------------------------- */
+/* 別アプリのミニマルな代わり: 1 ファイルを読む                      */
+/* ---------------------------------------------------------------- */
+
+static std::string lower_ext(const char *path) {
+    std::string e;
+    const char *dot = std::strrchr(path, '.');
+    if (dot) e = dot + 1;
+    for (char &c : e) c = (char)std::tolower((unsigned char)c);
+    return e;
+}
+
+/* タグを落として本文だけにする (1 行 1 段落)。 */
+static std::string strip_tags(const std::string &in) {
+    std::string o;
+    bool inTag = false;
+    for (char c : in) {
+        if (c == '<') { inTag = true; continue; }
+        if (c == '>') { inTag = false; o.push_back(' '); continue; }
+        if (inTag) continue;
+        o.push_back(c);
+    }
+    return o;
+}
+
+static int desk_html(const std::string &body, FILE *out) {
+    std::fprintf(out, "HTML\n");
+    /* 見出しとリンクを拾う。取り込みの入口になる所だけ。 */
+    int headings = 0, links = 0;
+    size_t p = 0;
+    while ((p = body.find('<', p)) != std::string::npos) {
+        if (body.compare(p, 3, "<h1") == 0 || body.compare(p, 3, "<h2") == 0 ||
+            body.compare(p, 3, "<h3") == 0) {
+            size_t gt = body.find('>', p);
+            size_t end = body.find("</h", gt == std::string::npos ? p : gt);
+            if (gt != std::string::npos && end != std::string::npos) {
+                std::string t = strip_tags(body.substr(gt + 1, end - gt - 1));
+                /* 前後の空白を落とす */
+                while (!t.empty() && t.front() == ' ') t.erase(t.begin());
+                while (!t.empty() && t.back() == ' ') t.pop_back();
+                if (!t.empty()) { std::fprintf(out, "HEAD\t%s\n", t.c_str()); headings++; }
+            }
+        } else if (body.compare(p, 2, "<a") == 0) {
+            size_t href = body.find("href=\"", p);
+            size_t gt = body.find('>', p);
+            if (href != std::string::npos && gt != std::string::npos && href < gt) {
+                size_t q = body.find('"', href + 6);
+                if (q != std::string::npos) {
+                    std::string u = body.substr(href + 6, q - href - 6);
+                    std::fprintf(out, "LINK\t%s\n", u.c_str());
+                    links++;
+                }
+            }
+        }
+        p++;
+    }
+    std::fprintf(out, "SUMMARY\theadings=%d\tlinks=%d\tbytes=%zu\n",
+                 headings, links, body.size());
+    return 0;
+}
+
+static int desk_pdf(const std::string &body, FILE *out) {
+    if (body.compare(0, 5, "%PDF-") != 0) { std::fprintf(out, "PDF\tnone\n"); return -1; }
+    int pages = 0;
+    size_t p = 0;
+    while ((p = body.find("/Type /Page", p)) != std::string::npos) { pages++; p += 10; }
+    /* /Title を拾う (無ければ無いでよい) */
+    std::string title;
+    size_t tp = body.find("/Title");
+    if (tp != std::string::npos) {
+        size_t lp = body.find('(', tp);
+        size_t rp = body.find(')', lp == std::string::npos ? tp : lp);
+        if (lp != std::string::npos && rp != std::string::npos)
+            title = body.substr(lp + 1, rp - lp - 1);
+    }
+    std::fprintf(out, "PDF\tversion=%s\tpages=%d\ttitle=%s\n",
+                 body.substr(5, 3).c_str(), pages, title.empty() ? "-" : title.c_str());
+    return 0;
+}
+
+static int desk_score(const std::string &body, FILE *out) {
+    /* mscz は zip。先頭が PK なら目次だけ出す。 */
+    if (body.size() > 2 && body[0] == 'P' && body[1] == 'K') {
+        std::fprintf(out, "SCORE\tzip=1\tbytes=%zu\n", body.size());
+        size_t p = 0;
+        int n = 0;
+        while ((p = body.find(".mscx", p)) != std::string::npos && n < 32) {
+            size_t st = p;
+            while (st > 0 && body[st - 1] != '\0' && body[st - 1] >= 32) st--;
+            std::fprintf(out, "ENTRY\t%s\n", body.substr(st, p + 5 - st).c_str());
+            p += 5;
+            n++;
+        }
+        return 0;
+    }
+    std::fprintf(out, "SCORE\txml=1\tbytes=%zu\n", body.size());
+    /* 楽器とテンポくらいは拾う (分析の入口) */
+    const char *keys[] = {"<metatag name=\"tempo\">", "<metatag name=\"workTitle\">",
+                          "<Instrument", "<Staff id="};
+    for (const char *k : keys) {
+        size_t p = body.find(k);
+        if (p != std::string::npos)
+            std::fprintf(out, "FOUND\t%s\n", k);
+    }
+    return 0;
+}
+
+extern "C" int nx_desk_open(const char *path, FILE *out) {
+    if (!path || !out) return -1;
+    std::ifstream f(path, std::ios::binary);
+    if (!f) { std::fprintf(out, "desk-open: cannot read: %s\n", path); return -1; }
+    std::stringstream ss; ss << f.rdbuf();
+    std::string body = ss.str();
+    std::string ext = lower_ext(path);
+
+    if (ext == "html" || ext == "htm") return desk_html(body, out);
+    if (ext == "pdf") return desk_pdf(body, out);
+    if (ext == "mscz" || ext == "mscx" || ext == "musicxml" || ext == "mxl")
+        return desk_score(body, out);
+    if (ext == "mp3" || ext == "wav" || ext == "m4a" || ext == "aac" ||
+        ext == "flac" || ext == "aiff") {
+        std::fprintf(out, "AUDIO\tbytes=%zu\n", body.size());
+        return 0;
+    }
+    std::fprintf(out, "TEXT\tbytes=%zu\n", body.size());
+    return 1;
+}
+
+/* ---------------------------------------------------------------- */
+/* バイブコーディング: 状態は持たず、都度チェック関数を呼ぶ          */
+/*                                                                   */
+/* struct State を作らない。条件は引数。確かめたいときに ok_*() を     */
+/* 呼ぶ。手順が通らないときは、並びやまとめ方を変えて実際に試す。    */
+/* オーバーヘッドが残る並びは「アルゴリズムが間違っている」として    */
+/* 捨て、別の並びを試す。全部だめならその旨を出す (黙って合格にしない)。*/
+/* ---------------------------------------------------------------- */
+
+static void vibe_kv(const std::string &in, std::map<std::string, std::string> &out) {
+    /* "k=v" を ',' で並べたもの。ただし "k v" (空白区切り) も受ける。
+       以前は '=' が無い語を黙って捨てていたので、"closed=false" を
+       空白で切った残りが "=false" になり、key が "closed=false"、
+       value が空という形で登録されていた (表示が "closed=false=" になる)。 */
+    std::istringstream is(in);
+    std::string cur;
+    while (std::getline(is, cur, ',')) {
+        size_t eq = cur.find('=');
+        if (eq == std::string::npos) continue;
+        std::string k = cur.substr(0, eq), v = cur.substr(eq + 1);
+        auto trim = [](std::string &x) {
+            while (!x.empty() && (x.front() == ' ' || x.front() == '\t')) x.erase(x.begin());
+            while (!x.empty() && (x.back() == ' ' || x.back() == '\t')) x.pop_back();
+        };
+        trim(k);
+        trim(v);
+        if (!k.empty()) out[k] = v;
+    }
+}
+
+/* ok_<名前>() の名前を作る。 */
+static std::string vibe_check_name(const std::string &key) {
+    std::string o = "ok_";
+    for (char c : key) o.push_back(std::isalnum((unsigned char)c) ? c : '_');
+    return o;
+}
+
+/* 手順の分析は、この 1 クラスだけが持つ。
+   どの並びを採るか、どこが無駄か、二度手間かは、全部ここで決める。
+   呼ぶ側 (nx_vibe_code) は結果を受け取って書き出すだけにする。 */
+
+class NxVibePlan {
+public:
+    struct Op {
+        std::string name;
+        std::map<std::string, std::string> makes;
+        std::string writes;   /* この手順が書くファイル (空 = ファイルを書かない) */
+        /* 実際にやること (C++ 本体)。"do:" で渡す。
+           これが空だと生成物に中身が残らず、要件が消える。 */
+        std::string body;
+    };
+
+    /* 分析の結果。 */
+    struct Try {
+        std::vector<std::string> order;
+        std::vector<std::string> checks;   /* 呼ぶ ok_*() の順 */
+        std::vector<std::string> waste;    /* 無駄になった手順 */
+        int missing = 0;
+        /* 間引いた手順と理由。二重処理は「消した」ではなく「消した理由」を出す。
+           ここが空でないのに無駄=0 と表示していたのが、判断が見えなかった原因。 */
+        std::vector<std::pair<std::string, std::string>> dropped;
+        /* 比べた候補数と、候補を作れた手順の数。リストの大きさの判断材料。 */
+        size_t tried = 0, considered = 0, skipped = 0;
+        bool clean() const { return missing == 0 && waste.empty() && dropped.empty(); }
+    };
+
+    NxVibePlan(std::map<std::string, std::string> state,
+               std::vector<Op> ops,
+               std::map<std::string, std::string> goal,
+               std::set<std::string> writable = {},
+               std::vector<std::string> flow = {})
+        : state_(std::move(state)), ops_(std::move(ops)), goal_(std::move(goal)),
+          writable_(std::move(writable)), flow_(std::move(flow)) {}
+
+    /* 変更してよい範囲の外を書く手順は、そもそも動かせない。 */
+    bool allowed(const Op &op) const {
+        if (writable_.empty()) return true;         /* 範囲を渡していない = 制限なし */
+        if (op.writes.empty()) return true;         /* ファイルを書かない手順は常に可 */
+        /* "名前 パス" でも "パス" だけでも受ける。部分一致で判定する。 */
+        for (const std::string &w : writable_) {
+            if (w == op.writes) return true;
+            if (w.find(op.writes) != std::string::npos) return true;
+            if (op.writes.find(w) != std::string::npos) return true;
+        }
+        return false;
+    }
+
+    /* 1 つの並びを実際に走らせる。オーバーヘッドは
+       「その手順が書く状態が既に真」だけでなく、
+       「他の手順のせいで既に真になっている」も数える。
+       これで a→b と b‖c の関係から a→c の二度手間まで拾える。 */
+    Try run(const std::vector<std::string> &order) const {
+        Try r;
+        r.order = order;
+        std::map<std::string, std::string> cur = state_;
+        std::set<std::string> seen;
+
+        if (satisfied(cur)) {
+            /* 0 手順で成立する。ただし「手順が要らない」と「手順を見なかった」は
+               別物なので、渡された手順を全部 DROP として並べる。
+               以前はここで黙って返り、出力は空、表示は 無駄=0 だった。 */
+            for (const std::string &nm : order)
+                r.dropped.push_back({nm, "目的は初めから満たされている (この手順は不要)"});
+            return r;
+        }
+
+        for (const std::string &nm : order) {
+            const Op *op = find(nm);
+            if (!op) continue;
+            if (satisfied(cur)) {
+                r.waste.push_back(nm);
+                r.dropped.push_back({nm, "目的は既に満たされている (この手順より前で届く)"});
+                continue;
+            }
+
+            bool useful = false;
+            for (const auto &kv : op->makes) {
+                /* 「既に真」かどうかだけでは足りない。
+                   この手順を抜いたら目的に届くかを、置き換えて確かめる。
+                   (= 他の手順が埋めてくれるなら、この手順は無駄) */
+                if (!cur.count(kv.first) || cur[kv.first] != kv.second) {
+                    cur[kv.first] = kv.second;
+                    useful = true;
+                    std::string key = kv.first + "=" + kv.second;
+                    if (seen.insert(key).second) r.checks.push_back(vibe_check_name(kv.first));
+                }
+            }
+            if (!useful) {
+                r.waste.push_back(nm);
+                r.dropped.push_back({nm, "書く値が他と同じ (二重処理)"});
+            }
+        }
+        for (const auto &kv : goal_) {
+            auto it = cur.find(kv.first);
+            if (it == cur.end() || it->second != kv.second) r.missing++;
+        }
+        return r;
+    }
+
+    /* 手順の集合から、無駄の無い最短の並びを選ぶ。
+       オーバーヘッドが残る並びしか無ければ、短く届くものを妥協案にする。 */
+    bool best(std::vector<std::string> &outOrder, Try &outTry, int &outWaste) const {
+        /* フローが引数で渡されているなら、その順番に従う (こちらの推測を挟まない)。 */
+        if (!flow_.empty()) {
+            Try t = run(flow_);
+            outOrder = flow_;
+            outTry = t;
+            outWaste = (int)t.waste.size();
+            return t.missing == 0;
+        }
+        bool found = false;
+        /* 候補の上限。16 を超えると黙って切り捨てていたため、
+           200 個渡すと 1 個の並びしか比べずに「手順=1」で終わっていた。
+           切り捨てるなら、切り捨てたことを数えて出す (判断の材料)。 */
+        size_t cap = ops_.size() > 16 ? 16 : ops_.size();
+        size_t tried = 0;
+        size_t droppedBySize = ops_.size() - cap;
+        /* 上限を超えた分も、単独では試す。全部捨てると 200 個が 1 個になる。 */
+        for (unsigned long mask = 1; mask < (1UL << cap); mask++) {
+            std::vector<Op> set;
+            for (size_t i = 0; i < cap; i++)
+                if ((mask & (1UL << i)) && allowed(ops_[i])) set.push_back(ops_[i]);
+            std::vector<std::vector<std::string>> perms;
+            permute(set, perms);
+            for (const std::vector<std::string> &ord : perms) {
+                Try t = run(ord);
+                t.tried = ++tried;
+                t.considered = cap;
+                t.skipped = droppedBySize;
+                if (t.missing) continue;
+                if (!found || better(t, outTry)) {
+                    found = true;
+                    outOrder = ord;
+                    outTry = t;
+                    outWaste = (int)t.waste.size();
+                }
+            }
+        }
+        /* 上限の外にあった手順は、単独で届くかだけ確かめる。
+           届くなら候補に加える (捨てない)。 */
+        for (size_t i = cap; i < ops_.size(); i++) {
+            if (!allowed(ops_[i])) continue;
+            std::vector<std::string> ord{ops_[i].name};
+            Try t = run(ord);
+            t.tried = ++tried;
+            t.considered = ops_.size();
+            if (t.missing) continue;
+            if (!found || better(t, outTry)) {
+                found = true;
+                outOrder = ord;
+                outTry = t;
+                outWaste = (int)t.waste.size();
+            }
+        }
+        outTry.tried = tried;
+        outTry.considered = ops_.size();
+        outTry.skipped = droppedBySize;
+        return found;
+    }
+
+private:
+    std::map<std::string, std::string> state_;
+    std::vector<Op> ops_;
+    std::map<std::string, std::string> goal_;
+    std::set<std::string> writable_;
+    std::vector<std::string> flow_;
+
+    const Op *find(const std::string &nm) const {
+        for (const Op &o : ops_) if (o.name == nm) return &o;
+        return nullptr;
+    }
+
+    bool satisfied(const std::map<std::string, std::string> &cur) const {
+        for (const auto &kv : goal_) {
+            auto it = cur.find(kv.first);
+            if (it == cur.end() || it->second != kv.second) return false;
+        }
+        return true;
+    }
+
+    /* 無駄が少ない方を優先し、同じなら短い方。 */
+    static bool better(const Try &a, const Try &b) {
+        if (a.waste.size() != b.waste.size()) return a.waste.size() < b.waste.size();
+        return a.order.size() < b.order.size();
+    }
+
+    static void permute(std::vector<Op> &ops, std::vector<std::vector<std::string>> &out) {
+        static int cap = 720;
+        if ((int)out.size() >= cap) return;
+        if (ops.size() > 6) {
+            std::vector<std::string> o;
+            for (const Op &op : ops) o.push_back(op.name);
+            out.push_back(o);
+            return;
+        }
+        std::sort(ops.begin(), ops.end(),
+                  [](const Op &l, const Op &r) { return l.name < r.name; });
+        do {
+            std::vector<std::string> o;
+            for (const Op &op : ops) o.push_back(op.name);
+            out.push_back(o);
+            if ((int)out.size() >= cap) break;
+        } while (std::next_permutation(ops.begin(), ops.end(),
+                  [](const Op &l, const Op &r) { return l.name < r.name; }));
+    }
+};
+
+extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
+    if (!v || !out) return -1;
+    std::string spec = v->spec ? v->spec : "";
+    std::string ns = (v->ns && *v->ns) ? v->ns : "nx_vibe";
+    int allowAuto = v->allow_auto;
+
+    std::map<std::string, std::string> state;
+    std::vector<std::pair<std::string, std::map<std::string, std::string>>> goals;
+    std::vector<NxVibePlan::Op> ops;
+    std::vector<std::pair<std::string, std::string>> files;
+
+    std::istringstream is(spec);
+    std::string line;
+    while (std::getline(is, line)) {
+        while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        size_t sp = line.find(' ');
+        std::string head = sp == std::string::npos ? line : line.substr(0, sp);
+        std::string rest = sp == std::string::npos ? "" : line.substr(sp + 1);
+        while (!rest.empty() && rest.front() == ' ') rest.erase(rest.begin());
+        if (head == "state") {
+            /* "state k=v" も "state k v" も受ける。'=' があればそれで切り、
+               無ければ空白で切る。以前は "k=v" を丸ごと key にしていたので
+               表示が "closed=false=" になっていた。 */
+            size_t eq = rest.find('=');
+            size_t s2 = rest.find(' ');
+            if (eq != std::string::npos && (s2 == std::string::npos || eq < s2))
+                state[rest.substr(0, eq)] = rest.substr(eq + 1);
+            else if (s2 == std::string::npos) state[rest] = "";
+            else state[rest.substr(0, s2)] = rest.substr(s2 + 1);
+        } else if (head == "goal") {
+            size_t s2 = rest.find(' ');
+            std::string nm = s2 == std::string::npos ? rest : rest.substr(0, s2);
+            std::map<std::string, std::string> g;
+            if (s2 != std::string::npos) vibe_kv(rest.substr(s2 + 1), g);
+            goals.push_back({nm, g});
+        } else if (head == "step") {
+            /* step <名前> <k=v,…> [> <書き先>] */
+            size_t s2 = rest.find(' ');
+            NxVibePlan::Op op;
+            op.name = s2 == std::string::npos ? rest : rest.substr(0, s2);
+            std::string body2 = s2 == std::string::npos ? "" : rest.substr(s2 + 1);
+            /* 区切りは「 > 」と「 do: 」の 2 つ。どちらが先でも成り立つよう、
+               位置で並べて先頭の区切りから切り出す。
+               以前は do: を先に取って行末まで飲み込んでいたので、
+               "do: A(); > k=1" の > k=1 が本体に混ざり、書き先も失われていた。 */
+            size_t gt = body2.find('>');
+            size_t dop = body2.find("do:");
+            if (dop != std::string::npos && gt != std::string::npos && dop < gt) {
+                op.body = body2.substr(dop + 3);
+                while (!op.body.empty() && op.body.front() == ' ') op.body.erase(op.body.begin());
+                size_t g2 = op.body.find('>');
+                if (g2 != std::string::npos) {
+                    op.writes = op.body.substr(g2 + 1);
+                    while (!op.writes.empty() && op.writes.front() == ' ') op.writes.erase(op.writes.begin());
+                    op.body = op.body.substr(0, g2);
+                }
+                while (!op.body.empty() && op.body.back() == ' ') op.body.pop_back();
+                body2 = body2.substr(0, dop);
+            } else if (dop != std::string::npos) {
+                op.body = body2.substr(dop + 3);
+                while (!op.body.empty() && op.body.front() == ' ') op.body.erase(op.body.begin());
+                body2 = body2.substr(0, dop);
+                size_t g2 = op.body.find('>');
+                if (g2 != std::string::npos) {
+                    op.writes = op.body.substr(g2 + 1);
+                    while (!op.writes.empty() && op.writes.front() == ' ') op.writes.erase(op.writes.begin());
+                    op.body = op.body.substr(0, g2);
+                    while (!op.body.empty() && op.body.back() == ' ') op.body.pop_back();
+                }
+            } else if (gt != std::string::npos) {
+                op.writes = body2.substr(gt + 1);
+                while (!op.writes.empty() && op.writes.front() == ' ') op.writes.erase(op.writes.begin());
+                body2 = body2.substr(0, gt);
+            }
+            vibe_kv(body2, op.makes);
+            ops.push_back(op);
+        } else if (head == "file") {
+            size_t s2 = rest.find(' ');
+            if (s2 != std::string::npos) files.push_back({rest.substr(0, s2), rest.substr(s2 + 1)});
+        } else if (head == "opt" && rest == "allow-auto") {
+            allowAuto = 1;
+        }
+    }
+    /* 状態の変化を引数で受け取る (spec の state より優先)。 */
+    for (size_t i = 0; v->state_pairs && i < v->n_state_pairs; i++) {
+        std::string kv = v->state_pairs[i] ? v->state_pairs[i] : "";
+        vibe_kv(kv, state);
+    }
+    /* 変更してよいファイルの範囲。 */
+    std::set<std::string> writable;
+    for (size_t i = 0; v->writable && i < v->n_writable; i++) {
+        std::string w = v->writable[i] ? v->writable[i] : "";
+        if (!w.empty()) writable.insert(w);
+    }
+    /* 状態が引数で渡されていないなら、フロー/手順の前提から読み取る。
+       手順が一度も作らないキーは「初めから goal と同じ」とみなす
+       (触らないものを未達にすると、永遠に届かない)。
+       「どこから読んでいるか」を必ず出す。 */
+    int stateGiven = !state.empty();
+    if (!stateGiven) {
+        std::set<std::string> madeKeys;
+        for (const NxVibePlan::Op &op : ops)
+            for (const auto &kv : op.makes) madeKeys.insert(kv.first);
+        for (const auto &g : goals) {
+            std::fprintf(out, "READ\t%s\t", g.first.c_str());
+            for (const auto &kv : g.second) {
+                bool made = madeKeys.count(kv.first) != 0;
+                if (!made) state[kv.first] = kv.second;
+                std::fprintf(out, "%s=%s%s ", kv.first.c_str(), kv.second.c_str(),
+                             made ? "(手順で作る)" : "(初めから同じ)");
+            }
+            std::fprintf(out, "\n");
+        }
+        std::fprintf(out, "STATE\t省略\t上のように読んだ\n");
+    } else {
+        std::fprintf(out, "STATE\t引数\t");
+        for (const auto &kv : state)
+            std::fprintf(out, "%s=%s ", kv.first.c_str(), kv.second.c_str());
+        std::fprintf(out, "\n");
+    }
+
+    /* フローの順番を引数で受け取る。渡されたら並べ替えない。 */
+    std::vector<std::string> flow;
+    if (v->flow && *v->flow) {
+        std::istringstream fs2(v->flow);
+        std::string w;
+        while (fs2 >> w) flow.push_back(w);
+    }
+
+    if (goals.empty() || ops.empty()) {
+        std::fprintf(out, "vibe: goal と step が必要です\n");
+        return 1;
+    }
+    std::fprintf(out, "CHEAT\t%s\n", allowAuto ? "可" : "不可");
+    {
+        NxVibePlan probe(state, ops, goals[0].second, writable, flow);
+        for (const NxVibePlan::Op &op : ops)
+            if (!probe.allowed(op))
+                std::fprintf(out, "OUTSIDE\t%s\t%s は変更できない\n",
+                             op.name.c_str(), op.writes.c_str());
+    }
+    if (!flow.empty()) {
+        std::fprintf(out, "FLOW\t");
+        for (size_t i = 0; i < flow.size(); i++)
+            std::fprintf(out, "%s%s", i ? " " : "", flow[i].c_str());
+        std::fprintf(out, "\t引数の順番を固定\n");
+    }
+
+    /* 目的ごとに、クラスに分析させる。 */
+    std::vector<NxVibePlan::Try> tries;
+    std::vector<std::string> goalNames;
+    for (size_t gi = 0; gi < goals.size(); gi++) {
+        NxVibePlan plan(state, ops, goals[gi].second, writable, flow);
+        std::vector<std::string> ord;
+        NxVibePlan::Try t;
+        int waste = 0;
+        bool ok = plan.best(ord, t, waste);
+        if (ok) {
+            std::fprintf(out, "TRY\t%s\t%s\t手順=%zu\t無駄=%d\n",
+                         goals[gi].first.c_str(),
+                         t.clean() ? "無駄なしで届く" : "届くが無駄あり",
+                         t.order.size(), waste);
+            tries.push_back(t);
+            goalNames.push_back(goals[gi].first);
+        } else {
+            std::fprintf(out, "TRY\t%s\t届かない\n", goals[gi].first.c_str());
+        }
+    }
+    if (tries.empty()) {
+        std::fprintf(out, "VERDICT\tNG\tどの目的にも届かない\n");
+        return 1;
+    }
+
+    /* 無駄の少ない目的を採る。同じなら短い方。 */
+    size_t best = 0;
+    for (size_t i = 1; i < tries.size(); i++) {
+        if (tries[i].waste.size() < tries[best].waste.size() ||
+            (tries[i].waste.size() == tries[best].waste.size() &&
+             tries[i].order.size() < tries[best].order.size()))
+            best = i;
+    }
+    const NxVibePlan::Try &chosen = tries[best];
+    size_t best0 = 0;
+    for (size_t i = 0, k = 0; i < goals.size(); i++) {
+        if (tries.size() > k && goalNames[k] == goals[i].first) { best0 = i; break; }
+    }
+    std::fprintf(out, "PICK\t%s\t手順=%zu\t無駄=%zu\n", goalNames[best].c_str(),
+                 chosen.order.size(), chosen.waste.size());
+    for (const std::string &w : chosen.waste)
+        std::fprintf(out, "WASTE\t%s\t他の手順で埋まる\n", w.c_str());
+    /* 二重処理: 間引いた手順を、消した理由つきで 1 行ずつ出す。 */
+    for (const auto &d : chosen.dropped)
+        std::fprintf(out, "DROP\t%s\t%s\n", d.first.c_str(), d.second.c_str());
+    /* リストの大きさ: 候補が何個あったか、そのうち何個を比べたか。 */
+    std::fprintf(out, "SIZE\t手順=%zu\t比較=%zu\t上限超え=%zu\n",
+                 chosen.considered, chosen.tried, chosen.skipped);
+    if (chosen.skipped)
+        std::fprintf(out, "SIZE\t上限 16 組を超えた %zu 件は単独で試した\n", chosen.skipped);
+    /* ファイル: 生成物がどの範囲に書くか。範囲が空なら「渡されていない」。 */
+    if (writable.empty())
+        std::fprintf(out, "FILE\t指定なし\tどのファイルに書くか決まっていない\n");
+    else
+        for (const std::string &w : writable)
+            std::fprintf(out, "FILE\t%s\t書き込み範囲 (この中だけ書く)\n", w.c_str());
+
+    for (const auto &fc : files) {
+        std::error_code ec;
+        std::fprintf(out, "INPUT\t%s\t%s\t%s\n", fc.first.c_str(),
+                     fs::exists(fc.second, ec) ? "あり" : "なし", fc.second.c_str());
+    }
+
+    /* 手順の並びを既存の検算に渡す */
+    if (chosen.order.size() >= 2) {
+        std::string ex, body;
+        for (size_t i = 0; i < chosen.order.size(); i++) {
+            if (i) ex += " -> ";
+            ex += chosen.order[i];
+            body += "node " + chosen.order[i] + " step " + chosen.order[i] + "\n";
+            if (i + 1 < chosen.order.size())
+                body += "link " + chosen.order[i] + " next " + chosen.order[i + 1] + "\n";
+        }
+        nx_tpl_graph_t g;
+        std::memset(&g, 0, sizeof(g));
+        if (nx_tplcpp_open(body.c_str(), &g, NULL) == 0) {
+            nx_tplcpp_verify(&g, ex.c_str(), out);
+            nx_tplcpp_free(&g);
+        }
+    }
+
+    FILE *f = out;
+    bool opened = false;
+    if (v->out && *v->out) {
+        f = std::fopen(v->out, "wb");
+        if (!f) { std::fprintf(out, "vibe: cannot write: %s\n", v->out); return -1; }
+        opened = true;
+    }
+    std::fprintf(f, "// generated by neodax vibe — 状態は持たず、チェックを都度呼ぶ\n");
+    std::fprintf(f, "// ===== NX TEMPLATE =====\n// id: vibe.%s\n// kind: generated\n"
+                    "// ===== /NX TEMPLATE =====\n\n", ns.c_str());
+    std::fprintf(f, "namespace %s {\n\n", ns.c_str());
+    std::fprintf(f, "// 目的: %s\n", goalNames[best].c_str());
+    std::set<std::string> checks(chosen.checks.begin(), chosen.checks.end());
+    for (const std::string &c : checks) std::fprintf(f, "static bool %s();\n", c.c_str());
+
+    /* ok_*() の中身を新規に作る。状態を持つ変数を用意しない。
+       呼ばれたときに、その場で実際のファイル/状態を見て真偽を返す。
+       実装は 1 行だけで、あとから差し替えられるようにする。 */
+    std::map<std::string, std::string> want;   /* キー → 目指す値 */
+    for (const auto &kv : goals[best0].second) want[kv.first] = kv.second;
+    for (const std::string &nm : chosen.order)
+        for (const NxVibePlan::Op &op : ops)
+            if (op.name == nm)
+                for (const auto &kv : op.makes) want.insert(kv);
+    std::fprintf(f, "\n");
+    for (const std::string &c : checks) {
+        /* どのキーを見るかは、同じ手順が書くキーから決まる */
+        std::string key;
+        for (const auto &kv : want) {
+            if (vibe_check_name(kv.first) == c) { key = kv.first; break; }
+        }
+        std::fprintf(f, "// %s: いま %s が %s かどうかを、その場で確かめる\n",
+                     c.c_str(), key.empty() ? "対象" : key.c_str(),
+                     key.empty() ? "" : want[key].c_str());
+        std::fprintf(f, "static bool %s() {\n", c.c_str());
+        if (!key.empty())
+            std::fprintf(f, "    return nx_check_%s() == \"%s\";\n",
+                         key.c_str(), want[key].c_str());
+        else
+            std::fprintf(f, "    return false;  // TODO: 確かめる手段がまだ無い\n");
+        std::fprintf(f, "}\n\n");
+    }
+    std::fprintf(f, "\nstatic void run() {\n");
+    for (const std::string &nm : chosen.order) {
+        for (const NxVibePlan::Op &op : ops) {
+            if (op.name != nm) continue;
+            std::fprintf(f, "    // %s\n", nm.c_str());
+            if (!op.body.empty()) {
+                /* 要件に書かれた本体をそのまま置く。条件で包まない
+                   (条件は「届いたか」の判定側が見る。中身は人が書いた通り)。 */
+                std::fprintf(f, "    %s\n", op.body.c_str());
+                continue;
+            }
+            for (const auto &kv : op.makes) {
+                std::string c = vibe_check_name(kv.first);
+                std::fprintf(f, "    if (!%s()) { /* %s=%s にする */ }\n",
+                             c.c_str(), kv.first.c_str(), kv.second.c_str());
+            }
+        }
+    }
+    std::fprintf(f, "}\n\n} // namespace %s\n", ns.c_str());
+    if (opened) std::fclose(f);
+    if (v->out && *v->out) std::fprintf(out, "VIBE\t%s\n", v->out);
+    return 0;
+}
+
+/* 拡張子から種類を返す。html/pdf/音声/楽譜の 4 つだけここで増やす。 */
+static int ns_tpl_ext_kind(const char *ext) {
+    if (!ext) return -1;
+    if (!std::strcmp(ext, "html") || !std::strcmp(ext, "htm")) return NX_TPL_SRC_HTML;
+    if (!std::strcmp(ext, "pdf")) return NX_TPL_SRC_PDF;
+    if (!std::strcmp(ext, "mp3") || !std::strcmp(ext, "wav") ||
+        !std::strcmp(ext, "m4a") || !std::strcmp(ext, "aac") ||
+        !std::strcmp(ext, "flac") || !std::strcmp(ext, "aiff")) return NX_TPL_SRC_AUDIO;
+    if (!std::strcmp(ext, "mscz") || !std::strcmp(ext, "mscx") ||
+        !std::strcmp(ext, "musicxml") || !std::strcmp(ext, "mxl")) return NX_TPL_SRC_SCORE;
+    return -1;
+}
+
+/* ---------------------------------------------------------------- */
+/* ブラウザのチート (作業用フォルダ)                                 */
+/* ---------------------------------------------------------------- */
+
+/* ファイル名に使えない文字を落とす。チート名はそのままファイル名になる。 */
+static std::string cheat_slug(const char *name) {
+    std::string s = name ? name : "";
+    for (char &c : s) {
+        if (!std::isalnum((unsigned char)c) && c != '-' && c != '_') c = '_';
+    }
+    if (s.empty()) s = "cheat";
+    return s;
+}
+
+static std::string cheat_dir(const char *work) {
+    std::string d = work ? work : "";
+    if (d.empty()) d = std::string(std::getenv("HOME") ? std::getenv("HOME") : ".") + "/Documents/作業用";
+    return d + "/browser";
+}
+
+extern "C" int nx_desk_cheat_save(const char *work, const char *name, const char *const *lines,
+                                  size_t n, FILE *out) {
+    if (!name || !*name) { std::fprintf(out, "cheat: name required\n"); return 2; }
+    std::error_code ec;
+    std::string d = cheat_dir(work);
+    fs::create_directories(d, ec);
+    std::string path = d + "/" + cheat_slug(name) + ".cheat";
+    std::ofstream f(path, std::ios::trunc);
+    if (!f) { std::fprintf(out, "cheat: cannot write: %s\n", path.c_str()); return -1; }
+    f << "# " << name << "\n";
+    for (size_t i = 0; i < n; i++) if (lines[i] && *lines[i]) f << lines[i] << "\n";
+    f.close();
+    std::fprintf(out, "CHEAT\t%s\t%s\n", name, path.c_str());
+    return 0;
+}
+
+extern "C" int nx_desk_cheat_list(const char *work, FILE *out) {
+    std::error_code ec;
+    std::string d = cheat_dir(work);
+    if (!fs::is_directory(d, ec)) { std::fprintf(out, "CHEATS\t0\n"); return 0; }
+    int n = 0;
+    for (const auto &ent : fs::directory_iterator(d, ec)) {
+        if (!ent.is_regular_file()) continue;
+        if (ent.path().extension() != ".cheat") continue;
+        std::ifstream f(ent.path());
+        std::string first;
+        if (f) std::getline(f, first);
+        std::string title = (first.size() > 2 && first[0] == '#') ? first.substr(2) : first;
+        std::fprintf(out, "CHEAT\t%s\t%s\n",
+                     ent.path().stem().string().c_str(), title.c_str());
+        n++;
+    }
+    std::fprintf(out, "CHEATS\t%d\t%s\n", n, d.c_str());
+    return 0;
+}
+
+extern "C" int nx_desk_cheat_run(const char *work, const char *name, const char *html, FILE *out) {
+    std::error_code ec;
+    std::string d = cheat_dir(work);
+    std::string path = d + "/" + cheat_slug(name) + ".cheat";
+    std::ifstream f(path);
+    if (!f) { std::fprintf(out, "CHEAT\tmissing\t%s\n", path.c_str()); return 1; }
+
+    /* HTML があるときだけ、selector がその中に在るかを見る (実行はしない)。 */
+    std::string page = html ? html : "";
+    int step = 0, hit = 0, miss = 0;
+    std::string line;
+    while (std::getline(f, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        step++;
+        std::istringstream is(line);
+        std::string op, a, b;
+        is >> op >> a;
+        std::getline(is, b);
+        while (!b.empty() && b.front() == ' ') b.erase(b.begin());
+        /* selector が html に書かれた class/id を含むか、だけ確認する */
+        bool found = true;
+        if (!page.empty() && !a.empty() && (a[0] == '.' || a[0] == '#')) {
+            std::string key = a.substr(1);
+            found = page.find(key) != std::string::npos;
+        }
+        if (found) hit++; else miss++;
+        std::fprintf(out, "STEP\t%d\t%s\t%s\t%s\n", step, op.c_str(), a.c_str(),
+                     found ? "ok" : "not-found");
+    }
+    std::fprintf(out, "RUN\t%s\tsteps=%d\tok=%d\tmiss=%d\n", name, step, hit, miss);
+    return 0;
+}
+
+/* ---------------------------------------------------------------- */
+/* クロスプレイの土台: 机 (desk)                                     */
+/*                                                                   */
+/* 楽譜・音・ブラウザを同時に開いた状態を、状態ノードの列にする。     */
+/* どのアプリで開くかは "app" で、何を開くかは "open" で書く。        */
+/* 操作は後から "cmd" ノードとして足せる (ここでは作らない)。        */
+/* ---------------------------------------------------------------- */
+
+extern "C" int nx_tplcpp_desk(const char *const *open, size_t n_open, const char *ns, FILE *out) {
+    if (!out) return -1;
+    std::string name = (ns && *ns) ? ns : "nx_desk";
+    for (char &c : name)
+        if (!std::isalnum((unsigned char)c) && c != '_') c = '_';
+
+    std::fprintf(out, "// generated by neodax tpl-cpp (desk -> C++)\n");
+    std::fprintf(out, "// 机 = いま開いているもの。操作は別ノードで足す。\n");
+    std::fprintf(out, "#include <cstddef>\n\n");
+    std::fprintf(out, "namespace %s {\n\n", name.c_str());
+    std::fprintf(out, "struct Item { const char *app; const char *path; const char *what; };\n");
+    std::fprintf(out, "static const Item desk[] = {\n");
+    for (size_t i = 0; i < n_open; i++) {
+        const char *pth = open[i] ? open[i] : "";
+        std::string ext;
+        const char *dot = std::strrchr(pth, '.');
+        if (dot) ext = dot + 1;
+        for (char &c : ext) c = (char)std::tolower((unsigned char)c);
+        const char *app = "text", *what = "text";
+        if (ns_tpl_ext_kind(ext.c_str()) == NX_TPL_SRC_HTML) { app = "browser"; what = "html"; }
+        else if (ns_tpl_ext_kind(ext.c_str()) == NX_TPL_SRC_PDF) { app = "pdf"; what = "pdf"; }
+        else if (ns_tpl_ext_kind(ext.c_str()) == NX_TPL_SRC_AUDIO) { app = "player"; what = "audio"; }
+        else if (ns_tpl_ext_kind(ext.c_str()) == NX_TPL_SRC_SCORE) { app = "score"; what = "score"; }
+        std::fprintf(out, "    {");
+        cpp_str(out, app); std::fprintf(out, ", ");
+        cpp_str(out, pth); std::fprintf(out, ", ");
+        cpp_str(out, what);
+        std::fprintf(out, "},\n");
+    }
+    std::fprintf(out, "};\n\n");
+    std::fprintf(out, "static const std::size_t desk_count = sizeof(desk) / sizeof(desk[0]);\n\n");
+    std::fprintf(out, "} // namespace %s\n", name.c_str());
+    return 0;
+}
+
+/* ---------------------------------------------------------------- */
+/* 仮想変数                                                          */
+/* ---------------------------------------------------------------- */
+
+/* label から "A -> B" を切り出す。矢印が無ければ空。 */
+static void split_arrow(const std::string &label, std::string &a, std::string &b) {
+    size_t p = label.find("->");
+    size_t len = 2;
+    if (p == std::string::npos) { p = label.find("=>"); len = 2; }
+    if (p == std::string::npos) return;
+    a = label.substr(0, p);
+    b = label.substr(p + len);
+    auto trim = [](std::string &s2) {
+        while (!s2.empty() && (s2.front() == ' ' || s2.front() == '\t')) s2.erase(s2.begin());
+        while (!s2.empty() && (s2.back() == ' ' || s2.back() == '\t')) s2.pop_back();
+    };
+    trim(a); trim(b);
+}
+
+/* label から "k=v" の値を 1 つ取る。無ければ空。 */
+static std::string field_of(const std::string &s, const char *key) {
+    std::string k = std::string(key) + "=";
+    size_t p = s.find(k);
+    if (p == std::string::npos) return "";
+    size_t start = p + k.size();
+    size_t e = s.find(' ', start);
+    return s.substr(start, e == std::string::npos ? std::string::npos : e - start);
+}
+
+/* 変数の from/to は手順の id だけにする。
+   ラベルの飾り (origin=... など) を切り捨てて、Step から引ける値にする。 */
+static std::string node_id_of(const std::string &raw) {
+    std::string s = raw;
+    size_t p = s.find(" origin=");
+    if (p != std::string::npos) s = s.substr(0, p);
+    p = s.find(" existing=");
+    if (p != std::string::npos) s = s.substr(0, p);
+    while (!s.empty() && s.back() == ' ') s.pop_back();
+    while (!s.empty() && s.front() == ' ') s.erase(s.begin());
+    return s;
+}
+
+extern "C" int nx_tplcpp_vars(const nx_tpl_graph_t *g, nx_tpl_var_t *out, size_t *n) {
+    if (!g || !out || !n) return -1;
+    size_t k = 0;
+    for (size_t i = 0; i < g->n_nodes && k < *n; i++) {
+        const nx_tpl_node_t &nd = g->nodes[i];
+        if (std::strncmp(nd.id, "var:", 4) != 0) continue;
+        nx_tpl_var_t v;
+        std::memset(&v, 0, sizeof(v));
+        std::snprintf(v.name, sizeof(v.name), "%s", nd.id + 4);
+        std::string lab = nd.label;
+        std::string a2, b2;
+        split_arrow(lab, a2, b2);
+        std::string from = node_id_of(a2), to = node_id_of(b2);
+        std::snprintf(v.from, sizeof(v.from), "%s", from.c_str());
+        std::snprintf(v.to, sizeof(v.to), "%s", to.c_str());
+        std::string origin = field_of(lab, "origin");
+        if (origin.empty()) origin = "virtual";
+        std::string existing = field_of(lab, "existing");
+        std::snprintf(v.origin, sizeof(v.origin), "%s", origin.c_str());
+        std::snprintf(v.existing, sizeof(v.existing), "%s", existing.c_str());
+        out[k++] = v;
+    }
+    *n = k;
+    return 0;
+}
+
+extern "C" int nx_tplcpp_vars_dump(const nx_tpl_graph_t *g, FILE *out) {
+    if (!g || !out) return -1;
+    nx_tpl_var_t buf[256];
+    size_t n = 256;
+    if (nx_tplcpp_vars(g, buf, &n) != 0) return -1;
+    int nv = 0, nn = 0, ne = 0;
+    std::fprintf(out, "VARS\tnodes=%zu\n", n);
+    for (size_t i = 0; i < n; i++) {
+        const nx_tpl_var_t &v = buf[i];
+        if (std::strcmp(v.origin, "new") == 0) nn++;
+        else if (std::strcmp(v.origin, "existing") == 0) ne++;
+        else nv++;
+        std::fprintf(out, "VAR\t%s\torigin=%s\texisting=%s\tfrom=%s\tto=%s\n",
+                     v.name, v.origin, v.existing[0] ? v.existing : "-",
+                     v.from[0] ? v.from : "-", v.to[0] ? v.to : "-");
+    }
+    std::fprintf(out, "VAR_SUMMARY\tvirtual=%d\tnew=%d\texisting=%d\n", nv, nn, ne);
+    return 0;
+}
+
+/* ---------------------------------------------------------------- */
+/* 検証: 模範例への適合                                              */
+/*                                                                   */
+/* 手順 (steps) を「ループ」と「網羅」の 2 通りで状態を移し、         */
+/* どちらも模範例の並びに一致するときだけ適合とする。               */
+/* ---------------------------------------------------------------- */
+
+/* 手順の隣接 (step 添字) を作る。emit と同じ規則。 */
+static std::vector<std::vector<int>> step_adjacency(const nx_tpl_graph_t *g,
+                                                   const std::vector<int> &steps) {
+    std::map<int, int> pos;
+    for (size_t i = 0; i < steps.size(); i++) pos[steps[i]] = (int)i;
+    std::vector<std::vector<int>> adj(steps.size());
+    for (size_t e = 0; e < g->n_edges; e++) {
+        const nx_tpl_edge_t &ed = g->edges[e];
+        if (ed.pruned) continue;
+        auto x = pos.find(ed.from), y = pos.find(ed.to);
+        if (x == pos.end() || y == pos.end()) continue;
+        adj[x->second].push_back(y->second);
+    }
+    for (auto &v : adj) std::sort(v.begin(), v.end());
+    return adj;
+}
+
+/* 模範例 "a -> b -> c" を id 列にする。 */
+static std::vector<std::string> parse_example(const std::string &s) {
+    std::vector<std::string> v;
+    std::string cur;
+    size_t i = 0;
+    while (i < s.size()) {
+        if (s.compare(i, 2, "->") == 0) {
+            if (!cur.empty()) v.push_back(cur);
+            cur.clear();
+            i += 2;
+            continue;
+        }
+        char c = s[i];
+        if (c == ' ' || c == '\t') {
+            if (!cur.empty()) v.push_back(cur);
+            cur.clear();
+        } else cur.push_back(c);
+        i++;
+    }
+    if (!cur.empty()) v.push_back(cur);
+    return v;
+}
+
+/* ループ版: 1 周ずつ状態を移す。 */
+static std::vector<int> verify_loop(const std::vector<std::vector<int>> &adj, int start,
+                                    int limit) {
+    std::vector<int> path;
+    int at = start;
+    while (at >= 0 && (int)path.size() < limit) {
+        path.push_back(at);
+        at = adj[at].empty() ? -1 : adj[at][0];
+        if (at >= 0 && std::find(path.begin(), path.end(), at) != path.end()) break; /* 循環 */
+    }
+    return path;
+}
+
+/* 網羅版: 到達できる状態を一括で広げ、全到達集合を返す。 */
+static std::vector<int> verify_sweep(const std::vector<std::vector<int>> &adj, int start) {
+    std::vector<char> seen(adj.size(), 0);
+    std::vector<int> q{start}, out;
+    seen[start] = 1;
+    for (size_t i = 0; i < q.size(); i++) {
+        int v = q[i];
+        out.push_back(v);
+        for (int w : adj[v]) if (!seen[w]) { seen[w] = 1; q.push_back(w); }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+/* 検証と同じ規則で「手順の並び」を出しておく (fix と verify で共通)。 */
+static void emit_steps(const nx_tpl_graph_t *g, std::vector<int> &steps) {
+    std::vector<int> intents, plans, others;
+    for (size_t i = 0; i < g->n_nodes; i++) {
+        nx_tpl_layer_t l = nx_tplcpp_layer_of(g->nodes[i].id);
+        if (l == NX_TPL_KIND_INTENT) intents.push_back((int)i);
+        else if (l == NX_TPL_KIND_PLAN) plans.push_back((int)i);
+        else others.push_back((int)i);
+    }
+    steps = (!intents.empty() || !plans.empty()) ? plans : others;
+}
+
+static int learn_edge(const char *graph, const char *branch, const char *node,
+                      const char *kind, int delta, FILE *out);
+
+extern "C" int nx_tplcpp_fix(nx_tpl_graph_t *g, const char *example, FILE *out) {
+    if (!g || !out) return -1;
+    std::string ex = example ? example : "";
+    if (ex.empty()) return -1;
+
+    std::vector<int> steps;
+    emit_steps(g, steps);
+    if (steps.empty()) { std::fprintf(out, "FIX\tnone\tno steps\n"); return 1; }
+
+    std::map<std::string, int> byId;
+    for (size_t i = 0; i < g->n_nodes; i++) byId[g->nodes[i].id] = (int)i;
+
+    std::vector<std::string> want = parse_example(ex);
+    if (want.size() < 2) { std::fprintf(out, "FIX\tnone\texample too short\n"); return 1; }
+
+    /* 1) 模範例が指すノードで、グラフに無いものを作る (見つからないを放置しない) */
+    int created = 0;
+    for (const std::string &id : want) {
+        if (byId.count(id)) continue;
+        nx_tpl_node_t nd;
+        std::memset(&nd, 0, sizeof(nd));
+        std::snprintf(nd.id, sizeof(nd.id), "%s", id.c_str());
+        std::snprintf(nd.label, sizeof(nd.label), "%s", id.c_str());
+        std::snprintf(nd.kind, sizeof(nd.kind), "%s",
+                      nx_tplcpp_layer_of(id.c_str()) == NX_TPL_KIND_INTENT ? "intent" :
+                      nx_tplcpp_layer_of(id.c_str()) == NX_TPL_KIND_PLAN ? "plan" : "step");
+        /* ノードと辺を 1 つずつ伸ばす (既存の確保を壊さない) */
+        nx_tpl_node_t *nn = (nx_tpl_node_t *)std::realloc(
+            g->nodes, (g->n_nodes + 1) * sizeof(nx_tpl_node_t));
+        if (!nn) return -1;
+        g->nodes = nn;
+        g->nodes[g->n_nodes] = nd;
+        byId[id] = (int)g->n_nodes;
+        g->n_nodes++;
+        created++;
+    }
+
+    /* 2) 模範例の隣どうしで辺が無いところを 1 本ずつ繋ぐ。
+          既存の辺が逆向きなら、それは消さずに「逆向きの辺」として報告する。 */
+    int added = 0;
+    for (size_t i = 0; i + 1 < want.size(); i++) {
+        int a = byId[want[i]], b = byId[want[i + 1]];
+        bool fwd = false, rev = false;
+        for (size_t e = 0; e < g->n_edges; e++) {
+            if (g->edges[e].from == a && g->edges[e].to == b) fwd = true;
+            if (g->edges[e].from == b && g->edges[e].to == a) rev = true;
+        }
+        if (fwd) continue;
+        if (rev) {
+            /* 逆向きは「順番が違う」= 辺の向きを入れ替える (辺は消さない) */
+            for (size_t e = 0; e < g->n_edges; e++) {
+                if (g->edges[e].from == b && g->edges[e].to == a) {
+                    g->edges[e].from = a;
+                    g->edges[e].to = b;
+                    break;
+                }
+            }
+            std::fprintf(out, "FIX\tflip\t%s -> %s\n", want[i].c_str(), want[i + 1].c_str());
+            /* 「先に間違えた前」を覚える。次は want[i] に入る前に枝刈りする。
+               鍵は「ノード id + 边の種類」で、読む側 (l.a/l.kind) と揃える。
+               ここで外れたのは want[i+1] へ向かう辺なので、to 側も覚える。 */
+            learn_edge(g->graph, want[i].c_str(), "next", "next", -1, out);
+            learn_edge(g->graph, want[i + 1].c_str(), "next", "next", -1, out);
+            added++;
+            continue;
+        }
+        nx_tpl_edge_t *ne = (nx_tpl_edge_t *)std::realloc(
+            g->edges, (g->n_edges + 1) * sizeof(nx_tpl_edge_t));
+        if (!ne) return -1;
+        g->edges = ne;
+        std::memset(&g->edges[g->n_edges], 0, sizeof(nx_tpl_edge_t));
+        g->edges[g->n_edges].from = a;
+        g->edges[g->n_edges].to = b;
+        std::snprintf(g->edges[g->n_edges].kind, sizeof(g->edges[g->n_edges].kind), "next");
+        g->n_edges++;
+        std::fprintf(out, "FIX\tlink\t%s -> %s\n", want[i].c_str(), want[i + 1].c_str());
+        learn_edge(g->graph, want[i].c_str(), "next", "next", 1, out);
+        added++;
+    }
+
+    /* 3) 実行順 (order) を作り直す。fix した結果を使う側がそのまま読めるように。 */
+    {
+        std::vector<std::vector<int>> need(g->n_nodes);
+        std::vector<int> indeg(g->n_nodes, 0);
+        for (size_t e = 0; e < g->n_edges; e++) {
+            if (std::strcmp(g->edges[e].kind, "requires") == 0) {
+                need[g->edges[e].to].push_back(g->edges[e].from);
+                indeg[g->edges[e].from]++;
+            } else if (std::strcmp(g->edges[e].kind, "converges") == 0) {
+                need[g->edges[e].from].push_back(g->edges[e].to);
+                indeg[g->edges[e].to]++;
+            }
+        }
+        std::vector<int> q, ord;
+        for (size_t i = 0; i < g->n_nodes; i++) if (indeg[i] == 0) q.push_back((int)i);
+        while (!q.empty()) {
+            int v = q.back(); q.pop_back();
+            ord.push_back(v);
+            for (int w : need[v]) if (--indeg[w] == 0) q.push_back(w);
+        }
+        for (size_t i = 0; i < g->n_nodes; i++)
+            if (std::find(ord.begin(), ord.end(), (int)i) == ord.end()) ord.push_back((int)i);
+        int *no = (int *)std::realloc(g->order, ord.size() * sizeof(int));
+        if (!no && !ord.empty()) return -1;
+        if (no) g->order = no;
+        std::memcpy(g->order, ord.data(), ord.size() * sizeof(int));
+        g->n_order = ord.size();
+    }
+
+    std::fprintf(out, "FIX\tcreated=%d\tadded=%d\n", created, added);
+    return (created || added) ? 0 : 1;
+}
+
+extern "C" int nx_tplcpp_verify(const nx_tpl_graph_t *g, const char *example, FILE *out) {
+    if (!g || !out) return -1;
+    std::string ex = example ? example : "";
+    if (ex.empty()) { std::fprintf(out, "verify: --example が要ります\n"); return -1; }
+
+    /* 手順の並びは emit と同じ規則で作る。 */
+    std::vector<int> intents, plans, others;
+    for (size_t i = 0; i < g->n_nodes; i++) {
+        nx_tpl_layer_t l = nx_tplcpp_layer_of(g->nodes[i].id);
+        if (l == NX_TPL_KIND_INTENT) intents.push_back((int)i);
+        else if (l == NX_TPL_KIND_PLAN) plans.push_back((int)i);
+        else others.push_back((int)i);
+    }
+    std::vector<int> steps = (!intents.empty() || !plans.empty()) ? plans : others;
+    if (steps.empty()) { std::fprintf(out, "verify: no steps\n"); return 1; }
+
+    std::vector<std::vector<int>> adj = step_adjacency(g, steps);
+    std::map<std::string, int> byId;
+    for (size_t i = 0; i < steps.size(); i++) byId[g->nodes[steps[i]].id] = (int)i;
+
+    std::vector<std::string> want = parse_example(ex);
+    std::vector<int> start;
+    if (!want.empty()) {
+        auto it = byId.find(want[0]);
+        if (it != byId.end()) start.push_back(it->second);
+    }
+    if (start.empty()) {
+        for (size_t i = 0; i < adj.size(); i++) {
+            bool has_in = false;
+            for (size_t j = 0; j < adj.size(); j++)
+                for (int w : adj[j]) if (w == (int)i) has_in = true;
+            if (!has_in) start.push_back((int)i);
+        }
+    }
+    if (start.empty()) start.push_back(0);
+
+    bool loop_ok_all = true, sweep_ok_all = true;
+    for (int s : start) {
+        std::vector<int> lp = verify_loop(adj, s, 512);
+        std::vector<int> sw = verify_sweep(adj, s);
+        bool loop_ok = true, sweep_ok = true;
+        for (size_t i = 0; i < want.size(); i++) {
+            auto it = byId.find(want[i]);
+            if (it == byId.end()) { loop_ok = sweep_ok = false; break; }
+            int idx = it->second;
+            if (i >= lp.size() || lp[i] != idx) loop_ok = false;
+            if (!std::binary_search(sw.begin(), sw.end(), idx)) sweep_ok = false;
+        }
+        loop_ok_all &= loop_ok;
+        sweep_ok_all &= sweep_ok;
+        std::fprintf(out, "LOOP\tstart=%s\t%s\t", g->nodes[steps[s]].id,
+                     loop_ok ? "OK" : "NG");
+        for (int i : lp) std::fprintf(out, "%s ", g->nodes[steps[i]].id);
+        std::fprintf(out, "\n");
+        std::fprintf(out, "SWEEP\tstart=%s\t%s\treachable=%zu/%zu\n",
+                     g->nodes[steps[s]].id, sweep_ok ? "OK" : "NG", sw.size(), adj.size());
+    }
+    std::fprintf(out, "VERDICT\t%s\tloop=%s\tsweep=%s\tsteps=%zu\texample=%s\n",
+                 (loop_ok_all && sweep_ok_all) ? "FIT" : "MISFIT",
+                 loop_ok_all ? "OK" : "NG", sweep_ok_all ? "OK" : "NG",
+                 steps.size(), ex.c_str());
+    return (loop_ok_all && sweep_ok_all) ? 0 : 1;
+}
+
+/** 1 行の後ろに "run:" が書かれていれば、そのコマンドを実行の手として扱う。
+ *  種類ではなく「そのノードが何を呼べるか」で決まる。 */
+static std::string node_call(const nx_tpl_node_t &n) {
+    return n.run[0] ? std::string(n.run) : std::string();
+}
+
+extern "C" int nx_tplcpp_emit_cpp(const nx_tpl_graph_t *g, const char *ns, FILE *out) {
+    if (!g || !out) return -1;
+    std::string name = (ns && *ns) ? ns : std::string("nx_") + g->graph;
+    for (char &c : name)
+        if (!std::isalnum((unsigned char)c) && c != '_') c = '_';
+
+    /* 第 1 層 (何がしたいか) を先に確定させる。 */
+    std::vector<int> intentIdx(g->n_nodes, -1), planIdx(g->n_nodes, -1);
+    int nIntent = 0, nPlan = 0;
+    for (size_t i = 0; i < g->n_nodes; i++) {
+        nx_tpl_layer_t l = nx_tplcpp_layer_of(g->nodes[i].id);
+        if (l == NX_TPL_KIND_INTENT) intentIdx[i] = nIntent++;
+        else if (l == NX_TPL_KIND_PLAN) planIdx[i] = nPlan++;
+    }
+    bool layered = (nIntent + nPlan) > 0;
+
+    /* 生成物も資産として読み戻せるよう、先頭に同じヘッダを書く。
+       ヘッダが無いと `--dir` に戻しても "no templates" になり、
+       編集 → 生成 → 編集 が閉じない。id は graph 名から作る。 */
+    std::fprintf(out, "// ===== NX TEMPLATE =====\n");
+    /* id は元の graph 名。name (名前空間) を使うと読み直すたびに
+       nx_ が積み上がり、同じ資産が別物になっていく。 */
+    std::fprintf(out, "// id: %s\n", g->graph[0] ? g->graph : name.c_str());
+    std::fprintf(out, "// kind: generated\n");
+    if (g->graph[0]) std::fprintf(out, "// learn: graph=%s\n", g->graph);
+    for (size_t i = 0; i < g->n_nodes; i++) {
+        const nx_tpl_node_t &n = g->nodes[i];
+        std::fprintf(out, "// node: %s", n.id);
+        if (n.label[0]) std::fprintf(out, " %s", n.label);
+        /* kind を書かないと、layout のノードが読み戻しで step に化ける。 */
+        if (n.kind[0]) std::fprintf(out, " kind: %s", n.kind);
+        if (n.run[0]) std::fprintf(out, " run: %s", n.run);
+        if (n.element[0]) std::fprintf(out, " element: %s", n.element);
+        if (n.action[0]) std::fprintf(out, " action: %s", n.action);
+        std::fprintf(out, "\n");
+    }
+    for (size_t e = 0; e < g->n_edges; e++) {
+        const nx_tpl_edge_t &ed = g->edges[e];
+        std::fprintf(out, "// link: %s %s %s\n", g->nodes[ed.from].id,
+                     ed.kind[0] ? ed.kind : "requires", g->nodes[ed.to].id);
+    }
+    std::fprintf(out, "// ===== /NX TEMPLATE =====\n\n");
+    std::fprintf(out, "// generated by neodax tpl-cpp (graph -> C++)\n");
+    std::fprintf(out, "// graph: %s / nodes: %zu / intent: %d / plan: %d\n",
+                 g->graph, g->n_nodes, nIntent, nPlan);
+    std::fprintf(out, "// 第 1 層 intent は「何がしたいか」、第 2 層 plan は「どう操作するか」。\n");
+    std::fprintf(out, "// 先に intent を確定し、その後に plan の順序を組む。\n");
+    std::fprintf(out, "#include <cstddef>\n\n");
+    std::fprintf(out, "namespace %s {\n\n", name.c_str());
+
+    /* ---- 第 1 層: 何がしたいか ---- */
+    std::fprintf(out, "// ---- 第 1 層: 何がしたいか (手順は持たない) ----\n");
+    std::fprintf(out, "struct Goal { const char *id; const char *what; };\n");
+    std::fprintf(out, "static const Goal goals[] = {\n");
+    std::vector<int> goalOrder;
+    for (size_t i = 0; i < g->n_order; i++)
+        if (intentIdx[g->order[i]] >= 0) goalOrder.push_back(g->order[i]);
+    for (size_t i = 0; i < g->n_nodes; i++)
+        if (intentIdx[i] >= 0 &&
+            std::find(goalOrder.begin(), goalOrder.end(), (int)i) == goalOrder.end())
+            goalOrder.push_back((int)i);
+    for (int i : goalOrder) {
+        std::fprintf(out, "    {");
+        cpp_str(out, g->nodes[i].id); std::fprintf(out, ", ");
+        cpp_str(out, g->nodes[i].label);
+        std::fprintf(out, "},\n");
+    }
+    std::fprintf(out, "};\n\n");
+
+    /* ---- 第 2 層: どう操作するか ---- */
+    std::fprintf(out, "// ---- 第 2 層: どう操作するか (手順) ----\n");
+    std::fprintf(out, "struct Step { const char *id; const char *kind; const char *label; "
+                      "const char *run; };\n");
+    std::fprintf(out, "static const Step steps[] = {\n");
+    std::vector<int> stepOrder;
+    for (size_t i = 0; i < g->n_order; i++)
+        if (planIdx[g->order[i]] >= 0) stepOrder.push_back(g->order[i]);
+    for (size_t i = 0; i < g->n_nodes; i++)
+        if (planIdx[i] >= 0 &&
+            std::find(stepOrder.begin(), stepOrder.end(), (int)i) == stepOrder.end())
+            stepOrder.push_back((int)i);
+    /* plan が無ければ全部を手順として扱う (層を書いていないグラフ)。 */
+    std::vector<int> otherOrder;
+    if (!layered) {
+        for (size_t i = 0; i < g->n_order; i++) otherOrder.push_back(g->order[i]);
+        for (size_t i = 0; i < g->n_nodes; i++)
+            if (std::find(otherOrder.begin(), otherOrder.end(), (int)i) == otherOrder.end())
+                otherOrder.push_back((int)i);
+    }
+    const std::vector<int> &emitted = layered ? stepOrder : otherOrder;
+    for (int i : emitted) {
+        std::fprintf(out, "    {");
+        cpp_str(out, g->nodes[i].id);  std::fprintf(out, ", ");
+        cpp_str(out, g->nodes[i].kind); std::fprintf(out, ", ");
+        cpp_str(out, g->nodes[i].label); std::fprintf(out, ", ");
+        cpp_str(out, node_call(g->nodes[i]).c_str());
+        std::fprintf(out, "},\n");
+    }
+    std::fprintf(out, "};\n\n");
+    std::fprintf(out, "static const std::size_t step_count = sizeof(steps) / sizeof(steps[0]);\n\n");
+
+    /* 手順の隣接 (step 添字)。ここが「効率的なアルゴリズムの順番」になる。 */
+    std::map<int, int> stepPos;
+    for (size_t i = 0; i < emitted.size(); i++) stepPos[emitted[i]] = (int)i;
+    std::vector<std::vector<int>> nextStep(emitted.size());
+    for (size_t e = 0; e < g->n_edges; e++) {
+        const nx_tpl_edge_t &ed = g->edges[e];
+        if (ed.pruned) continue;
+        auto x = stepPos.find(ed.from), y = stepPos.find(ed.to);
+        if (x == stepPos.end() || y == stepPos.end()) continue;
+        nextStep[x->second].push_back(y->second);
+    }
+
+    /* ---- 手順を辿る ----
+       環があるかどうかで形を変える。環が無ければ有向辺は DAG なので、
+       到達順に 1 度ずつ並べれば足りる (再帰しない)。
+       環があるときだけ再帰にし、深さで打ち切る。
+       以前は環の有無に関係なく必ず再帰にしていたので、3 段の鎖が
+       256 段の深さ制限に当たるまで潜っていた。 */
+    bool hasCycle = false;
+    {
+        /* 閉路検出: 色 (0=未, 1=途中, 2=済) で DFS。 */
+        std::vector<int> color(emitted.size(), 0);
+        std::function<bool(int)> dfs = [&](int v) -> bool {
+            color[v] = 1;
+            for (int w : nextStep[v]) {
+                if (color[w] == 1) return true;
+                if (color[w] == 0 && dfs(w)) return true;
+            }
+            color[v] = 2;
+            return false;
+        };
+        for (size_t i = 0; i < emitted.size() && !hasCycle; i++)
+            if (color[i] == 0 && dfs((int)i)) hasCycle = true;
+    }
+    if (!hasCycle) {
+        std::fprintf(out, "// 手順は DAG。到達可能な手順を 1 度ずつ順に並べる (再帰しない)。\n");
+        std::fprintf(out, "template <typename F>\n");
+        std::fprintf(out, "inline int run(F &&f) {\n");
+        /* 位相順 (辺 a->b なら a を先に)。添字順だと辺の向きを無視する。 */
+        std::vector<int> indeg(emitted.size(), 0);
+        for (size_t i = 0; i < emitted.size(); i++)
+            for (int w : nextStep[i]) indeg[w]++;
+        std::vector<int> topo, q2;
+        for (size_t i = 0; i < emitted.size(); i++) if (!indeg[i]) q2.push_back((int)i);
+        for (size_t h = 0; h < q2.size(); h++) {
+            int v = q2[h];
+            topo.push_back(v);
+            for (int w : nextStep[v]) if (--indeg[w] == 0) q2.push_back(w);
+        }
+        std::fprintf(out, "    static const int order[] = {");
+        for (size_t i = 0; i < topo.size(); i++)
+            std::fprintf(out, "%s%d", i ? ", " : "", topo[i]);
+        std::fprintf(out, "};\n");
+        std::fprintf(out, "    int last = -1;\n");
+        std::fprintf(out, "    for (int at : order) { f(steps[at]); last = at; }\n");
+        std::fprintf(out, "    return last;\n");
+        std::fprintf(out, "}\n\n");
+    } else {
+        std::fprintf(out, "// 環があるグラフ。次の手順を再帰で辿り、深さで打ち切る。\n");
+        std::fprintf(out, "template <typename F>\n");
+        std::fprintf(out, "inline int walk(int at, F &&f, int depth = 0) {\n");
+        std::fprintf(out, "    if (at < 0 || at >= (int)step_count || depth > 256) return -1;\n");
+        std::fprintf(out, "    f(steps[at]);\n");
+        std::fprintf(out, "    int last = at;\n");
+        std::fprintf(out, "    switch (at) {\n");
+        for (size_t i = 0; i < emitted.size(); i++) {
+            const std::vector<int> &ns2 = nextStep[i];
+            std::fprintf(out, "    case %zu:\n", i);
+            if (ns2.empty()) {
+                std::fprintf(out, "        return last;\n");
+            } else {
+                for (int n2 : ns2)
+                    std::fprintf(out, "        last = walk(%d, f, depth + 1);\n", n2);
+                std::fprintf(out, "        return last;\n");
+            }
+        }
+        std::fprintf(out, "    default: return last;\n");
+        std::fprintf(out, "    }\n");
+        std::fprintf(out, "}\n\n");
+        std::fprintf(out, "// 起点から辿る。\n");
+        std::fprintf(out, "template <typename F> inline int run(F &&f) { return walk(0, f); }\n\n");
+    }
+
+    /* ---- 仮想変数: 最後に決める ---- */
+    /* from/to は手順の id。step_pos で添字 (-1 = まだ対応する手順が無い) を出す。
+       virtual のものは TODO として残し、new/existing だけ実際に書く。 */
+    {
+        nx_tpl_var_t vb[256];
+        size_t vn = 256;
+        if (nx_tplcpp_vars(g, vb, &vn) == 0 && vn) {
+            std::fprintf(out, "// ---- 変数: 仮想で置いておき、最後に決める ----\n");
+            std::fprintf(out, "// origin=existing は既存を名指し、new は作る、virtual は未決。\n");
+            std::fprintf(out, "// from/to は手順の id (空 = まだ無い)。\n");
+            /* 添字を表に出さない。-1 のような番兵は「無い」と「先頭」が
+               紛れるので、供給元/需要先の id をそのまま持つ (空 = 無い)。 */
+            std::fprintf(out, "struct Var { const char *name; const char *existing; "
+                              "const char *from; const char *to; };\n");
+            std::fprintf(out, "static const Var vars[] = {\n");
+            for (size_t i = 0; i < vn; i++) {
+                /* 手順 id で一致 → 無ければラベルの語を含む手順を探す。
+                   -1 は「この変数の供給元/需要先がまだ無い」という意味でだけ残す。
+                   ラベルの語が 1 つに絞れれば、それを仮の対応として採用する。 */
+                auto findStep = [&](const char *id) -> int {
+                    if (!id || !*id) return -1;
+                    for (size_t q = 0; q < emitted.size(); q++)
+                        if (std::strcmp(g->nodes[emitted[q]].id, id) == 0) return (int)q;
+                    /* ラベルの語との部分一致 (1 つに絞れたときだけ採用) */
+                    int hit = -1, cnt = 0;
+                    for (size_t q = 0; q < emitted.size(); q++) {
+                        const char *lab = g->nodes[emitted[q]].label;
+                        if (std::strstr(lab, id) || std::strstr(g->nodes[emitted[q]].id, id)) {
+                            hit = (int)q;
+                            cnt++;
+                        }
+                    }
+                    return cnt == 1 ? hit : -1;
+                };
+                int fromIdx = findStep(vb[i].from);
+                int toIdx = findStep(vb[i].to);
+                if (fromIdx < 0 && vb[i].from[0])
+                    std::fprintf(out, "    // TODO(dangling): %s の供給元 '%s' が手順に無い\n",
+                                 vb[i].name, vb[i].from);
+                if (toIdx < 0 && vb[i].to[0])
+                    std::fprintf(out, "    // TODO(dangling): %s の需要先 '%s' が手順に無い\n",
+                                 vb[i].name, vb[i].to);
+                if (std::strcmp(vb[i].origin, "virtual") == 0) {
+                    std::fprintf(out, "    // TODO(virtual): %s  は未決 (existing= or new= を後で決める)\n",
+                                 vb[i].name);
+                    continue;
+                }
+                std::fprintf(out, "    {");
+                cpp_str(out, vb[i].name); std::fprintf(out, ", ");
+                cpp_str(out, std::strcmp(vb[i].origin, "existing") == 0 ? vb[i].existing : "");
+                std::fprintf(out, ", ");
+                cpp_str(out, fromIdx >= 0 ? g->nodes[emitted[(size_t)fromIdx]].id : "");
+                std::fprintf(out, ", ");
+                cpp_str(out, toIdx >= 0 ? g->nodes[emitted[(size_t)toIdx]].id : "");
+                std::fprintf(out, "},\n");
+            }
+            std::fprintf(out, "};\n\n");
+        }
+    }
+
+    /* ---- 目的 (intent) と手順の対応 ---- */
+    if (nIntent) {
+        std::fprintf(out, "// 目的ごとに「どの手順から始めるかだけ」を持つ。\n");
+        std::fprintf(out, "// 手順を差し替えてもここは変えない (目的が手順に引きずられない)。\n");
+        std::fprintf(out, "struct Plan { const char *goal; int first; };\n");
+        std::fprintf(out, "static const Plan plans[] = {\n");
+        for (size_t gi = 0; gi < goalOrder.size(); gi++) {
+            int start = (int)(gi < emitted.size() ? gi : 0);
+            std::fprintf(out, "    {");
+            cpp_str(out, g->nodes[goalOrder[gi]].id);
+            std::fprintf(out, ", %d},\n", start);
+        }
+        std::fprintf(out, "};\n\n");
+    }
+
+    if (g->n_edges) {
+        std::fprintf(out, "struct Edge { const char *from; const char *to; const char *kind; };\n");
+        std::fprintf(out, "static const Edge edges[] = {\n");
+        for (size_t e = 0; e < g->n_edges; e++) {
+            const nx_tpl_edge_t &ed = g->edges[e];
+            std::fprintf(out, "    {");
+            cpp_str(out, g->nodes[ed.from].id); std::fprintf(out, ", ");
+            cpp_str(out, g->nodes[ed.to].id);   std::fprintf(out, ", ");
+            cpp_str(out, ed.kind);
+            std::fprintf(out, "}%s,\n", ed.pruned ? "  // pruned" : "");
+        }
+        std::fprintf(out, "};\n\n");
+    }
+
+    std::fprintf(out, "} // namespace %s\n", name.c_str());
+    return 0;
+}
+
+extern "C" int nx_tplcpp_export(const char *src, const char *ns, const char *path, FILE *out) {
+    nx_tpl_graph_t g;
+    std::memset(&g, 0, sizeof(g));
+    if (nx_tplcpp_open(src, &g, NULL) != 0) return -1;
+    int rc;
+    if (path && *path) {
+        FILE *f = std::fopen(path, "wb");
+        if (!f) { nx_tplcpp_free(&g); return -1; }
+        rc = nx_tplcpp_emit_cpp(&g, ns, f);
+        std::fclose(f);
+    } else {
+        rc = nx_tplcpp_emit_cpp(&g, ns, out ? out : stdout);
+    }
+    nx_tplcpp_free(&g);
+    return rc;
+}
+
 extern "C" int nx_tplcpp_svg(const nx_tpl_graph_t *g, const char *path, FILE *out) {
     if (!g || !path) return -1;
     /* app の表示レイアウトを「置き換えない」。ここで作るのは解析用の
@@ -763,39 +2403,68 @@ extern "C" int nx_tplcpp_svg(const nx_tpl_graph_t *g, const char *path, FILE *ou
     std::fprintf(f, "<rect width=\"100%%\" height=\"100%%\" fill=\"#0f1115\"/>\n");
 
     int cx = W / 2, cy = H / 2;
-    int rings = g->n_rings > 0 ? g->n_rings : 1;
-    std::vector<std::vector<int>> by_ring(rings);
-    for (size_t i = 0; i < g->n_nodes; i++)
-        by_ring[g->ring ? g->ring[i] : 0].push_back((int)i);
-
+    /* 配置: リストの順 (g->order) のまま、左上から右へ、行が尽きたら下へ。
+       位置は順番だけで決め、段は位置に使わない。
+       上下の関係は「投げ縄」(辺を結ぶ括り) で表す。 */
+    const int MARGIN = 40, COLW = 150, ROWH = 34;
+    int cols = (W - 2 * MARGIN) / COLW;
+    if (cols < 1) cols = 1;
     std::vector<double> nx(g->n_nodes), ny(g->n_nodes);
-    for (int r = 0; r < rings; r++) {
-        double rad = 90 + r * 70;
-        std::fprintf(f, "<circle cx=\"%d\" cy=\"%d\" r=\"%.0f\" fill=\"none\" "
-                        "stroke=\"#2a3140\" stroke-width=\"1\"/>\n", cx, cy, rad);
-        size_t m = by_ring[r].size();
-        for (size_t k = 0; k < m; k++) {
-            double a = -M_PI / 2 + 2 * M_PI * k / (m ? m : 1);
-            int v = by_ring[r][k];
-            nx[v] = cx + rad * std::cos(a);
-            ny[v] = cy + rad * std::sin(a);
-        }
+    for (size_t k = 0; k < g->n_nodes; k++) {
+        /* order が無い/欠けていれば添字で埋める。 */
+        int v = (g->order && g->n_order == g->n_nodes) ? g->order[k] : (int)k;
+        if (v < 0 || v >= (int)g->n_nodes) v = (int)k;
+        int col = (int)(k % (size_t)cols), sub = (int)(k / (size_t)cols);
+        nx[(size_t)v] = MARGIN + col * COLW;
+        ny[(size_t)v] = MARGIN + sub * ROWH;
+    }
+
+    /* 縁は「四角形を四角形に区切った、幅一定のもの」。
+       外周の矩形から内側へ RIM ずつ区切って升目を作る。1 本の縁の幅は
+       段数によらず常に RIM。ノードが入るのは最内の升目。 */
+    int maxRank = 0;
+    for (size_t i = 0; i < g->n_nodes; i++)
+        if (g->ring && g->ring[i] > maxRank) maxRank = g->ring[i];
+    const double RIM = 7.0;   /* 縁 1 本ぶんの幅 (段数によらず一定) */
+    double frameW = (cols * COLW) + 40, frameH = 108.0;
+    for (int band = 0; band <= maxRank; band++) {
+        double off = RIM * (double)(maxRank - band);
+        /* 1 本の縁: 外側の矩形から off だけ内側に入った矩形を、
+           幅 RIM の枠として塗る (fill で太さを一定にする)。 */
+        std::fprintf(f, "<rect class=\"rim\" x=\"%.1f\" y=\"%.1f\" "
+                        "width=\"%.1f\" height=\"%.1f\" fill=\"none\" "
+                        "stroke=\"%s\" stroke-width=\"%.1f\" data-band=\"%d\"/>\n",
+                     MARGIN - 24 - off, MARGIN - 18 - off,
+                     frameW + 2 * off, frameH + 2 * off,
+                     band == 0 ? "#4c9be8" : "#2b3340", RIM - 1.0, band);
     }
 
     for (size_t i = 0; i < g->n_edges; i++) {
         const nx_tpl_edge_t &e = g->edges[i];
-        std::fprintf(f, "<line x1=\"%.0f\" y1=\"%.0f\" x2=\"%.0f\" y2=\"%.0f\" "
-                        "stroke=\"%s\" stroke-width=\"1.2\" "
-                        "data-from=\"%s\" data-to=\"%s\" data-kind=\"%s\"/>",
-                     nx[e.from], ny[e.from], nx[e.to], ny[e.to],
+        double x1 = nx[e.from], y1 = ny[e.from], x2 = nx[e.to], y2 = ny[e.to];
+        int rFrom = g->ring ? g->ring[e.from] : 0;
+        int rTo = g->ring ? g->ring[e.to] : 0;
+        bool toIsUp = rTo >= rFrom;
+        int span = std::abs(rTo - rFrom);
+        double mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        double dx = x2 - x1, dy = y2 - y1;
+        double len = std::sqrt(dx * dx + dy * dy);
+        if (len < 1) len = 1;
+        double s = toIsUp ? -1.0 : 1.0;
+        /* 張り出しも縁と同じ幅で積む (段差 span ぶん)。 */
+        double bulge = RIM * (double)(span <= 0 ? 1 : span);
+        double qx = mx - dy / len * bulge * s;
+        double qy = my + dx / len * bulge * s;
+        std::fprintf(f, "<path class=\"lasso\" d=\"M%.0f %.0f Q%.0f %.0f %.0f %.0f\" "
+                        "fill=\"none\" stroke=\"%s\" stroke-width=\"1.2\" "
+                        "data-from=\"%s\" data-to=\"%s\" data-kind=\"%s\" "
+                        "data-up=\"%s\" data-span=\"%d\"/>",
+                     x1, y1, qx, qy, x2, y2,
                      e.pruned ? "#5a3030" : "#3f6d8f",
                      esc(g->nodes[e.from].id).c_str(),
                      esc(g->nodes[e.to].id).c_str(),
-                     esc(e.kind).c_str());
-        if (std::strcmp(e.kind, "requires") != 0)
-            std::fprintf(f, "<text x=\"%.0f\" y=\"%.0f\" fill=\"#6b7a90\" "
-                            "font-size=\"9\">%s</text>",
-                         (nx[e.from] + nx[e.to]) / 2, (ny[e.from] + ny[e.to]) / 2 - 3, e.kind);
+                     esc(e.kind).c_str(),
+                     toIsUp ? "to" : "from", span);
         std::fprintf(f, "\n");
     }
 
@@ -803,98 +2472,50 @@ extern "C" int nx_tplcpp_svg(const nx_tpl_graph_t *g, const char *path, FILE *ou
         const nx_tpl_node_t &n = g->nodes[i];
         bool layout = std::strstr(n.kind, "layout") != nullptr;
         std::fprintf(f, "<rect data-id=\"%s\" data-label=\"%s\" data-element=\"%s\" "
-                        "data-action=\"%s\" x=\"%.0f\" y=\"%.0f\" "
+                        "data-action=\"%s\" data-kind=\"%s\" data-run=\"%s\" "
+                        "x=\"%.0f\" y=\"%.0f\" "
                         "width=\"12\" height=\"12\" fill=\"%s\"/>\n",
                      esc(n.id).c_str(), esc(n.label).c_str(),
                      esc(n.element).c_str(), esc(n.action).c_str(),
+                     esc(n.kind).c_str(), esc(n.run).c_str(),
                      nx[i] - 6, ny[i] - 6,
                      layout ? "#c9a227" : "#4c9be8");
         std::fprintf(f, "<text x=\"%.0f\" y=\"%.0f\" fill=\"#c8d2e0\" font-size=\"10\">%s</text>\n",
                      nx[i] + 9, ny[i] + 4, esc(n.id).c_str());
     }
-    std::fprintf(f, "<text x=\"16\" y=\"24\" fill=\"#c8d2e0\" font-size=\"14\">%s</text>\n",
-                 esc(g->graph).c_str());
+    /* 図に名前を持たせる。無いと読み戻すたびに id が "svg" に化けて、
+       同じ資産が別物になっていく。 */
+    std::fprintf(f, "<text data-graph=\"%s\" x=\"16\" y=\"24\" fill=\"#c8d2e0\" "
+                    "font-size=\"14\">%s</text>\n",
+                 esc(g->graph).c_str(), esc(g->graph).c_str());
     std::fprintf(f, "</svg>\n");
     std::fclose(f);
     if (out) std::fprintf(out, "svg: %s (analysis only; app layout is not replaced)\n", path);
     return 0;
 }
 
-
-/* ---- cpp を吐く ----
-   ノードを 1 メソッドにし、order の順に呼ぶ骨組みを出す。
-   中身は空 (true を返すだけ)。ここで意味を捏造しない。 */
-static void emit_cpp_name(const char *in, char *out, size_t cap) {
-    size_t w = 0;
-    if (cap == 0) return;
-    for (const char *p = in; *p && w + 1 < cap; p++) {
-        const char c = *p;
-        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                        (c >= '0' && c <= '9');
-        out[w++] = ok ? c : '_';
+/* 1 本の辺について、辿りが外れたことを覚える。
+   node は「そこへ入るところで間違えた」= 次回はその前で枝刈りする。 */
+static int learn_edge(const char *graph, const char *branch, const char *node,
+                      const char *kind, int delta, FILE *out) {
+    const char *home = std::getenv("HOME");
+    std::string dir = std::string(home && *home ? home : ".") + "/.neodax";
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    std::ofstream f(learning_path(), std::ios::app);
+    if (!f) return -1;
+    /* graph<TAB>branch<TAB>node<TAB>delta  (* はグラフ全体の成否) */
+    f << graph << "\t" << branch << "\t" << node << "\t" << delta << "\n";
+    /* 学習と同じ内容を、既存のテンプレートにも残す (後から検索・再利用できるように)。 */
+    {
+        /* target にグラフ、symbol に「ノード@边の種類」を入れる。
+           これで同じノードでも種類違いは別行になり、区別が消えない。 */
+        std::string sym = std::string(node) + "@" + kind;
+        nx_template_record(delta > 0 ? "trail" : "prune", graph, sym.c_str(), 0,
+                           delta > 0 ? "traced" : "not_traced", 0, out);
     }
-    out[w] = 0;
-}
-
-extern "C" int nx_tplcpp_emit_cpp(const nx_tpl_graph_t *g, FILE *out) {
-    if (!g || !out) return -1;
-    char graph[200];
-    emit_cpp_name(g->graph[0] ? g->graph : "asset", graph, sizeof graph);
-    fprintf(out, "// neodax tpl-cpp: graph=%s nodes=%zu edges=%zu\n",
-            g->graph[0] ? g->graph : "asset", g->n_nodes, g->n_edges);
-    fprintf(out, "// 実行順:");
-    for (size_t i = 0; i < g->n_order; i++)
-        fprintf(out, " %s", g->nodes[g->order[i]].id);
-    fprintf(out, "\n#pragma once\n\nnamespace tplgen {\n\n");
-
-    /* link の向きに沿った順 (入ってくる next が無い所から) に並べる。
-       同じノードは 1 回だけ呼ぶ。並べられない分は g.order の残りで補う。 */
-    std::vector<int> call;
-    std::vector<char> used(g->n_nodes, 0);
-    for (size_t pass = 0; pass < g->n_nodes; pass++) {
-        int pick = -1;
-        for (size_t i = 0; i < g->n_nodes && pick < 0; i++) {
-            if (used[i]) continue;
-            int indeg = 0;
-            for (size_t e = 0; e < g->n_edges; e++) {
-                const nx_tpl_edge_t &ed = g->edges[e];
-                if (ed.to == (int)i && ed.from != (int)i && !used[ed.from]) indeg++;
-            }
-            if (indeg == 0) pick = (int)i;
-        }
-        if (pick < 0) break;
-        used[pick] = 1;
-        call.push_back(pick);
-    }
-    for (size_t i = 0; i < g->n_order; i++)
-        if (!used[g->order[i]]) { used[g->order[i]] = 1; call.push_back(g->order[i]); }
-
-    char cls[220];
-    emit_cpp_name(g->graph[0] ? g->graph : "asset", cls, sizeof cls);
-    fprintf(out, "class %s {\n public:\n", cls);
-    for (int idx : call) {
-        const nx_tpl_node_t &n = g->nodes[idx];
-        char m[220];
-        emit_cpp_name(n.id, m, sizeof m);
-        fprintf(out, "  // %s%s%s\n", n.label[0] ? n.label : n.id,
-                n.run[0] ? " / run=" : "", n.run[0] ? n.run : "");
-        fprintf(out, "  bool step_%s() { return true; }\n", m);
-    }
-    fprintf(out, "\n  void run() {\n");
-    for (int idx : call) {
-        char m[220];
-        emit_cpp_name(g->nodes[idx].id, m, sizeof m);
-        fprintf(out, "    step_%s();\n", m);
-    }
-    fprintf(out, "  }\n};\n\n");
-
-    for (size_t i = 0; i < g->n_edges; i++) {
-        const nx_tpl_edge_t &e = g->edges[i];
-        if (e.from < 0 || e.to < 0) continue;
-        fprintf(out, "// %s -%s-> %s\n", g->nodes[e.from].id, e.kind[0] ? e.kind : "next",
-                g->nodes[e.to].id);
-    }
-    fprintf(out, "\n} // namespace tplgen\n");
+    if (out) std::fprintf(out, "learn: %s/%s/%s(%s) %s\n", graph, branch, node, kind,
+                          delta > 0 ? "ok" : "ng");
     return 0;
 }
 

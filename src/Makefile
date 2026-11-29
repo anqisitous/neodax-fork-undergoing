@@ -4,7 +4,7 @@
 CC = gcc
 CFLAGS = -std=c99 -Wall -Wextra -O2 -g
 INCLUDES = -I. -I../include -I../gui
-LIBS = -lpthread -lm -framework CoreFoundation -framework CFNetwork -framework Carbon -framework Security -framework CoreGraphics -framework ApplicationServices
+LIBS = -lpthread -lm -lsqlite3 -framework CoreFoundation -framework CFNetwork -framework Carbon -framework Security -framework CoreGraphics -framework ApplicationServices
 
 # C++ の解析器 (逆track / 起動条件)。リンクは C++ ドライバで行う。
 CXX = clang++
@@ -48,6 +48,7 @@ INTEGRATION_SRCS = \
 	integration/nx_json.c \
 	integration/nx_state.c \
 	integration/nx_deepai.c \
+	integration/nx_threads.c \
 	integration/attach/nx_inspect.c \
 	integration/attach/nx_renderer.c \
 	integration/attach/nx_payload.c \
@@ -89,6 +90,7 @@ CAT_CORE = \
 	$(LIB_DIR)/core_x86_decode.o $(LIB_DIR)/core_arm64_decode.o \
 	$(LIB_DIR)/core_nx_json.o $(LIB_DIR)/core_nx_state.o \
 	$(LIB_DIR)/core_nx_deepai.o $(LIB_DIR)/core_nx_sim.o \
+	$(LIB_DIR)/core_nx_threads.o \
 # wildcard が空だと patsubst が空文字 1 個を返し、CAT_ATTACH に名前が残る。
 # 空のときは明示的に空にする。
 CAT_ATTACH = $(if $(wildcard integration/attach/*.c),$(patsubst %.c,$(LIB_DIR)/attach_%.o,$(notdir $(wildcard integration/attach/*.c))))

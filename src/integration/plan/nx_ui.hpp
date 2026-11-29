@@ -16,7 +16,8 @@ int nx_ui_scan(const char *app_path, const char *out_dir, int depth,
 /* 抽出済みの ui.tsv を読み、操作のアルゴリズムを出す。
    action が無ければ match でランキングし、それも無ければ inventory。 */
 int nx_ui_flow(const char *dir, const char *app, const char *action,
-               const char *match, const char *format, int depth, FILE *out);
+               const char *match, const char *format, const char *kind,
+               const char *ns, int depth, FILE *out);
 
 /* ノードの作成・編集。ui.tsv / ui.node を直接書き換えるので、
    直後に nx_ui_flow(..., "cpp") を呼べば反映済みの cpp が出る。

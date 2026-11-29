@@ -7,5 +7,5 @@ mkdir -p bin
 clang++ -std=c++17 -ObjC++ -fobjc-arc -O2 -Wall \
     -I gui/editor \
     gui/editor/neodax_editor.mm gui/editor/nx_editor_model.cpp \
-    -framework Cocoa -o bin/neodax-editor
+    -framework Cocoa -framework AVFoundation -o bin/neodax-editor
 echo "built: bin/neodax-editor (standalone; not in NeoDAX.app)"

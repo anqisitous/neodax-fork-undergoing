@@ -4385,8 +4385,10 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             const char *act = flag(argc, argv, "--action");
             const char *m = flag(argc, argv, "--match");
             const char *f = flag(argc, argv, "--format");
+            const char *k = flag(argc, argv, "--kind");
+            const char *nsf = flag(argc, argv, "--ns");
             const char *ds = flag(argc, argv, "--depth");
-            return nx_ui_flow(d, a, act, m, f, ds ? atoi(ds) : 6, stdout);
+            return nx_ui_flow(d, a, act, m, f, k, nsf, ds ? atoi(ds) : 6, stdout);
         } else if (strcmp(cmd, "delta") == 0) {
             const char *fa = nullptr, *fb = nullptr;
             bool bits = false, stale = false, lines = false;
@@ -4421,6 +4423,44 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
                 if (!dir) { dir = argv[i]; continue; }
             }
             return nx_give(req, dir, stdout);
+        } else if (strcmp(cmd, "desk-dump") == 0) {
+            const char *const open[] = {};
+            return nx_tplcpp_desk(open, 0, flag(argc, argv, "--ns"), stdout);
+        } else if (strcmp(cmd, "vibe") == 0) {
+            /* 要件は人が書く (--spec / --example)。手順を組むのは neodax。
+               外部モデルは呼ばない。同じ要件からは同じ手順が出る。
+               --spec は文字列でもファイルでもよい。 */
+            nx_vibe_t v;
+            std::memset(&v, 0, sizeof(v));
+            const char *specArg = flag(argc, argv, "--spec");
+            std::string specText;
+            if (specArg) {
+                FILE *sf = fopen(specArg, "rb");
+                if (sf) {
+                    char b[8192];
+                    size_t got;
+                    while ((got = fread(b, 1, sizeof b, sf)) > 0) specText.append(b, got);
+                    fclose(sf);
+                    v.spec = specText.c_str();
+                } else {
+                    v.spec = specArg;
+                }
+            }
+            v.ns = flag(argc, argv, "--ns");
+            v.out = flag(argc, argv, "--out");
+            v.allow_auto = flag(argc, argv, "--allow-auto") != NULL;
+            std::vector<const char *> statePairs, writePaths;
+            for (int i = 2; i + 1 < argc; i++) {
+                if (strcmp(argv[i], "--state") == 0) statePairs.push_back(argv[i + 1]);
+                else if (strcmp(argv[i], "--writable") == 0) writePaths.push_back(argv[i + 1]);
+            }
+            v.state_pairs = statePairs.data();
+            v.n_state_pairs = statePairs.size();
+            v.writable = writePaths.data();
+            v.n_writable = writePaths.size();
+            v.flow = flag(argc, argv, "--flow");
+            if (!v.spec) { fprintf(stderr, "vibe: --spec required\n"); return 2; }
+            return nx_vibe_code(&v, stdout);
         } else if (strcmp(cmd, "tpl-cpp") == 0) {
             nx_tpl_graph_t g;
             const char *dir = flag(argc, argv, "--dir");
@@ -4433,6 +4473,18 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             printf("# 入力: %s (%s)\n", dir ? dir : nx_tplcpp_default_dir(),
                    nx_tplcpp_kind_name(sk));
             nx_tplcpp_dump(&g, stdout);
+            /* --out が宣言されているのに処理する枝が無く、指名しても
+               空ファイルが作られるだけだった。ここで実際に書く。 */
+            /* ここで g を解放してはいけない。--svg / --record も同じ g を読む。
+               先に解放すると、その後の出力が空になる (順序の誤り)。 */
+            const char *outCpp = flag(argc, argv, "--out");
+            const char *nsCpp = flag(argc, argv, "--ns");
+            int rc2 = 0;
+            if (outCpp) {
+                rc2 = nx_tplcpp_export(dir, nsCpp, outCpp, stdout);
+                if (rc2 != 0) fprintf(stderr, "tpl-cpp: cannot write: %s\n", outCpp);
+                else printf("wrote %s\n", outCpp);
+            }
             const char *svg = flag(argc, argv, "--svg");
             if (svg) nx_tplcpp_svg(&g, svg, stdout);
             const char *rec = flag(argc, argv, "--record");
@@ -4441,11 +4493,12 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             if (cpp_out) {
                 FILE *cf = fopen(cpp_out, "wb");
                 if (!cf) { printf("--cpp: 書けない (%s)\n", cpp_out); nx_tplcpp_free(&g); return 2; }
-                nx_tplcpp_emit_cpp(&g, cf);
+                nx_tplcpp_emit_cpp(&g, flag(argc, argv, "--ns"), cf);
                 fclose(cf);
                 printf("cpp: %s\n", cpp_out);
             }
             nx_tplcpp_free(&g);
+            if (rc2 != 0) return 1;
             return 0;
         } else if (strcmp(cmd, "probe") == 0) {
             const char *app = flag(argc, argv, "--app");
@@ -4692,7 +4745,7 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             for (int i = 2; i < argc; i++)
                 if (argv[i][0] != '-') { root = argv[i]; break; }
             return nx_exit_sites(root, stdout);
-        } else if (strcmp(cmd, "vibe") == 0) {
+        } else if (strcmp(cmd, "layers") == 0) {
             const char *root = ".";
             for (int i = 2; i < argc; i++)
                 if (argv[i][0] != '-') { root = argv[i]; break; }

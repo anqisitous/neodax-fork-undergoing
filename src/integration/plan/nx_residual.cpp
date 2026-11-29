@@ -62,6 +62,28 @@ int owner_of(const nx_json_t *n, char *env, size_t ecap, char *id, size_t icap) 
     return 1;
 }
 
+/* 実体の id。文字列ならそのまま、配列 (["chat",env,thread]) なら JSON の形に
+   戻して 1 つの文字列にする。id を空のままにすると、表示も照合もできない
+   (別々の実体が同じ "" で並ぶ)。 */
+std::string id_of(const nx_json_t *tab) {
+    const nx_json_t *id = nx_json_get(tab, "id");
+    if (!id) return std::string();
+    if (id->type != NX_JSON_ARR) {
+        const char *v = nx_json_str(id);
+        return v ? std::string(v) : std::string();
+    }
+    std::string s = "[";
+    for (size_t i = 0; i < id->n; i++) {
+        const char *v = nx_json_str(nx_json_at(id, i));
+        if (i) s += ",";
+        s += "\"";
+        s += v ? v : "";
+        s += "\"";
+    }
+    s += "]";
+    return s;
+}
+
 std::string canonical_of(const char *kind, const char *label,
                          int has_owner, const char *env, const char *id) {
     std::string s;
@@ -78,6 +100,15 @@ std::string canonical_of(const char *kind, const char *label,
     }
     return s;
 }
+
+/* 所有者を引く索引。env|thread を 1 度だけ畳んでおく。
+   以前は所有者ごとに全実体を走査していた (O(n^2))。タブが増えるほど
+   「所有者が居るか」の判定だけが遅くなり、走査の境界も増える。
+   索引は 1 回の走査で作り、以後は同じ 1 回の検索で引く。 */
+typedef struct {
+    std::string key;   /* env|thread */
+    size_t      index; /* 最初にその所有者を持っていた実体 */
+} owner_slot_t;
 
 } // namespace
 
@@ -108,7 +139,7 @@ extern "C" int nx_residual_collect(const char *state_json, nx_residual_map_t *ou
         const nx_json_t *tab = nx_json_at(tabs, i);
         nx_residual_entity_t &e = out->entities[i];
         e.index = i;
-        set_str(e.id, sizeof e.id, nx_json_str(nx_json_get(tab, "id")));
+        set_str(e.id, sizeof e.id, id_of(tab).c_str());
 
         const nx_json_t *tg = nx_json_get(tab, "target");
         if (!tg) tg = tab;
@@ -134,6 +165,18 @@ extern "C" int nx_residual_collect(const char *state_json, nx_residual_map_t *ou
         if (!(e.kind[0] && std::strcmp(e.kind, "surface") == 0)) chat_like.push_back(i);
     }
 
+    /* --- 所有者の索引: env|thread -> 実体 ---
+       所有者を引くたびに全実体を走査しない。1 回の走査で索引を作り、
+       以後は同じ 1 回の検索で引く (走査の境界を跨がない)。 */
+    std::map<std::string, size_t> owner_index;
+    for (size_t k = 0; k < chat_like.size(); k++) {
+        const size_t j = chat_like[k];
+        const nx_residual_entity_t &o = out->entities[j];
+        if (!o.has_owner) continue;
+        const std::string key = std::string(o.owner_env) + "|" + o.owner_thread;
+        owner_index.emplace(key, j);   /* 先に見た所有者を残す */
+    }
+
     /* --- 未解決参照: 所有者が状態内に居るか --- */
     out->refs = (nx_residual_ref_t *)std::calloc(n ? n : 1, sizeof(*out->refs));
     if (!out->refs) { nx_residual_free(out); nx_json_free(root); return -1; }
@@ -141,17 +184,9 @@ extern "C" int nx_residual_collect(const char *state_json, nx_residual_map_t *ou
     for (size_t k = 0; k < with_owner.size(); k++) {
         const size_t i = with_owner[k];
         nx_residual_entity_t &e = out->entities[i];
-        int found = 0;
-        for (size_t j = 0; j < chat_like.size(); j++) {
-            if (chat_like[j] == i) { found = 1; break; }
-            const nx_residual_entity_t &o = out->entities[chat_like[j]];
-            if (!o.has_owner) continue;
-            if (std::strcmp(o.owner_env, e.owner_env) == 0 &&
-                std::strcmp(o.owner_thread, e.owner_thread) == 0) {
-                found = 1;
-                break;
-            }
-        }
+        /* 自分自身も所有者になりうる (面そのものを除いた集合で判定済み)。 */
+        const std::string key = std::string(e.owner_env) + "|" + e.owner_thread;
+        int found = (owner_index.find(key) != owner_index.end()) ? 1 : 0;
         e.owner_resolved = found;
         if (found) continue;
         nx_residual_ref_t &r = out->refs[nrefs++];

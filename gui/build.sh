@@ -15,12 +15,13 @@ OBJS="src/macho.o src/arm64_decode.o src/x86_decode.o \
       src/integration/nx_provider_macho.o src/integration/nx_provider_dax.o \
       src/integration/nx_json.o \
       src/integration/nx_state.o src/integration/nx_deepai.o \
+      src/integration/nx_threads.o \
       src/integration/neodax_bridge.o"
 
 clang++ -std=c++17 -O2 \
     -I src -I include -I gui \
     gui/viewer_main.cpp gui/model/nx_graph.cpp gui/model/nx_render.cpp gui/model/nx_emit.cpp gui/model/nx_uilayout.cpp \
-    $OBJS -lpthread -lm \
+    $OBJS -lpthread -lm -lsqlite3 \
     -o bin/neodax-viewer
 echo "built: bin/neodax-viewer"
 
@@ -78,7 +79,7 @@ echo "built: bin/neodax-ui"
 clang++ -std=c++17 -ObjC++ -fobjc-arc -O2 -Wall \
     -I gui/editor \
     gui/editor/neodax_editor.mm gui/editor/nx_editor_model.cpp \
-    -framework Cocoa -o bin/neodax-editor
+    -framework Cocoa -framework AVFoundation -o bin/neodax-editor
 echo "built: bin/neodax-editor"
 
 # --- .app バンドル化 ---

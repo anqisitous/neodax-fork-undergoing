@@ -7,6 +7,7 @@
 
 #include "nx_ui.hpp"
 #include "nx_deepai.h"
+#include "nx_tplcpp.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -43,6 +44,7 @@ struct Scan {
     std::set<std::string> commands;
     size_t bytes = 0;
     int files = 0;
+    std::map<std::string, int> by_ext;   /* 拡張子ごとの読み込み数 */
 
     void add(const std::string &kind, const std::string &key, const std::string &value) {
         if (key.empty()) return;
@@ -245,7 +247,14 @@ bool is_js(const std::string &p) {
     return ends_with(p, ".js") || ends_with(p, ".mjs") || ends_with(p, ".cjs") || ends_with(p, ".json");
 }
 bool is_css(const std::string &p) { return ends_with(p, ".css"); }
-bool is_asset(const std::string &p) { return is_js(p) || is_css(p); }
+bool is_src(const std::string &p) {
+    return ends_with(p, ".c") || ends_with(p, ".cc") || ends_with(p, ".cpp") ||
+           ends_with(p, ".cxx") || ends_with(p, ".h") || ends_with(p, ".hpp") ||
+           ends_with(p, ".hh") || ends_with(p, ".m") || ends_with(p, ".mm") ||
+           ends_with(p, ".swift") || ends_with(p, ".java") || ends_with(p, ".py") ||
+           ends_with(p, ".ts") || ends_with(p, ".tsx") || ends_with(p, ".jsx");
+}
+bool is_asset(const std::string &p) { return is_js(p) || is_css(p) || is_src(p); }
 
 /* CSS の transition / transform / animation / @keyframes を構造として拾う。
    文字列を読むのではなく、宣言ブロックの形だけを見る。 */
@@ -588,6 +597,65 @@ void scan_text(const std::string &file, const std::string &src, size_t base, Sca
         s.link(rid, mid, "requires");
     }
 
+    /* C/C++ の「呼び出しの形」。文字列ではないので字面からは拾えない。
+       名前で分類しない。代入されているか (= 結果を捨てていないか) で、
+       状態を書くのか読むのかを決める。
+         obj.set...(...) や obj.x = ...  → 状態を書く
+         それ以外の obj.member(...)       → 手続きを呼ぶ */
+    {
+        size_t i = 0;
+        while (i < src.size()) {
+            size_t j = i;
+            while (j < src.size() && (isalnum((unsigned char)src[j]) || src[j] == '_')) j++;
+            if (j == i || !isalpha((unsigned char)src[i])) { i++; continue; }
+            std::string name = src.substr(i, j - i);
+            /* 直前が -> か . のものだけ (裸の関数呼び出しは外部 API なので取らない) */
+            size_t back = i;
+            while (back > 0 && (src[back - 1] == ' ' || src[back - 1] == '\t')) back--;
+            /* -> だけを扱う。. は JS のライブラリ呼び出しが大量に混ざるため。
+               これで「C/C++ のオブジェクト経由の呼び出し」に絞る。 */
+            bool arrow = back >= 2 && src[back - 1] == '>' && src[back - 2] == '-';
+            if (!arrow) { i = j; continue; }
+            size_t k = back - 2;
+            while (k > 0 && src[k - 1] == ' ') k--;
+            size_t e = k;
+            while (k > 0 && (isalnum((unsigned char)src[k - 1]) || src[k - 1] == '_')) k--;
+            std::string owner = src.substr(k, e - k);
+            if (owner.empty()) { i = j; continue; }
+            size_t k2 = j;
+            while (k2 < src.size() && (src[k2] == ' ' || src[k2] == '\t')) k2++;
+            if (k2 >= src.size() || src[k2] != '(') { i = j; continue; }
+            /* 閉じ括弧の後ろを見て、代入先があるかを確かめる */
+            int depth = 0;
+            size_t k3 = k2;
+            for (; k3 < src.size(); k3++) {
+                if (src[k3] == '(') depth++;
+                else if (src[k3] == ')') { if (--depth == 0) { k3++; break; } }
+            }
+            /* 行の形から「何をしているか」だけ決める。名前では決めない。
+                 x = o->m(...)  結果を使っている → 値を読む (state)
+                 o->m(...);     結果を捨てている → 何かをする (command)
+               戻り値の型は分からないので、これ以上は推測しない。 */
+            size_t t = k3;
+            while (t < src.size() && src[t] == ' ') t++;
+            bool usesResult = !(t < src.size() && src[t] == ';');
+            std::string fn = owner + "->" + name;
+            if (usesResult) {
+                std::string id = "state." + safe(fn);
+                s.add("state", id, "target=" + fn + " file=" + file +
+                                          " offset=" + std::to_string(i) + " read=1");
+                s.link(mod, id, "reads");
+            } else {
+                std::string id = "cmd." + safe(fn);
+                s.add("command", id, "call=" + fn + " file=" + file +
+                                        " offset=" + std::to_string(i));
+                s.commands.insert(fn);
+                s.link(mod, id, "declares");
+            }
+            i = j;
+        }
+    }
+
     /* command -> persist / event の近傍リンク */
     for (const Lit &l : local) {
         if (l.file != file || !is_command(l.value)) continue;
@@ -620,7 +688,15 @@ void scan_dir(const std::string &dir, int depth, const std::string &include, Sca
         fclose(f);
         if (is_css(p)) scan_css(p, text, 0, s);
         else scan_text(p, text, 0, s);
-        if (s.files >= 400) break;
+        /* 上限は拡張子ごとに持つ。1 種類が枠を食い潰すと、
+           他の言語が丸ごと 0 件になる (実際に .cpp が 4 件しか読まれなかった)。 */
+        {
+            std::string ext = e->d_name;
+            size_t dot = ext.find_last_of('.');
+            ext = dot == std::string::npos ? "?" : ext.substr(dot + 1);
+            if (s.by_ext[ext] >= 400) continue;
+            s.by_ext[ext]++;
+        }
     }
     closedir(d);
 }
@@ -805,84 +881,141 @@ std::string cpp_escape(const std::string &s) {
     return o;
 }
 
-/* 観測された rotation 行だけから C++ を出す。アプリ名には依存しない。
-   --format rotcpp でも --format cpp でも同じ関数を通す。 */
-void emit_rotation_cpp(const std::vector<const Row *> &rots, const std::string &ns,
-                       FILE *out) {
-    fprintf(out, "// generated from observed rotation rows\n");
-    fprintf(out, "#include <algorithm>\n#include <cmath>\n#include <cstddef>\n\n");
+/* ノードの値から "name=..." のフィールドを集める。kind を問わない。
+ *
+ * なぜこれで足りるか:
+ *   ui.tsv の値はどの種類も "k=v k=v" の形で書かれている
+ *   (selector= file= body= axis= from= to= ...)。種類ごとに
+ *   専用の切り出しを書くと、種類が増えるたびに読み手が増えて
+ *   片方だけ直したときに食い違う。ここで一度だけ切り出す。
+ */
+std::map<std::string, std::string> parse_fields(const std::string &v) {
+    std::map<std::string, std::string> f;
+    size_t i = 0;
+    while (i < v.size()) {
+        size_t equal = v.find('=', i);
+        if (equal == std::string::npos) break;
+        /* キーは直前の空白まで遡る。 */
+        size_t ks = equal;
+        while (ks > i && v[ks - 1] != ' ' && v[ks - 1] != '\t') ks--;
+        std::string key = v.substr(ks, equal - ks);
+        size_t vs = equal + 1;
+        /* 値は次の " key=" まで。空白区切りの語が続く値を丸ごと拾う。 */
+        size_t ve = v.size();
+        size_t scan = vs;
+        while (scan < v.size()) {
+            size_t sp = v.find(' ', scan);
+            if (sp == std::string::npos) break;
+            size_t eq2 = v.find('=', sp + 1);
+            if (eq2 != std::string::npos) {
+                size_t nsp = v.find(' ', sp + 1);
+                bool word_only = nsp == std::string::npos || nsp > eq2;
+                if (word_only) { ve = sp; break; }
+            }
+            scan = sp + 1;
+        }
+        if (!key.empty()) f[key] = v.substr(vs, ve - vs);
+        i = ve + 1;
+    }
+    return f;
+}
+
+/* ノードの並びを C++ のジャンプ表にする。kind を決め打ちしない。
+ *
+ * なぜ表なのか:
+ *   ノードの種類 (action / command / rotation / hex / 何でも) は解析のたびに増える。
+ *   種類ごとに専用の C++ を書くと、増えるたびに書き手も増えて食い違う。
+ *   並び (order) と辺 (link) だけを表にすれば、種類は文字列のまま持ち回れる。
+ *
+ * 表の形は nx_tplcpp が読む TPL ヘッダと対応させる。列は
+ *   id / kind / label / next / run
+ * で、"next" が次に実行するノードの添字 (-1 で終端)。
+ */
+void emit_jump_table(const std::vector<std::string> &order,
+                     const std::map<std::string, const Row *> &bykey,
+                     const std::vector<Link> &links, const std::set<std::string> &seen,
+                     const std::string &ns, FILE *out) {
+    std::vector<const Row *> seq;
+    for (const std::string &k : order) {
+        auto it = bykey.find(k);
+        if (it != bykey.end()) seq.push_back(it->second);
+    }
+    std::map<std::string, int> index;
+    for (size_t i = 0; i < seq.size(); i++) index[seq[i]->key] = (int)i;
+
+    /* 明示の辺があればそれを優先し、無ければ並び順で次へつなぐ。 */
+    std::map<int, std::vector<int>> nexts;
+    for (const Link &l : links) {
+        if (!seen.count(l.from) || !seen.count(l.to)) continue;
+        auto a = index.find(l.from), b = index.find(l.to);
+        if (a == index.end() || b == index.end()) continue;
+        nexts[a->second].push_back(b->second);
+    }
+
+    /* 行ごとのフィールド名を先に集める。種類ではなく「値に何が書かれて
+       いるか」で列を決めるので、新しい種類が増えてもここは変えない。 */
+    std::vector<std::map<std::string, std::string>> fields;
+    std::vector<std::string> cols;
+    {
+        std::set<std::string> seen_col;
+        for (const Row *r : seq) {
+            std::map<std::string, std::string> f = parse_fields(r->value);
+            fields.push_back(f);
+            for (const auto &kv : f)
+                if (seen_col.insert(kv.first).second) cols.push_back(kv.first);
+        }
+        std::sort(cols.begin(), cols.end());
+    }
+
+    fprintf(out, "// generated by neodax ui-flow\n");
+    fprintf(out, "// ノードの並びと、値に書かれたフィールドをそのまま表にする。\n");
+    fprintf(out, "// 種類 (kind) は文字列として持ち回るだけで、ここでは分岐しない。\n");
+    fprintf(out, "#include <cstddef>\n\n");
     fprintf(out, "namespace %s {\n\n", ns.c_str());
-    fprintf(out, "struct Vec3 { double x, y, z; };\n\n");
-    fprintf(out, "struct Rotation {\n");
-    fprintf(out, "    const char *keyframes;\n");
-    fprintf(out, "    const char *file;\n");
-    fprintf(out, "    const char *axis_name;   // z / x / y / 3d (表示用)\n");
-    fprintf(out, "    Vec3 axis;               // 実際の軸。3d でもここで一意になる\n");
-    fprintf(out, "    double from_deg;\n");
-    fprintf(out, "    double to_deg;\n");
-    fprintf(out, "    bool periodic;           // to-from が 360 の整数倍のときだけ true\n");
-    fprintf(out, "    int turns;               // periodic のときの周回数 (0→720 なら 2)\n");
+    fprintf(out, "struct Node {\n");
+    fprintf(out, "    const char *id;\n");
+    fprintf(out, "    const char *kind;\n");
+    fprintf(out, "    const char *label;\n");
+    fprintf(out, "    int next;           // 次に進む添字 (-1 で終端)\n");
+    for (const std::string &c : cols)
+        fprintf(out, "    const char *%s;\n", c.c_str());
     fprintf(out, "};\n\n");
-
-    int nr = 0;
-    for (const Row *r : rots) {
-        const std::string &v = r->value;
-        std::string sel = field_between(v, "selector=", " file=");
-        if (sel.rfind("@keyframes ", 0) == 0) sel = sel.substr(11);
-        else if (sel.rfind("@-webkit-keyframes ", 0) == 0) sel = sel.substr(19);
-        std::string file = field_between(v, "file=", " body=");
-        std::string axis = field_between(v, "axis=", " vec=");
-        std::string vec = field_between(v, "vec=", " from=");
-        std::string from = field_between(v, "from=", " to=");
-        std::string to = field_between(v, "to=", " periodic=");
-        if (to.find(" spins=") != std::string::npos) to = to.substr(0, to.find(" spins="));
-        bool periodic = v.find("periodic=1") != std::string::npos;
-        if (v.find("periodic=") == std::string::npos)
-            periodic = v.find("spins=1") != std::string::npos;  /* 旧データ */
-        int turns = std::atoi(field_between(v, "turns=", " ").c_str());
-        double ax = 0, ay = 0, az = 1;
-        if (!vec.empty()) std::sscanf(vec.c_str(), "%lf,%lf,%lf", &ax, &ay, &az);
-        else if (axis == "x") { ax = 1; az = 0; }
-        else if (axis == "y") { ay = 1; az = 0; }
-        fprintf(out, "static constexpr Rotation R%d = {\n", nr);
-        fprintf(out, "    \"%s\",\n    \"%s\",\n    \"%s\",\n",
-                cpp_escape(sel).c_str(), cpp_escape(file).c_str(), cpp_escape(axis).c_str());
-        fprintf(out, "    { %.10g, %.10g, %.10g },\n", ax, ay, az);
-        fprintf(out, "    %.10g, %.10g, %s, %d\n", deg_value(from), deg_value(to),
-                periodic ? "true" : "false", turns);
-        fprintf(out, "};\n");
-        nr++;
+    fprintf(out, "static const Node nodes[] = {\n");
+    for (size_t i = 0; i < seq.size(); i++) {
+        std::string label = seq[i]->value;
+        one_line(label);
+        int next = -1;
+        auto it = nexts.find((int)i);
+        if (it != nexts.end() && !it->second.empty()) next = it->second.front();
+        else if (i + 1 < seq.size()) next = (int)i + 1;
+        fprintf(out, "    {\"%s\", \"%s\", \"%s\", %d", cpp_escape(seq[i]->key).c_str(),
+                cpp_escape(seq[i]->kind).c_str(), cpp_escape(label).c_str(), next);
+        for (const std::string &c : cols) {
+            auto f = fields[i].find(c);
+            fprintf(out, ", \"%s\"", f == fields[i].end() ? "" : cpp_escape(f->second).c_str());
+        }
+        fprintf(out, "},\n");
     }
-    if (nr == 0) {
-        fprintf(out, "static constexpr Rotation rotations[] = { { \"\", \"\", \"z\", { 0, 0, 1 }, 0, 0, false, 0 } };\n");
-    } else {
-        fprintf(out, "static constexpr Rotation rotations[] = {\n");
-        for (int i = 0; i < nr; i++) fprintf(out, "    R%d,\n", i);
-        fprintf(out, "};\n");
+    fprintf(out, "};\n\n");
+    fprintf(out, "static const std::size_t node_count = sizeof(nodes) / sizeof(nodes[0]);\n\n");
+
+    /* 辺は next 以外の関係も残す (requires など)。表と並べて置く。 */
+    bool any_edge = false;
+    for (const Link &l : links)
+        if (seen.count(l.from) && seen.count(l.to)) { any_edge = true; break; }
+    if (any_edge) {
+        fprintf(out, "struct Edge { int from; int to; const char *kind; };\n");
+        fprintf(out, "static const Edge edges[] = {\n");
+        for (const Link &l : links) {
+            if (!seen.count(l.from) || !seen.count(l.to)) continue;
+            auto a = index.find(l.from), b = index.find(l.to);
+            if (a == index.end() || b == index.end()) continue;
+            fprintf(out, "    {%d, %d, \"%s\"},\n", a->second, b->second,
+                    cpp_escape(l.kind).c_str());
+        }
+        fprintf(out, "};\n\n");
     }
-    fprintf(out, "static constexpr std::size_t rotation_count = %d;\n\n", nr);
 
-    fprintf(out, "inline double angle_at(const Rotation &r, double t, double duration) {\n");
-    fprintf(out, "    if (duration <= 0.0) return r.from_deg;\n");
-    fprintf(out, "    double u = t / duration;\n");
-    fprintf(out, "    if (r.periodic) { u = std::fmod(u, 1.0); if (u < 0.0) u += 1.0; }\n");
-    fprintf(out, "    else u = std::min(1.0, std::max(0.0, u));\n");
-    fprintf(out, "    return r.from_deg + (r.to_deg - r.from_deg) * u;\n");
-    fprintf(out, "}\n\n");
-
-    /* 任意軸回転 (Rodrigues)。z 専用の分岐をなくし、3d でも
-       (x,y,z,angle) の情報を落とさない。 */
-    fprintf(out, "inline void matrix(const Vec3 &a, double deg, double m[9]) {\n");
-    fprintf(out, "    for (int i = 0; i < 9; i++) m[i] = (i %% 4 == 0) ? 1.0 : 0.0;\n");
-    fprintf(out, "    const double n = std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z);\n");
-    fprintf(out, "    if (n < 1e-12) return;\n");
-    fprintf(out, "    const double x = a.x / n, y = a.y / n, z = a.z / n;\n");
-    fprintf(out, "    const double rad = deg * 3.14159265358979323846 / 180.0;\n");
-    fprintf(out, "    const double c = std::cos(rad), s = std::sin(rad), t = 1.0 - c;\n");
-    fprintf(out, "    m[0] = t*x*x + c;   m[1] = t*x*y - s*z; m[2] = t*x*z + s*y;\n");
-    fprintf(out, "    m[3] = t*x*y + s*z; m[4] = t*y*y + c;   m[5] = t*y*z - s*x;\n");
-    fprintf(out, "    m[6] = t*x*z - s*y; m[7] = t*y*z + s*x; m[8] = t*z*z + c;\n");
-    fprintf(out, "}\n\n");
     fprintf(out, "} // namespace %s\n", ns.c_str());
 }
 
@@ -912,7 +1045,8 @@ void print_inventory(const std::vector<Row> &rows, FILE *out) {
 }
 
 int run_flow(const std::string &dir, const std::string &action, const std::string &match,
-             const std::string &format, FILE *out) {
+             const std::string &format, const std::string &kind, const std::string &ns,
+             FILE *out) {
     std::vector<Row> rows;
     if (!load_rows(dir, rows)) {
         fprintf(out, "ui-flow: no ui.tsv in %s\n", dir.c_str());
@@ -927,43 +1061,49 @@ int run_flow(const std::string &dir, const std::string &action, const std::strin
         }
         if (best == 0) target.clear();
     }
-    if (format == "rotations") {
+    /* kind を指定して抜き出す (--kind)。rotations のような専用の
+       集計ではなく、同じ行から同じ列を数えるだけ。 */
+    if (!kind.empty()) {
         std::string mm = lower(match);
-        int n = 0, periodic = 0;
-        std::map<std::string, int> axes;
-        fprintf(out, "ROTATIONS\n");
+        int n = 0;
+        std::map<std::string, int> cols;
+        fprintf(out, "KIND\t%s\n", kind.c_str());
+        fprintf(out, "ID\tVALUE\n");
         for (const Row &r : rows) {
-            if (r.kind != "rotation") continue;
+            if (r.kind != kind) continue;
             if (!mm.empty() && lower(r.value).find(mm) == std::string::npos &&
                 lower(r.key).find(mm) == std::string::npos) continue;
-            fprintf(out, "ROTATION\t%s\t%s\n", r.key.c_str(), r.value.c_str());
-            n++;
-            size_t a = r.value.find("axis=");
-            if (a != std::string::npos) {
-                size_t e = r.value.find(' ', a + 5);
-                axes[r.value.substr(a + 5, e == std::string::npos ? std::string::npos : e - (a + 5))]++;
+            fprintf(out, "ROW\t%s\t%s\n", r.key.c_str(), r.value.c_str());
+            /* 値に書かれた "k=v" を数える。どの種類でも同じ扱い。 */
+            std::map<std::string, std::string> f = parse_fields(r.value);
+            for (const auto &kv : f) {
+                if (kv.first == "file" || kv.first == "body" || kv.first == "selector") continue;
+                cols[kv.first + "=" + kv.second]++;
             }
-            if (r.value.find("periodic=1") != std::string::npos) periodic++;
+            n++;
         }
-        fprintf(out, "ROT_SUMMARY\tnodes=%d\tperiodic=%d", n, periodic);
-        for (auto &kv : axes) fprintf(out, "\taxis_%s=%d", kv.first.c_str(), kv.second);
+        fprintf(out, "SUMMARY\tnodes=%d", n);
+        for (const auto &kv : cols) fprintf(out, "\t%s:%d", kv.first.c_str(), kv.second);
         fprintf(out, "\n");
         return 0;
     }
 
-    /* 回転ノードだけを C++ にする。--action も --app も要らない。
-       出力はアプリ名に依存しない (namespace は nx_rotations)。 */
-    if (format == "rotcpp") {
-        std::string mm = lower(match);
-        std::vector<const Row *> rots;
-        for (const Row &r : rows) {
-            if (r.kind != "rotation") continue;
-            if (!mm.empty() && lower(r.value).find(mm) == std::string::npos &&
-                lower(r.key).find(mm) == std::string::npos) continue;
-            rots.push_back(&r);
+    /* 種類を限定せずグラフにして、共通の書き出し (nx_tplcpp_emit_cpp) に渡す。
+       ここで C++ を書かない。書き手は 1 つだけにする。 */
+    if (format == "cpp" && target.empty()) {
+        if (kind.empty()) {
+            fprintf(out, "ui-flow: --action か --kind が要ります\n");
+            return 2;
         }
-        emit_rotation_cpp(rots, "nx_rotations", out);
-        return 0;
+        std::vector<Row> keep;
+        for (const Row &r : rows) if (r.kind == kind) keep.push_back(r);
+        if (keep.empty()) { fprintf(out, "ui-flow: no %s rows\n", kind.c_str()); return 1; }
+        std::string body = "node " + keep[0].key + " " + keep[0].kind + " " + keep[0].value + "\n";
+        for (size_t i = 1; i < keep.size(); i++) {
+            body += "node " + keep[i].key + " " + keep[i].kind + " " + keep[i].value + "\n";
+            body += "link " + keep[i - 1].key + " next " + keep[i].key + "\n";
+        }
+        return nx_tplcpp_export(body.c_str(), ns.c_str(), NULL, out) == 0 ? 0 : 1;
     }
 
     if (target.empty()) {
@@ -1044,26 +1184,55 @@ int run_flow(const std::string &dir, const std::string &action, const std::strin
                 fprintf(out, "// link: %s %s %s\n", l.from.c_str(), l.kind.c_str(), l.to.c_str());
         fprintf(out, "// ===== /NX TEMPLATE =====\n");
 
-        /* 実際の cpp。アプリはこの部分をコンパイルして使う。
-           抽象 (mechanism) は src/templates/rotation.cpp、ここは観測値。 */
-        std::vector<const Row *> rots;
+        /* 本体は共通の書き出しに任せる。ノードの並びと辺を音符として渡し、
+           C++ の書き方 (TPL ヘッダ・表・辺) は nx_tplcpp が 1 か所で持つ。 */
+        std::string body;
         for (const std::string &k : order) {
             auto it = bykey.find(k);
-            if (it != bykey.end() && it->second->kind == "rotation") rots.push_back(it->second);
+            if (it == bykey.end()) continue;
+            std::string v = it->second->value;
+            one_line(v);
+            body += "node " + k + " " + it->second->kind + " " + v + "\n";
         }
-        emit_rotation_cpp(rots, "nx_flow_" + hash8(start->key), out);
-        return 0;
+        for (const Link &l : links) {
+            if (!seen.count(l.from) || !seen.count(l.to)) continue;
+            body += "link " + l.from + " " + l.kind + " " + l.to + "\n";
+        }
+        std::string use = ns.empty() ? "nx_flow_" + hash8(start->key) : ns;
+        return nx_tplcpp_export(body.c_str(), use.c_str(), NULL, out) == 0 ? 0 : 1;
     }
 
     if (format == "hex") {
+        /* ノードだけでバイト列まで降りる。tpl-cpp / nx_tplcpp の hex 入力が
+           読むのは "# string <addr> <file>" と "addr  hh hh .. |ascii|" だけなので、
+           ノードをその形式で書き出す。ここで独自の形式は作らない。 */
+        unsigned long long addr = 0x1000;
+        fprintf(out, "# generated by neodax ui-flow (node to hex)\n");
         fprintf(out, "# algorithm %s\n", start->key.c_str());
         for (const std::string &k : order) {
             auto it = bykey.find(k);
             if (it == bykey.end()) continue;
             const std::string &v = it->second->value;
-            fprintf(out, "%s\t", k.c_str());
-            for (unsigned char c : v) fprintf(out, "%02x", c);
-            fprintf(out, "\n");
+            fprintf(out, "\n# string 0x%llx %s\n", addr, it->second->kind.c_str());
+            size_t i = 0;
+            while (i < v.size()) {
+                size_t n = std::min<size_t>(16, v.size() - i);
+                fprintf(out, "%016llx  ", addr + i);
+                for (size_t b = 0; b < 16; b++) {
+                    if (b < n) fprintf(out, "%02x ", (unsigned char)v[i + b]);
+                    else fprintf(out, "   ");
+                    if (b == 7) fputc(' ', out);
+                }
+                fputs(" |", out);
+                for (size_t b = 0; b < n; b++) {
+                    unsigned char c = (unsigned char)v[i + b];
+                    fputc((c >= 32 && c < 127) ? (char)c : '.', out);
+                }
+                fputs("|\n", out);
+                i += n;
+            }
+            addr += (unsigned long long)((v.size() + 15) / 16) * 16;
+            if (addr == 0) addr = 0x1000;
         }
         return 0;
     }
@@ -1170,7 +1339,8 @@ extern "C" int nx_ui_scan(const char *app_path, const char *out_dir, int depth,
 }
 
 extern "C" int nx_ui_flow(const char *dir, const char *app, const char *action,
-                          const char *match, const char *format, int depth, FILE *out) {
+                          const char *match, const char *format, const char *kind,
+                          const char *ns, int depth, FILE *out) {
     (void)depth;
     if (!out) out = stdout;
     std::string d = dir && *dir ? dir : "";
@@ -1200,7 +1370,8 @@ extern "C" int nx_ui_flow(const char *dir, const char *app, const char *action,
         }
     }
     if (d.empty()) { fprintf(out, "ui-flow: --dir or --app required\n"); return 2; }
-    return run_flow(d, action ? action : "", match ? match : "", format ? format : "tsv", out);
+    return run_flow(d, action ? action : "", match ? match : "", format ? format : "tsv",
+                    kind ? kind : "", ns ? ns : "", out);
 }
 
 /* ================================================================= */
