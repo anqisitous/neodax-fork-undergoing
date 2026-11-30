@@ -75,6 +75,8 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 { "splice",    "観測→判定",   "判定", "--state --key --show --bake --keep --header", "観測を TSV で渡し検査コードに判定させる (--header で折り返しの式を対象)", NULL, NULL },
 { "trace",     "追跡",        "判定", "--dir --show --use-cut --cpp",  "収束点から辿り trace を焼いて走らせる",        NULL, NULL },
 { "resolve",   "資産を当てる","判定", "--state --key --apply",   "ノード資産を状態に当てて独立評価",            NULL, NULL },
+{ "baro",      "フロー採点",   "判定", "--dir",                   "フロー例を統合せずに横断採点する (デバッグ用。幅/扇/孤立)", NULL, NULL },
+{ "remind",    "原理の保存",   "判定", "--save --keys --body --apply --list", "覚えた原理を保存し、状況ごとに要件へ膨らませる", NULL, NULL },
 { "node",      "コマンドを呼ぶ","判定", "",                     "コマンドをノード経由で呼ぶ (実装を共有)",    NULL, NULL },
 { "oblige",    "目的→手順",   "判定", "--state --goal --live --apply", "目的の義務で手順を採る (点数で選ばない)", NULL, NULL },
 { "project",   "分析の保存",  "判定", "--dir --state --analysis --run --show --list --dry-run", "分析をプロジェクトに保存 (先に path、後で書き込み)", NULL, NULL },

@@ -58,6 +58,8 @@ static std::string nx_trim(const std::string &s) {
 #include "integration/plan/nx_give.hpp"
 #include "integration/plan/nx_delta.hpp"
 #include "integration/plan/nx_stale.hpp"
+#include "integration/plan/nx_baro.hpp"
+#include "integration/plan/nx_remind.hpp"
 
 /* neodax の検索 (ABD 安全化済み) */
 extern "C" int nx_seek(const char *, const char *, const char *, int, int, int, int, FILE *);
@@ -4824,6 +4826,19 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
                               has_flag(argc, argv, "--show"),
                               has_flag(argc, argv, "--bake"),
                               has_flag(argc, argv, "--keep"));
+        } else if (strcmp(cmd, "remind") == 0) {
+            if (has_flag(argc, argv, "--list")) return nx_remind_list(stdout);
+            const char *sv = flag(argc, argv, "--save");
+            if (sv && *sv)
+                return nx_remind_save(sv, flag(argc, argv, "--keys"), flag(argc, argv, "--body"),
+                                      stdout);
+            const char *ap = flag(argc, argv, "--apply");
+            if (ap && *ap) { nx_remind_expand(ap, flag(argc, argv, "--keys"), stdout); return 0; }
+            return nx_remind_list(stdout);
+        } else if (strcmp(cmd, "baro") == 0) {
+            const char *d = flag(argc, argv, "--dir");
+            if (!d || !*d) { fprintf(stderr, "baro: --dir required\n"); return 2; }
+            return nx_baro_dir(d, stdout);
         } else if (strcmp(cmd, "trace") == 0) {
             return cmd_trace(flag(argc, argv, "--dir"),
                              flag(argc, argv, "-o"), has_flag(argc, argv, "--show"),

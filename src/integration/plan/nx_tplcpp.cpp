@@ -1293,6 +1293,8 @@ private:
     }
 };
 
+#include "nx_remind.hpp"
+
 extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
     if (!v || !out) return -1;
     std::string spec = v->spec ? v->spec : "";
@@ -1304,7 +1306,31 @@ extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
     std::vector<NxVibePlan::Op> ops;
     std::vector<std::pair<std::string, std::string>> files;
 
-    std::istringstream is(spec);
+    /* remind: 保存した原理を読み、この状況の要件に膨らませる。
+       原理は ~/.neodax/reminders.tsv に置く。spec には
+         remind <名前> k=v,...
+       と書き、k=v で原理の「状況ごとに変わる所」を差し替える。
+       原理を持たないと、毎回ゼロから同じことを考えることになる。 */
+    std::string remind_src = spec;
+    {
+        std::istringstream rs(spec);
+        std::string rl;
+        while (std::getline(rs, rl)) {
+            while (!rl.empty() && (rl.back() == ' ' || rl.back() == '\r')) rl.pop_back();
+            if (rl.empty() || rl[0] == '#') continue;
+            size_t sp = rl.find(' ');
+            if (sp == std::string::npos) continue;
+            if (rl.substr(0, sp) != "remind") continue;
+            std::string rrest = rl.substr(sp + 1);
+            while (!rrest.empty() && rrest.front() == ' ') rrest.erase(rrest.begin());
+            size_t sp2 = rrest.find(' ');
+            std::string nm = sp2 == std::string::npos ? rrest : rrest.substr(0, sp2);
+            std::string over = sp2 == std::string::npos ? "" : rrest.substr(sp2 + 1);
+            std::string exp = nx_remind_expand(nm.c_str(), over.c_str(), out);
+            if (!exp.empty()) remind_src += "\n" + exp;
+        }
+    }
+    std::istringstream is(remind_src);
     std::string line;
     while (std::getline(is, line)) {
         while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.pop_back();
@@ -1313,6 +1339,9 @@ extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
         std::string head = sp == std::string::npos ? line : line.substr(0, sp);
         std::string rest = sp == std::string::npos ? "" : line.substr(sp + 1);
         while (!rest.empty() && rest.front() == ' ') rest.erase(rest.begin());
+        if (head == "remind") {
+            continue;   /* 展開済み。二重に読まない */
+        }
         if (head == "state") {
             /* "state k=v" も "state k v" も受ける。'=' があればそれで切り、
                無ければ空白で切る。以前は "k=v" を丸ごと key にしていたので
@@ -1558,8 +1587,10 @@ extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
                      c.c_str(), key.empty() ? "対象" : key.c_str(),
                      key.empty() ? "" : want[key].c_str());
         std::fprintf(f, "static bool %s() {\n", c.c_str());
+        /* nx_check_*() が返すのは const char*。'==' はポインタ比較になり、
+           中身が同じでも一致しない (未規定)。中身を比べる。 */
         if (!key.empty())
-            std::fprintf(f, "    return nx_check_%s() == \"%s\";\n",
+            std::fprintf(f, "    return nx_same(nx_check_%s(), \"%s\");\n",
                          key.c_str(), want[key].c_str());
         else
             std::fprintf(f, "    return false;  // TODO: 確かめる手段がまだ無い\n");
@@ -1572,8 +1603,14 @@ extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
             std::fprintf(f, "    // %s\n", nm.c_str());
             if (!op.body.empty()) {
                 /* 要件に書かれた本体をそのまま置く。条件で包まない
-                   (条件は「届いたか」の判定側が見る。中身は人が書いた通り)。 */
-                std::fprintf(f, "    %s\n", op.body.c_str());
+                   (条件は「届いたか」の判定側が見る。中身は人が書いた通り)。
+                   式文として置くので、';' が無ければ補う。
+                   補わないと生成物がそのままではコンパイルできない。 */
+                std::string b = op.body;
+                while (!b.empty() && (b.back() == ' ' || b.back() == '\t')) b.pop_back();
+                if (!b.empty() && b.back() != ';' && b.back() != '}' && b.back() != '{')
+                    b += ';';
+                std::fprintf(f, "    %s\n", b.c_str());
                 continue;
             }
             for (const auto &kv : op.makes) {
