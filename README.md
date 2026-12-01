@@ -6,7 +6,61 @@
 
 ---
 
+## Fork への認証と push (アカウント経由)
+
+このリポジトリは fork (`anqisitous/neodax-fork-undergoing`) です。あなたの GitHub アカウントで認証し、main ブランチへ push するための手順を `scripts/git-auth.sh` にまとめています。トークンをコマンドライン引数や remote URL に書く必要はありません。
+
+```bash
+# 1) 現在の状態 (credential helper / origin / gh アカウント)
+bash scripts/git-auth.sh status
+
+# 2) アカウントでログイン (ブラウザ認証 → OS の資格情報ストアに保存)
+bash scripts/git-auth.sh login
+
+# 3) 個人アクセストークン (PAT) を発行して保存
+bash scripts/git-auth.sh token
+
+# 4) 診断: API 認証 / origin / push 可否
+bash scripts/git-auth.sh doctor
+
+# 5) push (省略時は現在のブランチ)
+bash scripts/git-auth.sh push main
+```
+
+`login` は `gh auth login` を実行し、`gh auth setup-git` で git の認証を gh に委譲します。`token` は gh から取得したトークンを `git credential approve` で保存し、その値で GitHub API に認証して有効性を検証します。`push` は `git push --dry-run` で origin の書き込み可否を判定し、不可なら `github.com/<your-account>/<repo>` の fork を確認して origin を切り替えます。
+
+| 項目 | 内容 |
+|------|------|
+| 保存先 | macOS: Keychain (`osxkeychain`) / Linux: `libsecret` / Termux・その他: `~/.git-credentials` (mode 600) |
+| 前提 | `gh` (GitHub CLI) — `brew install gh` / `pkg install gh` / `sudo apt install gh` |
+| トークン | classic PAT, scope `repo` (Actions も触るなら `workflow`) |
+| 漏洩時 | `bash scripts/git-auth.sh logout` → GitHub でトークンを Revoke → 再発行 |
+
+直接 git だけで行う場合:
+
+```bash
+# macOS: 一度だけ helper を設定すれば、初回 clone/push 時の入力が Keychain に保存される
+git config --global credential.helper osxkeychain
+git push origin main
+```
+
+`Repository not found` の大半は「認証は通っているがアカウントにアクセス権がない」か「トークンが無効」です。`doctor` が HTTP 401 を返す場合はトークンの失効、HTTP 404 は権限不足を示します。
+
+---
+
 ## 目次
+
+1. [ビルドと前提](#1-ビルドと前提)
+2. [最初に覚える 3 つ](#2-最初に覚える-3-つ)
+3. [grep の代わりに `seek` を使う](#3-grep-の代わりに-seek-を使う)
+4. [人間がやること](#4-人間がやること)
+5. [エージェントがやること](#5-エージェントがやること)
+6. [コマンド一覧](#6-コマンド一覧)
+7. [オプション](#7-オプション)
+8. [出力の読み方](#8-出力の読み方)
+
+---
+## Quick Start
 
 1. [ビルドと前提](#1-ビルドと前提)
 2. [最初に覚える 3 つ](#2-最初に覚える-3-つ)
@@ -433,83 +487,36 @@ observe → tree → emit → bake → run
 
 ## 6. コマンド一覧
 
-### 6.1 状態を見る（変更しない）
-
-| コマンド | 人間・エージェントがやること |
-|---|---|
-| `tabs` | タブ一覧を TSV で見る。`ID` 列は `delete` / `close` / `advise --id` にそのまま渡せる |
-| `keys` | `MAX_SEQ` と `RESOLVED_KEY` / `RESOLVED_IS_BACKUP` を見る。退避コピーが解決先になっていないか確認 |
-| `tab-keys` | タブがどのキーに入っているか見る。`apply --key` に何を渡すか決める |
-| `advise` | 閉じられないタブがあるかを判定。`--id` で 1 件の削除可否（`removable=yes/no`）。`--count` で件数だけ |
-| `check` | （`advise --count` の別名。同じ経路を 2 つ持たないため統合済み） |
-| `splice` | 抽象ノードの木を辿り、**データ (TSV)** と **コード (C++)** を作り、コードを**バイナリに焼いて**ハッシュでキャッシュし、そのバイナリにデータを stdin で渡して実行する。コードは状態を焼き込まないので同じバイナリが何度でも使える。`--show`（表示のみ）/ `--bake`（焼くだけ）/ `--run`（キャッシュ実行）で段を分けられる |
-| `plan` | 事実 → 問題 → 計画と `confidence` を見る。実行はしない |
-| `case` | 対象ごとの自発解析（`--kind app\|state\|dir`、`--case tpl[N]`） |
-| `advise-proc` | 修復手順の導出を見る（`--apply` で実行） |
-| `windows` | 画面上のウィンドウ一覧 |
-| `layout` | 復元されたかを判定する署名。起動前後で `diff` する |
-| `probe` | 起動中アプリの origin / scripts / localStorage キー |
-| `simulate` / `replay` | state からアプリのロード結果・画面を再現 |
-| `app` / `apps` / `templates` / `cut-status` / `strategy-memory` | 保存済みの作業物を見る |
-
-### 6.2 直す（状態を変える）
-
-| コマンド | 人間・エージェントがやること |
-|---|---|
-| `repair` | まずこれを実行する。健全になるまで最大 4 ラウンド（オプションは `--state` のみ） |
-| `clean` | 残滓の種類と危険度から段を選んで消す。`--dry-run` で計画だけ見られる |
-| `heal` | （`clean` の別名。同じ経路を 2 つ持たないため統合済み） |
-| `apply` | 孤児 surface を除いて永続層へ書く。`--live` で WAL 追記、`--attach` で再水和のみ |
-| `delete` | 1 件を消す。既定は判定して拒否、`--force` で強制 |
-| `fix` / `close` | `.fixed.json` を書くだけ。ストアは触らない |
-| `attach` | 永続層に書かず稼働中ストアだけ再水和 |
-| `stop` / `baseline` | 次回起動時の復元をやめる／空のセッションにする |
-| `kill --match SUBSTR` | 作業コピーの残存プロセスを落とす（既定 `.neodax-work`） |
-
-### 6.3 チャット台帳（SQLite）
-
-| コマンド | 人間・エージェントがやること |
-|---|---|
-| `threads --list` | 一覧を見る（`--deleted` で削除済みも） |
-| `threads` | 直近 600 秒の重複を検出するだけ |
-| `threads --within N --apply` | 重複を実際に削除する |
-| `threads --delete "<id>"` | 1 件だけ削除する |
-
-タブが参照している会話は保護されます。残す基準は「タブ参照 → 原本（最古）」。
-
-### 6.4 アプリ本体
-
-| コマンド | 人間・エージェントがやること |
-|---|---|
-| `best --path APP` | 問題を 1 個に絞る。`--apply` で作業コピー作成まで |
-| `app-analyze --path APP` | 分析して保存。`--fix` で前回と違うときだけ修正 |
-| `recipe --path APP` | 手順書（NXRECIPE）を作る。原版は変更しない |
-| `recipe-run --file R` | 検証だけ。`--apply` で実行、`--upto N` で途中停止 |
-| `cut --path APP --symbol S` | 解析 → patch を 1 コマンドで。`--step` / `--abort` |
-| `search --path APP --symbol S` | テンプレを選んで介入。`--probe-ms N` で生存確認 |
-
-原版は絶対に変更されません。すべて `APP.neodax-work` に対して行います。
-
-### 6.5 探す・解析する
-
-| コマンド | 人間・エージェントがやること |
-|---|---|
-| `seek PATTERN [ROOT]` | **grep の代わり。** ソース・ドキュメントの検索 |
-| `asar --file APP.asar` | asar のエントリ列挙 / `--find TEXT` で本文検索 |
-| `pe --file X.exe` | PE の解析（`--disasm` で逆アセンブル） |
-| `spec` / `gen` / `pipeline` | 構造認識・C++ 生成・decode+encode 戦略 |
-| `tpl-cpp` | テンプレート `.cpp` の構成と学習記録 |
-| `capture --app NAME -o F.png` | 画面を PNG で撮る |
-| `display` | 複数バックエンドから情報量の多いフレームを選ぶ |
-| `serve` | パイプ区切りの常駐モード（GUI 以外から使う） |
-| `--selftest` | `tabs`/`advise`/`check`/`plan`/`repair` を GUI と同じ経路で点検（**状態を変える**） |
-
-### 6.6 GUI
-
-引数なし / `--gui` / `-g` で起動します。GUI は CLI の `nx_cli_dispatch` を
-そのまま呼ぶので、できることに差はありません。左にコマンド一覧、中央に `|`
-区切りの引数欄、右に出力。一覧に無いコマンド（`close` / `delete` /
-`strategy-memory` / `serve` など）は引数欄に直接入力します。
+| File | Description |
+|------|-------------|
+| [BUILDING.md](BUILDING.md) | Build instructions for all platforms |
+| [NPM_USAGE.md](NPM_USAGE.md) | Using NeoDAX as an npm dependency |
+| [PUBLISHING.md](PUBLISHING.md) | CI/CD and npm publish guide |
+| [CLI_REFERENCE.md](CLI_REFERENCE.md) | Complete CLI reference with examples |
+| [API.md](API.md) | C API reference (includes fault isolation API) |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Internal module design + fault isolation model |
+| [ALGORITHMS.md](ALGORITHMS.md) | CFG, entropy, RDA, NR algorithms |
+| [js/README.md](js/README.md) | JavaScript API + REST server |
+| [MACHO_SUPPORT.md](MACHO_SUPPORT.md) | Mach-O / macOS format details |
+| [DECOMPILER.md](DECOMPILER.md) | NR (NeoDAX Representation) and pseudo-C decompiler |
+| [EMULATOR.md](EMULATOR.md) | ARM64 and RISC-V concrete emulator |
+| [EXAMPLES.md](EXAMPLES.md) | Usage recipes (CLI, JS, REST) |
+| [FAQ.md](FAQ.md) | Frequently asked questions |
+| [OBFUSCATION.md](OBFUSCATION.md) | Analyzing obfuscated/packed binaries |
+| [UNICODE_DETECTION.md](UNICODE_DETECTION.md) | Unicode scanner design |
+| [FORMAT_DAXC.md](FORMAT_DAXC.md) | `.daxc` snapshot format spec |
+| [PERFORMANCE.md](PERFORMANCE.md) | Benchmarks and optimization notes |
+| [FUZZING.md](FUZZING.md) | AFL++, libFuzzer, ASAN guide |
+| [INTEGRATION.md](INTEGRATION.md) | VS Code, Docker, Python, CI integration |
+| [SECURITY.md](SECURITY.md) | Vulnerability reporting + defense-in-depth model |
+| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Build and runtime troubleshooting |
+| [PORTING.md](PORTING.md) | Porting to new architectures/formats |
+| [CICD_GUIDE.md](CICD_GUIDE.md) | GitHub Actions workflows explained |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution guidelines |
+| [scripts/git-auth.sh](scripts/git-auth.sh) | GitHub authentication and push flow (account + PAT) |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards |
+| [SECURITY.md](SECURITY.md) | Vulnerability reporting |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
 
 ---
 
