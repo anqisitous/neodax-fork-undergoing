@@ -26,6 +26,47 @@
 
 ---
 
+## Fork への認証と push (アカウント経由)
+
+このリポジトリは fork (`anqisitous/neodax-fork-undergoing`) です。あなたの GitHub アカウントで認証し、main ブランチへ push するための手順を `scripts/git-auth.sh` にまとめています。トークンをコマンドライン引数や remote URL に書く必要はありません。
+
+```bash
+# 1) 現在の状態 (credential helper / origin / gh アカウント)
+bash scripts/git-auth.sh status
+
+# 2) アカウントでログイン (ブラウザ認証 → OS の資格情報ストアに保存)
+bash scripts/git-auth.sh login
+
+# 3) 個人アクセストークン (PAT) を発行して保存
+bash scripts/git-auth.sh token
+
+# 4) 診断: API 認証 / origin / push 可否
+bash scripts/git-auth.sh doctor
+
+# 5) push (省略時は現在のブランチ)
+bash scripts/git-auth.sh push main
+```
+
+`login` は `gh auth login` を実行し、`gh auth setup-git` で git の認証を gh に委譲します。`token` は gh から取得したトークンを `git credential approve` で保存し、その値で GitHub API に認証して有効性を検証します。`push` は `git push --dry-run` で origin の書き込み可否を判定し、不可なら `github.com/<your-account>/<repo>` の fork を確認して origin を切り替えます。
+
+| 項目 | 内容 |
+|------|------|
+| 保存先 | macOS: Keychain (`osxkeychain`) / Linux: `libsecret` / Termux・その他: `~/.git-credentials` (mode 600) |
+| 前提 | `gh` (GitHub CLI) — `brew install gh` / `pkg install gh` / `sudo apt install gh` |
+| トークン | classic PAT, scope `repo` (Actions も触るなら `workflow`) |
+| 漏洩時 | `bash scripts/git-auth.sh logout` → GitHub でトークンを Revoke → 再発行 |
+
+直接 git だけで行う場合:
+
+```bash
+# macOS: 一度だけ helper を設定すれば、初回 clone/push 時の入力が Keychain に保存される
+git config --global credential.helper osxkeychain
+git push origin main
+```
+
+`Repository not found` の大半は「認証は通っているがアカウントにアクセス権がない」か「トークンが無効」です。`doctor` が HTTP 401 を返す場合はトークンの失効、HTTP 404 は権限不足を示します。
+
+---
 ## Quick Start
 
 ```bash
@@ -238,6 +279,7 @@ node js/server/server.js
 | [PORTING.md](PORTING.md) | Porting to new architectures/formats |
 | [CICD_GUIDE.md](CICD_GUIDE.md) | GitHub Actions workflows explained |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution guidelines |
+| [scripts/git-auth.sh](scripts/git-auth.sh) | GitHub authentication and push flow (account + PAT) |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards |
 | [SECURITY.md](SECURITY.md) | Vulnerability reporting |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
