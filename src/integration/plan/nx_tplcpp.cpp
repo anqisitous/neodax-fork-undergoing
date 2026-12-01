@@ -1104,6 +1104,7 @@ public:
         std::vector<std::string> checks;   /* 呼ぶ ok_*() の順 */
         std::vector<std::string> waste;    /* 無駄になった手順 */
         int missing = 0;
+        bool orderDependent = false;   /* 満たすのに並びの順が要る (対称な並びは 1 回で走る) */
         /* 間引いた手順と理由。二重処理は「消した」ではなく「消した理由」を出す。
            ここが空でないのに無駄=0 と表示していたのが、判断が見えなかった原因。 */
         std::vector<std::pair<std::string, std::string>> dropped;
@@ -1188,6 +1189,15 @@ public:
     /* 手順の集合から、無駄の無い最短の並びを選ぶ。
        オーバーヘッドが残る並びしか無ければ、短く届くものを妥協案にする。 */
     bool best(std::vector<std::string> &outOrder, Try &outTry, int &outWaste) const {
+        bool orderDependent = false;
+        bool found = best(outOrder, outTry, outWaste, orderDependent);
+        outTry.orderDependent = orderDependent;
+        return found;
+    }
+
+    bool best(std::vector<std::string> &outOrder, Try &outTry, int &outWaste,
+              bool &outOrderDependent) const {
+        outOrderDependent = false;   /* フローは順序で届く。下の総当たりだけが中身を見る */
         /* フローが引数で渡されているなら、その順番に従う (こちらの推測を挟まない)。 */
         if (!flow_.empty()) {
             Try t = run(flow_);
@@ -1211,7 +1221,12 @@ public:
             std::vector<std::vector<std::string>> perms;
             permute(set, perms);
             for (const std::vector<std::string> &ord : perms) {
+                /* 並びを反対にして走らせ (対称な並びは 1 回で済む)、届くかが
+                   順序に依るかを見る。依る場合は生成側は最初の手順しか呼べない。 */
+                std::vector<std::string> rev(ord.rbegin(), ord.rend());
+                Try back = run(rev);
                 Try t = run(ord);
+                t.orderDependent = back.missing != 0;
                 t.tried = ++tried;
                 t.considered = cap;
                 t.skipped = droppedBySize;
@@ -1221,6 +1236,7 @@ public:
                     outOrder = ord;
                     outTry = t;
                     outWaste = (int)t.waste.size();
+                    outOrderDependent = t.orderDependent;
                 }
             }
         }
@@ -1293,6 +1309,108 @@ private:
     }
 };
 
+/* ---- vibe の手順探索 --------------------------------------------
+ * 状態のキー = 値 を 1 つの「節点」とし、手順を当てた後の状態へ辺を張る。
+ * 幅優先で広げ、目的の全キーに届いた最初の並びを返す。
+ *
+ * 以前は最大 16 件の部分集合を順列で総当たりしていた。手順が 17 件以上あると
+ * 探索そのものが行われず「どの目的にも届かない」で終わり、何を試したのかも
+ * 出なかった。状態の同一性でまとめれば、手順が増えても探索は広がらない。 */
+static bool vibe_goal_met(const std::map<std::string, std::string> &s,
+                          const std::map<std::string, std::string> &g) {
+    for (const auto &kv : g) {
+        auto it = s.find(kv.first);
+        if (it == s.end() || it->second != kv.second) return false;
+    }
+    return true;
+}
+
+static std::string vibe_state_key(const std::map<std::string, std::string> &s) {
+    std::string k;
+    for (const auto &kv : s) {
+        k += kv.first;
+        k.push_back('=');
+        k += kv.second;
+        k.push_back(';');
+    }
+    return k;
+}
+
+/* 手順を 1 つ当てる。状態の対応は残し (手順が書くキーだけ上書き)、
+ * 変化が 1 つも無ければ false を返す (同じ節点に留まる辺は張らない)。 */
+static bool vibe_apply(const std::map<std::string, std::string> &from,
+                       const NxVibePlan::Op &op,
+                       std::map<std::string, std::string> &to) {
+    to = from;
+    bool changed = false;
+    for (const auto &kv : op.makes) {
+        auto it = to.find(kv.first);
+        if (it == to.end() || it->second != kv.second) {
+            to[kv.first] = kv.second;
+            changed = true;
+        }
+    }
+    return changed;
+}
+typedef struct {
+    std::vector<std::string> order;   /* ここまでの手順名 */
+    std::set<std::string> waste;      /* 既に真の値を書いた手順 */
+} VibePath;
+
+/* 幅優先。届いたら true と並び (out_order / out_waste) を返す。
+ * 届かなければ false。out_reach に、到達できた最大の一致数を入れる。 */
+static bool vibe_solve(const std::map<std::string, std::string> &state,
+                       const std::vector<NxVibePlan::Op> &ops,
+                       const std::map<std::string, std::string> &goal,
+                       std::vector<std::string> &out_order,
+                       std::set<std::string> &out_waste,
+                       int &out_reach, size_t &out_tried) {
+    out_reach = 0;
+    out_tried = 0;
+    std::vector<std::map<std::string, std::string>> queue{state};
+    std::vector<VibePath> paths(1);
+    std::set<std::string> seen{vibe_state_key(state)};
+
+    auto reach_of = [&](const std::map<std::string, std::string> &s) {
+        int r = 0;
+        for (const auto &kv : goal) {
+            auto it = s.find(kv.first);
+            if (it != s.end() && it->second == kv.second) r++;
+        }
+        return r;
+    };
+
+    for (size_t head = 0; head < queue.size(); head++) {
+        const std::map<std::string, std::string> cur = queue[head];
+        const VibePath cp = paths[head];
+        if (vibe_goal_met(cur, goal)) {
+            out_order = cp.order;
+            out_waste = cp.waste;
+            out_reach = (int)goal.size();
+            return true;
+        }
+        int r = reach_of(cur);
+        if (r > out_reach) out_reach = r;
+        for (const NxVibePlan::Op &op : ops) {
+            std::map<std::string, std::string> nxt;
+            if (!vibe_apply(cur, op, nxt)) continue;
+            std::string k = vibe_state_key(nxt);
+            if (!seen.insert(k).second) continue;
+            /* 既に真の値を書いていた手順は無駄として数える。 */
+            VibePath np = cp;
+            for (const auto &kv : op.makes) {
+                auto it = cur.find(kv.first);
+                if (it != cur.end() && it->second == kv.second) { np.waste.insert(op.name); break; }
+            }
+            np.order.push_back(op.name);
+            out_tried++;
+            queue.push_back(nxt);
+            paths.push_back(np);
+        }
+    }
+    return false;
+}
+
 #include "nx_remind.hpp"
 
 extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
@@ -1353,11 +1471,25 @@ extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
             else if (s2 == std::string::npos) state[rest] = "";
             else state[rest.substr(0, s2)] = rest.substr(s2 + 1);
         } else if (head == "goal") {
+            /* goal <名前> <k=v,…>
+               `goal A …` を 2 行書いても、名前が違えばどの目的にも触らない。
+               名前が A / A2 で終わっていたら 1 つの目的としてまとめる。
+               以前は別々の目的になっていたので、届かない目的が並び、
+               選ばれた目的のキーしか生成物に入らなかった。 */
             size_t s2 = rest.find(' ');
             std::string nm = s2 == std::string::npos ? rest : rest.substr(0, s2);
             std::map<std::string, std::string> g;
             if (s2 != std::string::npos) vibe_kv(rest.substr(s2 + 1), g);
-            goals.push_back({nm, g});
+            /* '=' は半角のみ。全角 '＝' を書くと key が見出しごと 1 語になり、
+               状態は更新されるが目的の key とは一致しない (永久に届かない)。 */
+            size_t gk = goals.size();
+            if (getenv("NEODAX_VIBE_DEBUG"))
+                std::fprintf(out, "GOALNAME\t%s\t記事数=%zu\n", nm.c_str(), goals.size());
+            if (gk == goals.size()) {
+                goals.push_back({nm, g});
+            } else {
+                for (const auto &kv : g) goals[gk].second[kv.first] = kv.second;
+            }
         } else if (head == "step") {
             /* step <名前> <k=v,…> [> <書き先>] */
             size_t s2 = rest.find(' ');
@@ -1475,16 +1607,66 @@ extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
     std::vector<NxVibePlan::Try> tries;
     std::vector<std::string> goalNames;
     for (size_t gi = 0; gi < goals.size(); gi++) {
+        {
+            std::fprintf(out, "GOALDUMP\t%s\t", goals[gi].first.c_str());
+            for (const auto &kv : goals[gi].second)
+                std::fprintf(out, "%s=%s ", kv.first.c_str(), kv.second.c_str());
+            std::fprintf(out, "\n");
+        }
+        if (getenv("NEODAX_VIBE_DEBUG")) {
+            for (const NxVibePlan::Op &o : ops) {
+                std::fprintf(out, "OPDUMP\t%s\t", o.name.c_str());
+                for (const auto &kv : o.makes)
+                    std::fprintf(out, "%s=%s ", kv.first.c_str(), kv.second.c_str());
+                std::fprintf(out, "\n");
+            }
+        }
         NxVibePlan plan(state, ops, goals[gi].second, writable, flow);
         std::vector<std::string> ord;
         NxVibePlan::Try t;
         int waste = 0;
         bool ok = plan.best(ord, t, waste);
+        if (!ok) {
+            /* 総当たりで届かないときは、状態を頂点にした幅優先でも試す。
+               手順が多いと総当たりは途中で候補を切るので、届く並びを
+               見落とすことがあった。どちらも届かなければ NG を出す。 */
+            int reach = 0;
+            size_t tried = 0;
+            std::set<std::string> wasteSet;
+            bool bfsOk = vibe_solve(state, ops, goals[gi].second, ord, wasteSet, reach, tried);
+            if (bfsOk && getenv("NEODAX_VIBE_DEBUG"))
+                std::fprintf(out, "BFS\t%s\t並び=%zu\n", goals[gi].first.c_str(), ord.size());
+            std::fprintf(out, "SEARCH\t%s\t手順=%zu\t辺=%zu\t到達=%d/%zu\n",
+                         goals[gi].first.c_str(), ops.size(), tried, reach, goals[gi].second.size());
+            if (bfsOk) {
+                t.order = ord;
+                t.waste.assign(wasteSet.begin(), wasteSet.end());
+                t.tried = tried;
+                t.considered = ops.size();
+                t.skipped = 0;
+                for (const std::string &nm : ord) {
+                    const NxVibePlan::Op *op = nullptr;
+                    for (const NxVibePlan::Op &o : ops) if (o.name == nm) { op = &o; break; }
+                    if (!op) continue;
+                    for (const auto &kv : op->makes) {
+                        std::string key = kv.first + "=" + kv.second;
+                        if (std::find(t.checks.begin(), t.checks.end(), vibe_check_name(kv.first)) == t.checks.end())
+                            t.checks.push_back(vibe_check_name(kv.first));
+                    }
+                }
+                ok = true;
+            }
+        }
         if (ok) {
             std::fprintf(out, "TRY\t%s\t%s\t手順=%zu\t無駄=%d\n",
                          goals[gi].first.c_str(),
                          t.clean() ? "無駄なしで届く" : "届くが無駄あり",
                          t.order.size(), waste);
+            /* 並びの順が要るなら、生成物は最初の手順しか呼べない。
+               「届く」と言ったまま 1 手順だけの生成物を出すのは嘘になる。 */
+            if (t.orderDependent && t.order.size() > 1)
+                std::fprintf(out, "ORDER\t%s\t並びの順が要る (生成物は最初の手順だけ呼ぶ)\n",
+                             goals[gi].first.c_str());
             tries.push_back(t);
             goalNames.push_back(goals[gi].first);
         } else {
@@ -1575,7 +1757,11 @@ extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
     for (const std::string &nm : chosen.order)
         for (const NxVibePlan::Op &op : ops)
             if (op.name == nm)
-                for (const auto &kv : op.makes) want.insert(kv);
+                /* 目的が要求している値を優先する。
+                   以前は insert で後勝ちだったので、手順が別の値を書くと
+                   生成物の ok_*() が目的ではない値を確かめていた。 */
+                for (const auto &kv : op.makes)
+                    if (!want.count(kv.first)) want[kv.first] = kv.second;
     std::fprintf(f, "\n");
     for (const std::string &c : checks) {
         /* どのキーを見るかは、同じ手順が書くキーから決まる */
