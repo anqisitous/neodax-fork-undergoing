@@ -6,7 +6,61 @@
 
 ---
 
+## Fork への認証と push (アカウント経由)
+
+このリポジトリは fork (`anqisitous/neodax-fork-undergoing`) です。あなたの GitHub アカウントで認証し、main ブランチへ push するための手順を `scripts/git-auth.sh` にまとめています。トークンをコマンドライン引数や remote URL に書く必要はありません。
+
+```bash
+# 1) 現在の状態 (credential helper / origin / gh アカウント)
+bash scripts/git-auth.sh status
+
+# 2) アカウントでログイン (ブラウザ認証 → OS の資格情報ストアに保存)
+bash scripts/git-auth.sh login
+
+# 3) 個人アクセストークン (PAT) を発行して保存
+bash scripts/git-auth.sh token
+
+# 4) 診断: API 認証 / origin / push 可否
+bash scripts/git-auth.sh doctor
+
+# 5) push (省略時は現在のブランチ)
+bash scripts/git-auth.sh push main
+```
+
+`login` は `gh auth login` を実行し、`gh auth setup-git` で git の認証を gh に委譲します。`token` は gh から取得したトークンを `git credential approve` で保存し、その値で GitHub API に認証して有効性を検証します。`push` は `git push --dry-run` で origin の書き込み可否を判定し、不可なら `github.com/<your-account>/<repo>` の fork を確認して origin を切り替えます。
+
+| 項目 | 内容 |
+|------|------|
+| 保存先 | macOS: Keychain (`osxkeychain`) / Linux: `libsecret` / Termux・その他: `~/.git-credentials` (mode 600) |
+| 前提 | `gh` (GitHub CLI) — `brew install gh` / `pkg install gh` / `sudo apt install gh` |
+| トークン | classic PAT, scope `repo` (Actions も触るなら `workflow`) |
+| 漏洩時 | `bash scripts/git-auth.sh logout` → GitHub でトークンを Revoke → 再発行 |
+
+直接 git だけで行う場合:
+
+```bash
+# macOS: 一度だけ helper を設定すれば、初回 clone/push 時の入力が Keychain に保存される
+git config --global credential.helper osxkeychain
+git push origin main
+```
+
+`Repository not found` の大半は「認証は通っているがアカウントにアクセス権がない」か「トークンが無効」です。`doctor` が HTTP 401 を返す場合はトークンの失効、HTTP 404 は権限不足を示します。
+
+---
+
 ## 目次
+
+1. [ビルドと前提](#1-ビルドと前提)
+2. [最初に覚える 3 つ](#2-最初に覚える-3-つ)
+3. [grep の代わりに `seek` を使う](#3-grep-の代わりに-seek-を使う)
+4. [人間がやること](#4-人間がやること)
+5. [エージェントがやること](#5-エージェントがやること)
+6. [コマンド一覧](#6-コマンド一覧)
+7. [オプション](#7-オプション)
+8. [出力の読み方](#8-出力の読み方)
+
+---
+## Quick Start
 
 1. [ビルドと前提](#1-ビルドと前提)
 2. [最初に覚える 3 つ](#2-最初に覚える-3-つ)
@@ -433,29 +487,36 @@ observe → tree → emit → bake → run
 
 ## 5.5 push 前の整形 (`//[` / `//]`)
 
-`neodax-style` は `}{` 連結スタイルに整形し、まだマーカーが無いファイルには
-整形結果全体を `//[` … `//]` で囲みます。
-
-```sh
-# 単体で整形
-./bin/neodax-style --mode outside --write $(git ls-files '*.c' '*.h' '*.cpp' '*.mm' '*.java')
-
-# push 前に自動整形するリポジトリ
-cd /path/to/target-repo
-sh /path/to/neodax/tools/install-style-hook.sh
-git config neodax.styleOnPush all   # 全ソース / true なら変更ファイルだけ
-```
-
-`git-push-token.sh` はトークンを `GIT_PUSH_TOKEN` → `<git-dir>/neodax-token` →
-`~/.config/neodax/github-token` → keychain の順で自動使用します。
-
-```sh
-# トークンをリポジトリ専用に置く場合 (コミットされない)
-printf '%s\n' "$TOKEN" > .git/neodax-token
-chmod 600 .git/neodax-token
-
-/path/to/neodax/git-push-token.sh main
-```
+| File | Description |
+|------|-------------|
+| [BUILDING.md](BUILDING.md) | Build instructions for all platforms |
+| [NPM_USAGE.md](NPM_USAGE.md) | Using NeoDAX as an npm dependency |
+| [PUBLISHING.md](PUBLISHING.md) | CI/CD and npm publish guide |
+| [CLI_REFERENCE.md](CLI_REFERENCE.md) | Complete CLI reference with examples |
+| [API.md](API.md) | C API reference (includes fault isolation API) |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Internal module design + fault isolation model |
+| [ALGORITHMS.md](ALGORITHMS.md) | CFG, entropy, RDA, NR algorithms |
+| [js/README.md](js/README.md) | JavaScript API + REST server |
+| [MACHO_SUPPORT.md](MACHO_SUPPORT.md) | Mach-O / macOS format details |
+| [DECOMPILER.md](DECOMPILER.md) | NR (NeoDAX Representation) and pseudo-C decompiler |
+| [EMULATOR.md](EMULATOR.md) | ARM64 and RISC-V concrete emulator |
+| [EXAMPLES.md](EXAMPLES.md) | Usage recipes (CLI, JS, REST) |
+| [FAQ.md](FAQ.md) | Frequently asked questions |
+| [OBFUSCATION.md](OBFUSCATION.md) | Analyzing obfuscated/packed binaries |
+| [UNICODE_DETECTION.md](UNICODE_DETECTION.md) | Unicode scanner design |
+| [FORMAT_DAXC.md](FORMAT_DAXC.md) | `.daxc` snapshot format spec |
+| [PERFORMANCE.md](PERFORMANCE.md) | Benchmarks and optimization notes |
+| [FUZZING.md](FUZZING.md) | AFL++, libFuzzer, ASAN guide |
+| [INTEGRATION.md](INTEGRATION.md) | VS Code, Docker, Python, CI integration |
+| [SECURITY.md](SECURITY.md) | Vulnerability reporting + defense-in-depth model |
+| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Build and runtime troubleshooting |
+| [PORTING.md](PORTING.md) | Porting to new architectures/formats |
+| [CICD_GUIDE.md](CICD_GUIDE.md) | GitHub Actions workflows explained |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution guidelines |
+| [scripts/git-auth.sh](scripts/git-auth.sh) | GitHub authentication and push flow (account + PAT) |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards |
+| [SECURITY.md](SECURITY.md) | Vulnerability reporting |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
 
 ---
 
