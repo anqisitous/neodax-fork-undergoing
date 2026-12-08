@@ -1,0 +1,19 @@
+# vibe.node (gui 側) — vibe の分岐が何を呼ぶか。
+# 実体は src/integration/plan/vibe.node。ここは名前だけ宣言して辺を張る
+# (同名ノードは 1 つに寄せるので、両方読んでも増えない)。
+#
+node nx_vibe_wf_find    [1]選ぶ 名前と版で手法を決める
+node kBuiltin
+node nx_vibe_code
+node nx_vibe_code_the2
+node nx_vibe_code_idea
+node nx_vibe_wf_draft
+node nx_vibe_wf_judge
+node nx_vibe_wf_adopt
+link nx_vibe_wf_find    reads  kBuiltin
+link nx_vibe_wf_find    calls  nx_vibe_code
+link nx_vibe_wf_find    calls  nx_vibe_code_the2
+link nx_vibe_wf_find    calls  nx_vibe_code_idea
+link nx_vibe_wf_find    calls  nx_vibe_wf_draft
+link nx_vibe_wf_find    calls  nx_vibe_wf_judge
+link nx_vibe_wf_find    calls  nx_vibe_wf_adopt

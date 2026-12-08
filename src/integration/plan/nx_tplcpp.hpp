@@ -266,7 +266,7 @@ int nx_desk_cheat_run(const char *work, const char *name, const char *html, FILE
  *   file   <名前> <パス>
  *   opt    allow-auto
  */
-typedef struct {
+typedef struct nx_vibe {
     const char *spec;        /* state / goal / step / file / opt の行 */
     const char *ns;
     const char *out;
@@ -284,9 +284,27 @@ typedef struct {
     /* フローの順番を引数で渡す: "a b c" のような並び。
        渡されたら、その順番を固定して分析する (並べ替えない)。 */
     const char *flow;
+
+    /* どのワークフローで組むか (nx_vibe_wf.h)。
+       名前の判定は nx_vibe_wf_find() だけが持つ。ここには
+       「選ばれた結果」だけを置く。 */
+    int workflow;
+
+    /* 選ばれた版と、資料 (アイデア) の在り処。
+       資料のときは analyze が nx_vibe_code_idea になり、
+       この 2 つを読んで、base の手法に要件と案を合わせて渡す。 */
+    int wf_version;
+    const char *wf_path;
 } nx_vibe_t;
 
+/* いまのワークフロー (the1)。既存の資産をそのまま使う。
+   選ばれた版が資料 (受け取った案) でも、実際に組むのはこの関数。 */
 int nx_vibe_code(const nx_vibe_t *v, FILE *out);
+
+/* 次のワークフロー (the2) の入口。依存の順に並べ、観測の事実で判定する。
+   ここも状態は書かない (書くのは node-* と fix/apply)。
+   the1 を書き換えずに、入口だけを分けて足した。 */
+int nx_vibe_code_the2(const nx_vibe_t *v, FILE *out);
 
 /* 状態を 1 行ずつ並べた「机」を作る。引数はいま開いているもの。 */
 int nx_tplcpp_desk(const char *const *open, size_t n_open, const char *ns, FILE *out);

@@ -1,0 +1,25 @@
+# vibe.node (分析側) — ワークフローの関数と、その移譲先。
+# gui 側は gui/vibe.node。別々に書くが、名前で 1 つに寄る (継承の代わり)。
+#
+node kBuiltin              [表] 実装と資料の版を持つ
+node nx_vibe_code          [2]組む 総当たり+幅優先
+node nx_vibe_code_the2     [2]組む 依存の順
+node nx_vibe_code_idea     [2]組む 案を base へ渡す
+node nx_the2_wf_read_spec  [3]読む spec から nodes/goals/state
+node nx_the2_wf_topo       [4]並べる 満たせる順
+node nx_tplcpp_emit_cpp    [6]出す --out のときだけ C++
+node nx_vibe_wf_draft      [7]案 資料を書く (ビルド外)
+node nx_vibe_wf_judge      [8]判定 元と案を比べる (書かない)
+node nx_vibe_wf_adopt      [9]取込 索引に足す
+node nx_vibe_wf_idea_steps [新規] 案の # 以外を段にする
+node nx_ui_node_new        [禁止] 書くのはミニマル
+link nx_vibe_code          writes nx_tplcpp_emit_cpp
+link nx_vibe_code_the2     calls  nx_the2_wf_read_spec
+link nx_vibe_code_the2     calls  nx_the2_wf_topo
+link nx_vibe_code_the2     writes nx_tplcpp_emit_cpp
+link nx_vibe_code_idea     calls  nx_vibe_code
+link nx_vibe_code_idea     calls  nx_vibe_code_the2
+link nx_vibe_wf_judge      calls  nx_vibe_code_the2
+link nx_vibe_wf_judge      never  nx_ui_node_new
+link nx_vibe_wf_adopt      calls  nx_vibe_wf_judge
+link nx_vibe_wf_adopt      never  nx_ui_node_new

@@ -2,19 +2,23 @@
 #include <stdio.h>
 #include <string.h>
 
+/* 分類は「名前の並び」だけを持つ。数え上げ用の列挙子は置かない。
+   名前と数を 2 か所で持つと、片方だけ増やしたときに黙ってずれる。 */
 typedef enum {
     K_OBSERVE = 0,
     K_JUDGE,
     K_REPAIR,
     K_ANALYZE,
     K_PROCEDURE,
-    K_UI,
-    K_KIND_COUNT
+    K_UI
 } nx_kind_t;
 
-static const char *kKindName[K_KIND_COUNT] = {
+static const char *kKindName[] = {
     "観測", "判定", "修復", "解析", "手順", "画面"
 };
+
+/* 分類の数は並びから数える (増減は kKindName だけを直す)。 */
+#define NX_KIND_COUNT ((int)(sizeof kKindName / sizeof kKindName[0]))
 
 typedef enum {
     O_STATE = 0,
@@ -68,6 +72,8 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 { "app",       "直前のapp",   "観測", "--path",                 "直前の app と保存フォルダを表示",              NULL, NULL },
 { "cut-status","cut の途中",  "観測", "",                       "チェックポイントの stage を表示",              NULL, NULL },
 
+/* 判定 (advise): 事実を読み、判定だけを返す。状態を書かない。
+   書き込みは下のミニマル (node-*) か修復 (fix/apply) が持つ。 */
 { "advise",    "判定",        "判定", "--state --id --count",    "壊れているかだけ判定。変更しない",            NULL, NULL },
 { "check",     "閉じ残し",    "判定", "--state",                "(advise --count と同じ。統合済み)",            "advise", NULL },
 { "plan",      "計画",        "判定", "--state",                "事実 → 問題 → 計画",                          NULL, NULL },
@@ -98,7 +104,10 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 { "live",      "自己",        "自己", "--root --quiet", "全体が有機的に生きているかを node 資産から判定する", NULL, NULL },
 { "self",      "自己",        "自己", "--scan --edit --root", "自分の設計図 (node) を読み、変更可能範囲を返す", NULL, NULL },
 { "run",       "実行",        "実行", "--parallel --keep-going --no-serial", "走らせながら出力を中継する (途中で介入できる)", NULL, NULL },
-{ "vibe",      "バイブ生成",  "解析", "--spec --example --ns --out --allow-auto --state --writable --flow", "要件 (--spec) から手順を組む。外部モデルは呼ばない", NULL, NULL },
+{ "cmd",       "1行実行",     "手順", "--line --file", "cpp 風の 1 行を実行する (∥ で並列、先着の返り値だけ返す)", NULL, NULL },
+/* 案 (アイデア) はビルドと無関係な資料。作る (--draft)、判定する (--judge)、
+   取り込む (--adopt)、の 3 段。取り込むかどうかは neodax の判定が決める。 */
+{ "vibe",      "バイブ生成",  "解析", "--spec --example --ns --out --allow-auto --state --writable --flow --workflow --wf-version --draft --judge --adopt --list", "要件から手順を組む。案は --draft、取り込みは --judge / --adopt。外部モデルは呼ばない", NULL, NULL },
 { "layers",    "4層採点",     "解析", "", "抽象ノード→配列→クラス→実装の 4 層に点数を付ける。到達・二重・大きさも出す", NULL, NULL },
 { "give",      "要件を渡す",  "解析", "--dir", "要件文字列を対象に当て、各要件がどのファイルにあるかを出す", NULL, NULL },
 { "delta",     "差分",        "解析", "--bits --stale --lines", "2 つの対象の差分を区間で出す (--bits ビット数 / --stale 古い側を使った影響 / --lines 行単位)", NULL, NULL },
@@ -106,6 +115,8 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 { "tpl-cpp",   "テンプレート", "解析", "--dir --svg --record --ng --out --ns --cpp", "cpp テンプレートの構成・annulus・学習",  NULL, NULL },
 { "ui-scan",   "UI 挙動抽出", "解析", "--path --dir --depth --include", "asar/JS から操作→コマンド→状態→永続を静的に抽出", NULL, NULL },
 { "ui-flow",   "UI アルゴリズム", "解析", "--dir --app --action --match --format --depth", "抽出済み ui.tsv から操作の流れを出す", NULL, NULL },
+/* ミニマル: 1 回で 1 つのことだけをする。書く。判定はしない。
+   advice 系とは別の役割なので、まとめてここに置く。 */
 { "node-new",  "ノード作成",  "解析", "--dir --app --kind --key --label", "ノードを 1 つ作る", NULL, NULL },
 { "node-set",  "ノード編集",  "解析", "--dir --app --kind --key --label", "ノードの値を書き換える", NULL, NULL },
 { "node-link", "ノード連結",  "解析", "--dir --app --from --kind --to", "ノード同士をつなぐ", NULL, NULL },
@@ -134,7 +145,6 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 { "capture",   "撮影",        "画面", "--app --out",             "画面を撮る",                                  NULL, NULL },
 { "display",   "表示",        "画面", "--app --state",           "表示する",                                    NULL, NULL },
 { "desk-dump", "机",          "画面", "--ns",                    "いま開いているものを C++ にする",             NULL, NULL },
-{ "vibe",      "要件→手順",   "手順", "--spec --ns --out --allow-auto --state --writable --flow", "要件から手順を組む (外部モデルを呼ばない)", NULL, NULL },
 { NULL, NULL, NULL, NULL, NULL, NULL, NULL }
 };
 
@@ -197,7 +207,7 @@ int nx_cli_check_opts(const nx_cli_ctx *c) {
 
 void nx_cli_usage(void *out_file, const char *group) {
     FILE *o = out_file ? (FILE *)out_file : stdout;
-    for (int k = 0; k < K_KIND_COUNT; k++) {
+    for (int k = 0; k < NX_KIND_COUNT; k++) {
         if (group && strcmp(group, kKindName[k]) != 0) continue;
         fprintf(o, "\n== %s ==\n", kKindName[k]);
         for (int i = 0; nx_cli_cmds[i].name; i++) {

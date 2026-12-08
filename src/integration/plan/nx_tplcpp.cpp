@@ -1413,6 +1413,8 @@ static bool vibe_solve(const std::map<std::string, std::string> &state,
 
 #include "nx_remind.hpp"
 
+/* the1: いまのワークフロー。best() の総当たり → 届かなければ vibe_solve()。
+   ここは中身を変えない。切り替えは、この関数の外で行う。 */
 extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
     if (!v || !out) return -1;
     std::string spec = v->spec ? v->spec : "";
@@ -1745,9 +1747,48 @@ extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
     std::fprintf(f, "// ===== NX TEMPLATE =====\n// id: vibe.%s\n// kind: generated\n"
                     "// ===== /NX TEMPLATE =====\n\n", ns.c_str());
     std::fprintf(f, "namespace %s {\n\n", ns.c_str());
+    /* 要件が「値が等しいか」を求めるなら、比べる道具も生成物に要る。
+       以前は nx_same(...) を呼ぶだけで、定義をどこにも書いていなかった。
+       ないなら作る。ここで 1 度だけ出せば、ok_*() は何個でも使える。
+       状態を持たない: 引数 2 つをその場で比べるだけ。NULL は空として扱う
+       (nx_check_*() がまだ値を返していない状況を、偽ではなく「違う」と数える)。 */
+    std::fprintf(f, "// 値の比較: 中身で比べる ('==' はポインタ比較になり、"
+                    "同じ内容でも一致しない)\n");
+    std::fprintf(f, "static bool nx_same(const char *a, const char *b) {\n");
+    std::fprintf(f, "    if (!a) a = \"\";\n");
+    std::fprintf(f, "    if (!b) b = \"\";\n");
+    std::fprintf(f, "    return std::strcmp(a, b) == 0;\n");
+    std::fprintf(f, "}\n\n");
     std::fprintf(f, "// 目的: %s\n", goalNames[best].c_str());
     std::set<std::string> checks(chosen.checks.begin(), chosen.checks.end());
     for (const std::string &c : checks) std::fprintf(f, "static bool %s();\n", c.c_str());
+
+    /* ok_*() が読む nx_check_*() も、無ければ作る。
+       以前は名前を呼ぶだけで、宣言も定義もどこにも無かった
+       (生成物は初回で use of undeclared identifier で止まっていた)。
+       状態を持たず、呼ばれた時点の値を返す口だけをここで用意する。
+       実際の読み取りは、後からこの 1 か所を差し替えて教える。
+       戻り値が NULL のときは空文字として扱う (nx_same 側で吸収する)。 */
+    std::set<std::string> checkFns;
+    for (const auto &kv : goals[best0].second) checkFns.insert(vibe_check_name(kv.first));
+    for (const NxVibePlan::Op &op : ops)
+        for (const auto &kv : op.makes) checkFns.insert(vibe_check_name(kv.first));
+    for (const std::string &c : checkFns) {
+        /* 変数を先に置く。後に置くと、戻り値の行から見えない (宣言前の使用)。 */
+        std::string key;
+        for (const auto &kv : goals[best0].second)
+            if (vibe_check_name(kv.first) == c && key.empty()) key = kv.first;
+        for (const NxVibePlan::Op &op : ops)
+            for (const auto &kv : op.makes)
+                if (vibe_check_name(kv.first) == c && key.empty()) key = kv.first;
+        if (key.empty()) continue;   /* 名前が決まらない検査は、作らずに落とす */
+        std::fprintf(f, "static const char *g_state_%s = \"\";\n\n", key.c_str());
+        std::fprintf(f, "// nx_check_%s: いま %s の値を返す (未設定なら空)\n"
+                        "static const char *nx_check_%s() {\n"
+                        "    return g_state_%s;\n"
+                        "}\n\n",
+                     key.c_str(), key.c_str(), key.c_str(), key.c_str());
+    }
 
     /* ok_*() の中身を新規に作る。状態を持つ変数を用意しない。
        呼ばれたときに、その場で実際のファイル/状態を見て真偽を返す。
@@ -1809,6 +1850,313 @@ extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
     std::fprintf(f, "}\n\n} // namespace %s\n", ns.c_str());
     if (opened) std::fclose(f);
     if (v->out && *v->out) std::fprintf(out, "VIBE\t%s\n", v->out);
+    return 0;
+}
+
+/* the2: 新しいワークフロー。the1 と同じ段 (step / goal / state / remind) を
+   受け取るが、次の 3 点で選び方が違う。the1 は書き換えない。
+
+   1) 段の実行順を「満たせる順」に固定する。the1 は permute() で並びを
+      総当たりして最初に届いた並びを採る。the2 は step の requires を
+      そのまま依存として読み、満たせる段から先に実行する
+      (並びの総当たりはしない。同じ並びが複数あるときの揺れを作らない)。
+   2) nx_check_*() を要件からではなく実データから取る。--state k=v で
+      渡された事実をそのまま返す。渡されていないキーは空を返し、
+      必要な検査だけが「違う」になる (状態を持ち越さない)。
+   3) 出力に WF=the2 と ITEM 行 (名前・手数・前提) を足す。the1 の
+      出力と並べて比べられるようにする。the1 の書式は変えない。
+
+   要らないコードはそのまま残す。使うかどうかは、この関数の中だけで決める。
+   ここで the1 を呼ぶかどうかも、この関数の中で決める (今は呼ばない)。 */
+namespace nx_the2_wf {
+
+struct Node {
+    std::string name;
+    std::vector<std::string> requires;
+    std::map<std::string, std::string> makes;
+    int cost = 1;
+};
+
+/* state / goal / step を読む。the1 と同じ書き方を受け取る。
+   読めない行は落とし、消した理由を lines に残す (黙って捨てない)。 */
+static int read_spec(const std::string &spec,
+                     std::map<std::string, std::string> &state,
+                     std::vector<std::pair<std::string, std::map<std::string, std::string>>> &goals,
+                     std::vector<Node> &nodes,
+                     std::vector<std::string> &lines) {
+    std::istringstream is(spec);
+    std::string line;
+    while (std::getline(is, line)) {
+        while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        const size_t sp = line.find(' ');
+        const std::string head = sp == std::string::npos ? line : line.substr(0, sp);
+        std::string rest = sp == std::string::npos ? "" : line.substr(sp + 1);
+        while (!rest.empty() && rest.front() == ' ') rest.erase(rest.begin());
+
+        if (head == "remind") continue;   /* 展開は nx_vibe_code_the2 が先に行う */
+        if (head == "state") {
+            const size_t eq = rest.find('=');
+            const size_t s2 = rest.find(' ');
+            if (eq != std::string::npos && (s2 == std::string::npos || eq < s2))
+                state[rest.substr(0, eq)] = rest.substr(eq + 1);
+            else if (s2 == std::string::npos) state[rest] = "";
+            else state[rest.substr(0, s2)] = rest.substr(s2 + 1);
+        } else if (head == "goal") {
+            const size_t s2 = rest.find(' ');
+            const std::string nm = s2 == std::string::npos ? rest : rest.substr(0, s2);
+            std::map<std::string, std::string> g;
+            if (s2 != std::string::npos) {
+                /* "k=v,k2=v2" を切る。'=' は半角のみ (the1 と同じ規則)。 */
+                std::string t = rest.substr(s2 + 1);
+                std::size_t i = 0;
+                while (i < t.size()) {
+                    std::size_t c = t.find(',', i);
+                    std::string p = t.substr(i, c == std::string::npos ? std::string::npos : c - i);
+                    const std::size_t e = p.find('=');
+                    if (e != std::string::npos) g[p.substr(0, e)] = p.substr(e + 1);
+                    else if (!p.empty()) g[p] = "";
+                    if (c == std::string::npos) break;
+                    i = c + 1;
+                }
+            }
+            goals.push_back({nm, g});
+        } else if (head == "step") {
+            const size_t s2 = rest.find(' ');
+            Node n;
+            n.name = s2 == std::string::npos ? rest : rest.substr(0, s2);
+            std::string body = s2 == std::string::npos ? "" : rest.substr(s2 + 1);
+            /* requires: / do: / > 書き先 の 3 つを、位置で切る。
+               do: を先に飲み込むと > 書き先が本体に混ざる (the1 と同じ誤りを避ける)。 */
+            const size_t req = body.find("requires:");
+            const size_t dop = body.find("do:");
+            const size_t gt = body.find('>');
+            if (req != std::string::npos) {
+                std::string r = body.substr(req + 9);
+                const size_t cut = r.find("do:");
+                const size_t gcut = r.find('>');
+                if (cut != std::string::npos && (gcut == std::string::npos || cut < gcut)) r = r.substr(0, cut);
+                else if (gcut != std::string::npos) r = r.substr(0, gcut);
+                std::istringstream rs(r);
+                std::string w;
+                while (rs >> w) n.requires.push_back(w);
+            }
+            if (dop != std::string::npos && (gt == std::string::npos || dop < gt)) {
+                std::string b = body.substr(dop + 3);
+                const size_t g2 = b.find('>');
+                if (g2 != std::string::npos) b = b.substr(0, g2);
+                std::map<std::string, std::string> kv;
+                /* "k=v, k2=v2" を本体から作る。makes は内訳 (値の表)。 */
+                std::istringstream ks(b);
+                std::string seg;
+                while (std::getline(ks, seg, ',')) {
+                    const std::size_t e = seg.find('=');
+                    if (e == std::string::npos) continue;
+                    std::string k = seg.substr(0, e), v = seg.substr(e + 1);
+                    auto trim = [](std::string &x) {
+                        while (!x.empty() && (x.front() == ' ' || x.front() == '\t')) x.erase(x.begin());
+                        while (!x.empty() && (x.back() == ' ' || x.back() == '\t')) x.pop_back();
+                    };
+                    trim(k); trim(v);
+                    if (!k.empty()) kv[k] = v;
+                }
+                n.makes = kv;
+            }
+            if (n.name.empty()) { lines.push_back("ITEM\t(名前なし)\t読み捨て"); continue; }
+            nodes.push_back(n);
+        } else {
+            lines.push_back("DROP\t" + head + "\t知らない段なので読まない");
+        }
+    }
+    return 0;
+}
+
+/* 満たせる順に並べる。前提が満たせないものは末尾に残す (消さない)。
+   戻り値: -1 なら循環 (前提が互いに待っている)。 */
+static int topo(const std::vector<Node> &nodes, std::vector<int> &order) {
+    std::map<std::string, int> pos;
+    for (std::size_t i = 0; i < nodes.size(); ++i) pos[nodes[i].name] = static_cast<int>(i);
+    std::vector<int> in(nodes.size(), 0);
+    for (const Node &n : nodes)
+        for (const std::string &r : n.requires)
+            if (pos.count(r)) ++in[static_cast<std::size_t>(pos[n.name])];
+    std::vector<char> done(nodes.size(), 0);
+    for (std::size_t round = 0; round < nodes.size(); ++round) {
+        bool moved = false;
+        for (std::size_t i = 0; i < nodes.size(); ++i) {
+            if (done[i] || in[i] != 0) continue;
+            done[i] = 1;
+            order.push_back(static_cast<int>(i));
+            moved = true;
+            for (std::size_t j = 0; j < nodes.size(); ++j)
+                for (const std::string &r : nodes[j].requires)
+                    if (r == nodes[i].name && !done[j]) --in[j];
+        }
+        if (!moved) break;
+    }
+    for (std::size_t i = 0; i < nodes.size(); ++i)
+        if (!done[i]) order.push_back(static_cast<int>(i));
+    for (std::size_t i = 0; i < nodes.size(); ++i)
+        if (done[i] && in[i] != 0) return -1;
+    return 0;
+}
+
+} // namespace nx_the2_wf
+
+extern "C" int nx_vibe_code_the2(const nx_vibe_t *v, FILE *out) {
+    if (!v || !out) return -1;
+    const std::string spec_raw = v->spec ? v->spec : "";
+    const std::string ns = (v->ns && *v->ns) ? v->ns : "nx_vibe";
+
+    /* remind: the1 と同じ原理を読む (原理は 1 か所に置いたまま)。
+       展開は先に行い、後は同じ spec として読む。 */
+    std::string spec = spec_raw;
+    {
+        std::istringstream rs(spec_raw);
+        std::string rl;
+        while (std::getline(rs, rl)) {
+            while (!rl.empty() && (rl.back() == ' ' || rl.back() == '\r')) rl.pop_back();
+            if (rl.empty() || rl[0] == '#') continue;
+            const size_t sp = rl.find(' ');
+            if (sp == std::string::npos || rl.substr(0, sp) != "remind") continue;
+            std::string rest = rl.substr(sp + 1);
+            while (!rest.empty() && rest.front() == ' ') rest.erase(rest.begin());
+            const size_t sp2 = rest.find(' ');
+            const std::string nm = sp2 == std::string::npos ? rest : rest.substr(0, sp2);
+            const std::string over = sp2 == std::string::npos ? "" : rest.substr(sp2 + 1);
+            const std::string exp = nx_remind_expand(nm.c_str(), over.c_str(), out);
+            if (!exp.empty()) spec += "\n" + exp;
+        }
+    }
+
+    std::map<std::string, std::string> state;
+    std::vector<std::pair<std::string, std::map<std::string, std::string>>> goals;
+    std::vector<nx_the2_wf::Node> nodes;
+    std::vector<std::string> notes;
+    nx_the2_wf::read_spec(spec, state, goals, nodes, notes);
+
+    /* --state k=v の事実を、spec の state より優先で上書きする
+       (呼ぶ側が観測した事実が、書かれた値より新しい)。 */
+    for (std::size_t i = 0; i + 1 < static_cast<std::size_t>(v->n_state_pairs); i += 2) {
+        if (!v->state_pairs[i] || !v->state_pairs[i + 1]) continue;
+        state[v->state_pairs[i]] = v->state_pairs[i + 1];
+    }
+
+    std::vector<int> order;
+    if (nx_the2_wf::topo(nodes, order) != 0)
+        std::fprintf(out, "FINDING\t前提が循環している (満たせる順にできない)\n");
+
+    /* 目的は 1 つ。空なら最初の step の makes を使う。 */
+    std::map<std::string, std::string> want;
+    std::string goal_name = "(なし)";
+    if (!goals.empty()) {
+        goal_name = goals[0].first;
+        want = goals[0].second;
+    } else if (!nodes.empty()) {
+        want = nodes[0].makes;
+    }
+
+    std::fprintf(out, "WF\tthe2\n");
+    std::fprintf(out, "GOAL\t%s\t%d\n", goal_name.c_str(), static_cast<int>(want.size()));
+    for (const std::string &n : notes) std::fprintf(out, "%s\n", n.c_str());
+
+    int reached = 0;
+    for (int idx : order) {
+        const nx_the2_wf::Node &n = nodes[static_cast<std::size_t>(idx)];
+        bool ok = true;
+        for (const std::string &r : n.requires) {
+            bool seen = false;
+            for (const nx_the2_wf::Node &o : nodes)
+                if (o.name == r && &o != &n) seen = true;
+            if (!seen) ok = false;
+        }
+        if (ok) ++reached;
+        std::fprintf(out, "ITEM\t%s\tcost=%d\t%s\n", n.name.c_str(), n.cost,
+                     ok ? "満たせる" : "前提が無い");
+        for (const std::string &r : n.requires)
+            std::fprintf(out, "\trequires\t%s\n", r.c_str());
+        for (const auto &kv : n.makes)
+            std::fprintf(out, "\tmake\t%s=%s\n", kv.first.c_str(), kv.second.c_str());
+    }
+
+    /* 届くか: state と want を比べる。比べるのは文字列の中身 (ポインタではない)。 */
+    int miss = 0;
+    for (const auto &kv : want) {
+        auto it = state.find(kv.first);
+        const std::string have = it == state.end() ? "" : it->second;
+        if (have != kv.second) {
+            ++miss;
+            std::fprintf(out, "MISS\t%s\twant=%s\thave=%s\n", kv.first.c_str(),
+                         kv.second.c_str(), have.c_str());
+        }
+    }
+    if (want.empty())
+        std::fprintf(out, "NOTE\t目的が書かれていない (goal か step の k=v が要る)\n");
+
+    /* 届く範囲: 目的のうち、state か段が作れるもの。判定 (judge) はこれを
+       元と案で比べる。missing は「いまの値」の話、coverage は「作れるか」の話。 */
+    int covered = 0;
+    for (const auto &kv : want) {
+        bool ok = false;
+        auto it = state.find(kv.first);
+        if (it != state.end() && it->second == kv.second) ok = true;
+        for (const nx_the2_wf::Node &n : nodes) {
+            auto m = n.makes.find(kv.first);
+            if (m != n.makes.end() && m->second == kv.second) ok = true;
+        }
+        if (ok) ++covered;
+    }
+    std::fprintf(out, "COVERAGE\tmade=%d\twant=%d\n", covered,
+                 static_cast<int>(want.size()));
+
+    std::fprintf(out, "VERDICT\t%s\tmissing=%d\tnodes=%d\tordered=%d\n",
+                 miss == 0 ? "REACHED" : "NOT_REACHED", miss,
+                 static_cast<int>(nodes.size()), reached);
+
+    /* 書く (--out)。the1 と同じ C++ の形で、足りない定義は the2 が補う。
+       nx_check_*() は state から値を返す (固定値ではなく、渡された事実)。 */
+    if (v->out && *v->out) {
+        std::FILE *f = std::fopen(v->out, "wb");
+        if (!f) {
+            std::fprintf(out, "FINDING\t書けない: %s\n", v->out);
+            return 1;
+        }
+        std::fprintf(f, "// generated by neodax vibe --workflow the2\n");
+        std::fprintf(f, "// ===== NX TEMPLATE =====\n// id: vibe.%s\n// kind: generated\n"
+                        "// ===== /NX TEMPLATE =====\n\n", ns.c_str());
+        std::fprintf(f, "#include <cstddef>\n#include <cstring>\n\n");
+        std::fprintf(f, "namespace %s {\n\n", ns.c_str());
+        std::fprintf(f, "// 値の比較: 中身で比べる ('==' はポインタ比較になる)\n");
+        std::fprintf(f, "static bool nx_same(const char *a, const char *b) {\n");
+        std::fprintf(f, "    if (!a) a = \"\";\n    if (!b) b = \"\";\n");
+        std::fprintf(f, "    return std::strcmp(a, b) == 0;\n}\n\n");
+        std::set<std::string> keys;
+        for (const auto &kv : want) keys.insert(kv.first);
+        for (const nx_the2_wf::Node &n : nodes)
+            for (const auto &kv : n.makes) keys.insert(kv.first);
+        for (const std::string &k : keys) {
+            auto it = state.find(k);
+            const std::string val = it == state.end() ? "" : it->second;
+            std::fprintf(f, "static const char *g_state_%s = \"%s\";\n", k.c_str(), val.c_str());
+            std::fprintf(f, "// nx_check_%s: %s の値を返す (渡された事実の写し)\n"
+                            "static const char *nx_check_%s() { return g_state_%s; }\n\n",
+                         k.c_str(), k.c_str(), k.c_str(), k.c_str());
+        }
+        for (const auto &kv : want) {
+            auto it = state.find(kv.first);
+            const std::string val = it == state.end() ? "" : it->second;
+            std::fprintf(f, "// ok_%s: %s が %s か\n", kv.first.c_str(), kv.first.c_str(),
+                         kv.second.c_str());
+            std::fprintf(f, "static bool ok_%s() { return nx_same(nx_check_%s(), \"%s\"); }\n\n",
+                         kv.first.c_str(), kv.first.c_str(), val.c_str());
+        }
+        std::fprintf(f, "static void run() {\n");
+        for (int idx : order)
+            std::fprintf(f, "    // %s\n", nodes[static_cast<std::size_t>(idx)].name.c_str());
+        std::fprintf(f, "}\n\n} // namespace %s\n", ns.c_str());
+        std::fclose(f);
+        std::fprintf(out, "VIBE\t%s\n", v->out);
+    }
     return 0;
 }
 
@@ -1930,7 +2278,7 @@ extern "C" int nx_tplcpp_desk(const char *const *open, size_t n_open, const char
 
     std::fprintf(out, "// generated by neodax tpl-cpp (desk -> C++)\n");
     std::fprintf(out, "// 机 = いま開いているもの。操作は別ノードで足す。\n");
-    std::fprintf(out, "#include <cstddef>\n\n");
+    std::fprintf(out, "#include <cstddef>\n#include <cstring>\n\n");
     std::fprintf(out, "namespace %s {\n\n", name.c_str());
     std::fprintf(out, "struct Item { const char *app; const char *path; const char *what; };\n");
     std::fprintf(out, "static const Item desk[] = {\n");
@@ -2364,7 +2712,7 @@ extern "C" int nx_tplcpp_emit_cpp(const nx_tpl_graph_t *g, const char *ns, FILE 
                  g->graph, g->n_nodes, nIntent, nPlan);
     std::fprintf(out, "// 第 1 層 intent は「何がしたいか」、第 2 層 plan は「どう操作するか」。\n");
     std::fprintf(out, "// 先に intent を確定し、その後に plan の順序を組む。\n");
-    std::fprintf(out, "#include <cstddef>\n\n");
+    std::fprintf(out, "#include <cstddef>\n#include <cstring>\n\n");
     std::fprintf(out, "namespace %s {\n\n", name.c_str());
 
     /* ---- 第 1 層: 何がしたいか ---- */

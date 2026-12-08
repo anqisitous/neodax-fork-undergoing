@@ -4,9 +4,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# 使い方: bash gui/build.sh       … 全部
+#         bash gui/build.sh ui    … neodax-ui だけ (変更した .cpp の再リンク用)
+ONLY="${1:-}"
+
 # analysis objects (framework), excluding the CLI mains
 make -C src framework >/dev/null
 mkdir -p bin
+
+if [ "$ONLY" != "ui" ]; then
 OBJS="src/macho.o src/arm64_decode.o src/x86_decode.o \
       src/core/macho_static.o src/analysis/depflow.o src/analysis/variable_classifier.o \
       src/flow/execution_order.o src/flow/parallel_detection.o \
@@ -42,6 +48,8 @@ for t in detect screen; do
     echo "built: bin/neodax-$t"
 done
 
+fi  # ONLY != ui
+
 # --- ビルド名: 途中経過がジョブ名として長く出ないように短く保つ ---
 set +x
 BUILD_TARGET=ui
@@ -72,6 +80,8 @@ clang++ -std=c++17 -ObjC++ -fobjc-arc -O2 -DNX_REVIEWER=1 \
     gui/neodax-ui.mm gui/nx_cli_registry.c src/lib/*.a -lpthread -lm -lsqlite3 $ZSTD_LIBS \
     -o bin/neodax-ui
 echo "built: bin/neodax-ui"
+
+[ "$ONLY" = "ui" ] && exit 0
 
 # --- necessary-node editor (reviewer app のメイン画面) ---
 # standalone の editor を別バイナリとして作り、.app の実行ファイルにする。

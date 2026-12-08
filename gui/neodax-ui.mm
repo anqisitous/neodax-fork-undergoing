@@ -60,6 +60,8 @@ static std::string nx_trim(const std::string &s) {
 #include "integration/plan/nx_stale.hpp"
 #include "integration/plan/nx_baro.hpp"
 #include "integration/plan/nx_remind.hpp"
+#include "integration/plan/nx_vibe_wf.h"
+#include "integration/plan/nx_cmd.h"
 
 /* neodax の検索 (ABD 安全化済み) */
 extern "C" int nx_seek(const char *, const char *, const char *, int, int, int, int, FILE *);
@@ -4428,6 +4430,16 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
         } else if (strcmp(cmd, "desk-dump") == 0) {
             const char *const open[] = {};
             return nx_tplcpp_desk(open, 0, flag(argc, argv, "--ns"), stdout);
+        } else if (strcmp(cmd, "cmd") == 0) {
+            /* cpp 風の 1 行を実行する。'--' は使わない。
+               --line は 1 行、--file は 1 行 1 コマンドのファイル。
+               実行は既存の dispatch をそのまま呼ぶ (新しい実行器を作らない)。 */
+            const char *lineArg = flag(argc, argv, "--line");
+            const char *fileArg = flag(argc, argv, "--file");
+            if (lineArg) return nx_cmd_run(lineArg, stdout, stdout);
+            if (fileArg) return nx_cmd_file(fileArg, stdout, stdout);
+            fprintf(stderr, "cmd: --line か --file が要る\n");
+            return 2;
         } else if (strcmp(cmd, "vibe") == 0) {
             /* 要件は人が書く (--spec / --example)。手順を組むのは neodax。
                外部モデルは呼ばない。同じ要件からは同じ手順が出る。
@@ -4461,8 +4473,39 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             v.writable = writePaths.data();
             v.n_writable = writePaths.size();
             v.flow = flag(argc, argv, "--flow");
+
+            /* --list は表を出すだけ。要件は要らない。
+               値を持たないので has_flag で見る (flag は次の語を要求する)。 */
+            if (has_flag(argc, argv, "--list")) return nx_vibe_wf_list(stdout);
             if (!v.spec) { fprintf(stderr, "vibe: --spec required\n"); return 2; }
-            return nx_vibe_code(&v, stdout);
+
+            /* 案 (アイデア) はビルドと無関係な資料。作る・判定する・
+               取り込む、で段を分ける。取り込むかどうかは判定が決める。 */
+            const char *draftArg = flag(argc, argv, "--draft");
+            const char *judgeArg = flag(argc, argv, "--judge");
+            const char *adoptArg = flag(argc, argv, "--adopt");
+            if (draftArg) return nx_vibe_wf_draft(&v, flag(argc, argv, "--workflow"), draftArg, stdout);
+            if (judgeArg) return nx_vibe_wf_judge(&v, flag(argc, argv, "--workflow"), judgeArg, stdout);
+            if (adoptArg) return nx_vibe_wf_adopt(&v, flag(argc, argv, "--workflow"), adoptArg, stdout);
+
+            /* どのワークフローで組むか。名前と版の判定は
+               nx_vibe_wf_find だけが持つ (if 連鎖を書かない)。
+               --wf-version 0 はその名前の最新 (取り込んだ版も含む)。 */
+            const char *wfArg = flag(argc, argv, "--workflow");
+            const char *wfVerArg = flag(argc, argv, "--wf-version");
+            const int wfVer = wfVerArg ? atoi(wfVerArg) : 0;
+            if (wfVer < 0) { fprintf(stderr, "vibe: --wf-version は 0 以上\n"); return 2; }
+
+            const nx_vibe_wf_ent_t *wf = nx_vibe_wf_find(wfArg, wfVer);
+            if (!wf) {
+                fprintf(stderr, "vibe: 未知のワークフロー %s (版 %d)\n",
+                        wfArg ? wfArg : "the1", wfVer);
+                return 2;
+            }
+            v.workflow = nx_vibe_wf_parse(wf->name);
+            v.wf_version = wf->version;
+            v.wf_path = wf->path;
+            return wf->analyze(&v, stdout);
         } else if (strcmp(cmd, "tpl-cpp") == 0) {
             nx_tpl_graph_t g;
             const char *dir = flag(argc, argv, "--dir");
