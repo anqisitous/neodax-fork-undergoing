@@ -2665,6 +2665,58 @@ static std::string node_call(const nx_tpl_node_t &n) {
     return n.run[0] ? std::string(n.run) : std::string();
 }
 
+
+/* 段の行から「間」を読む。語の位置だけで決める (記号は書かせない)。
+   <field> [in|each] <lo>..<hi> <文...>
+   lo の直後に '<' が付いていれば下端は開く。hi は Config の項でもよい。 */
+struct RangeSpec {
+    bool has = false, lo_open = false, each = false;
+    std::string field, lo, hi, msg;
+};
+
+static RangeSpec parse_range(const char *label) {
+    RangeSpec sp;
+    std::vector<std::string> w;
+    {
+        std::istringstream is(label ? label : "");
+        std::string x;
+        while (is >> x) w.push_back(x);
+    }
+    size_t dot = w.size();
+    for (size_t i = 0; i < w.size(); i++)
+        if (w[i].find("..") != std::string::npos) { dot = i; break; }
+    if (dot == w.size() || dot == 0) return sp;
+
+    std::string r = w[dot];
+    const size_t dd = r.find("..");
+    sp.lo = r.substr(0, dd);
+    sp.hi = r.substr(dd + 2);
+    if (!sp.lo.empty() && sp.lo.back() == '<') { sp.lo_open = true; sp.lo.pop_back(); }
+    if (sp.lo.empty() || sp.hi.empty()) return sp;
+
+    size_t f = dot;
+    while (f > 0) {
+        --f;
+        if (w[f] == "in" || w[f] == "each") { sp.each = (w[f] == "each"); continue; }
+        sp.field = w[f];
+        break;
+    }
+    if (sp.field.empty()) return sp;
+
+    for (size_t i = dot + 1; i < w.size(); i++) {
+        if (w[i] == "run:") break;
+        if (!sp.msg.empty()) sp.msg.push_back(' ');
+        sp.msg += w[i];
+    }
+    sp.has = true;
+    return sp;
+}
+
+static bool is_number(const std::string &s) {
+    if (s.empty()) return false;
+    for (char c : s) if (!std::isdigit((unsigned char)c) && c != '-') return false;
+    return true;
+}
 extern "C" int nx_tplcpp_emit_cpp(const nx_tpl_graph_t *g, const char *ns, FILE *out) {
     if (!g || !out) return -1;
     std::string name = (ns && *ns) ? ns : std::string("nx_") + g->graph;
@@ -2712,7 +2764,8 @@ extern "C" int nx_tplcpp_emit_cpp(const nx_tpl_graph_t *g, const char *ns, FILE 
                  g->graph, g->n_nodes, nIntent, nPlan);
     std::fprintf(out, "// 第 1 層 intent は「何がしたいか」、第 2 層 plan は「どう操作するか」。\n");
     std::fprintf(out, "// 先に intent を確定し、その後に plan の順序を組む。\n");
-    std::fprintf(out, "#include <cstddef>\n#include <cstring>\n\n");
+    /* 手順を辿る形は algorithm/vector を、報告の綴じ直しは string を連れてくる。 */
+    std::fprintf(out, "#include <algorithm>\n#include <cstddef>\n#include <cstring>\n#include <string>\n#include <vector>\n\n");
     std::fprintf(out, "namespace %s {\n\n", name.c_str());
 
     /* ---- 第 1 層: 何がしたいか ---- */
@@ -2800,27 +2853,34 @@ extern "C" int nx_tplcpp_emit_cpp(const nx_tpl_graph_t *g, const char *ns, FILE 
         for (size_t i = 0; i < emitted.size() && !hasCycle; i++)
             if (color[i] == 0 && dfs((int)i)) hasCycle = true;
     }
+    /* ---- 手順の順 ----------------
+       手順は DAG。辺 a→b は「a の後に b」。入次数 0 から 1 度ずつ並べる。
+       環があるときだけ再帰にし、深さで打ち切る (無限に潜らないため)。
+       並列にはしない。この検証は 1 件あたり一瞬で終わるので、thread を
+       立てる方が高くつく (並列にする理由がデータに書かれていない)。 */
     if (!hasCycle) {
-        std::fprintf(out, "// 手順は DAG。到達可能な手順を 1 度ずつ順に並べる (再帰しない)。\n");
-        std::fprintf(out, "template <typename F>\n");
-        std::fprintf(out, "inline int run(F &&f) {\n");
-        /* 位相順 (辺 a->b なら a を先に)。添字順だと辺の向きを無視する。 */
         std::vector<int> indeg(emitted.size(), 0);
         for (size_t i = 0; i < emitted.size(); i++)
             for (int w : nextStep[i]) indeg[w]++;
-        std::vector<int> topo, q2;
-        for (size_t i = 0; i < emitted.size(); i++) if (!indeg[i]) q2.push_back((int)i);
-        for (size_t h = 0; h < q2.size(); h++) {
-            int v = q2[h];
+        std::vector<int> topo, que;
+        for (size_t i = 0; i < emitted.size(); i++) if (!indeg[i]) que.push_back((int)i);
+        for (size_t h = 0; h < que.size(); h++) {
+            const int v = que[h];
             topo.push_back(v);
-            for (int w : nextStep[v]) if (--indeg[w] == 0) q2.push_back(w);
+            for (int w : nextStep[v]) if (--indeg[w] == 0) que.push_back(w);
         }
+        /* 環の外 (辿れなかった手順) は落とさない。後ろに付ける。 */
+        for (size_t i = 0; i < emitted.size(); i++)
+            if (indeg[i] > 0) topo.push_back((int)i);
+        std::fprintf(out, "// 手順の順 (DAG)。1 本の手順 f(int) を順に呼ぶ。\n");
+        std::fprintf(out, "template <typename F>\n");
+        std::fprintf(out, "inline int run(F &&f) {\n");
         std::fprintf(out, "    static const int order[] = {");
         for (size_t i = 0; i < topo.size(); i++)
             std::fprintf(out, "%s%d", i ? ", " : "", topo[i]);
         std::fprintf(out, "};\n");
         std::fprintf(out, "    int last = -1;\n");
-        std::fprintf(out, "    for (int at : order) { f(steps[at]); last = at; }\n");
+        std::fprintf(out, "    for (int at : order) { f(at); last = at; }\n");
         std::fprintf(out, "    return last;\n");
         std::fprintf(out, "}\n\n");
     } else {
@@ -2847,6 +2907,89 @@ extern "C" int nx_tplcpp_emit_cpp(const nx_tpl_graph_t *g, const char *ns, FILE 
         std::fprintf(out, "}\n\n");
         std::fprintf(out, "// 起点から辿る。\n");
         std::fprintf(out, "template <typename F> inline int run(F &&f) { return walk(0, f); }\n\n");
+    }
+
+    /* ---- 間の判定: 段の行に書かれた範囲から出す ----------------
+       条件式の表は持たない。行の語の位置だけを見て、判定を 1 本出す。 */
+    {
+        std::vector<RangeSpec> spec(emitted.size());
+        bool any = false;
+        std::set<std::string> nums, fields;
+        for (size_t i = 0; i < emitted.size(); i++) {
+            spec[i] = parse_range(g->nodes[emitted[i]].label);
+            if (!spec[i].has) continue;
+            any = true;
+            nums.insert(spec[i].lo);
+            nums.insert(spec[i].hi);
+            if (!spec[i].each) fields.insert(spec[i].field);
+        }
+        if (any) {
+            /* 行の並び (ファイルに書いた順) を保つ。段の中の順で出すと、
+               並列にした分だけ報告の順が入れ替わる。 */
+            std::vector<int> natural(emitted.size());
+            for (size_t i = 0; i < emitted.size(); i++) natural[i] = (int)i;
+            std::stable_sort(natural.begin(), natural.end(), [&](int a, int b) {
+                return emitted[a] < emitted[b];
+            });
+
+            std::fprintf(out, "// ---- 間の判定 (段の行の範囲から出した) ----\n");
+            std::fprintf(out, "struct Check { const char *field; const char *msg; const char *lo; ");
+            std::fprintf(out, "               const char *hi; int lo_open; int each; };\n");
+            std::fprintf(out, "static const Check checks[] = {\n");
+            for (size_t i = 0; i < emitted.size(); i++) {
+                if (!spec[i].has) { std::fprintf(out, "    {nullptr, nullptr, nullptr, nullptr, 0, 0},\n"); continue; }
+                std::fprintf(out, "    {");
+                cpp_str(out, spec[i].field.c_str()); std::fprintf(out, ", ");
+                cpp_str(out, spec[i].msg.c_str());   std::fprintf(out, ", ");
+                cpp_str(out, spec[i].lo.c_str());    std::fprintf(out, ", ");
+                cpp_str(out, spec[i].hi.c_str());    std::fprintf(out, ", ");
+                std::fprintf(out, "%d, %d},\n", spec[i].lo_open ? 1 : 0, spec[i].each ? 1 : 0);
+            }
+            std::fprintf(out, "};\n\n");
+
+            std::fprintf(out, "// 端は Config の項でもよい (例: spaceSize/2)。文字列で受けて 1 か所で解く。\n");
+            std::fprintf(out, "inline long num(const Config &c, const char *e) {\n");
+            for (const std::string &x : nums) {
+                if (is_number(x)) std::fprintf(out, "    if (!std::strcmp(e, \"%s\")) return %sL;\n", x.c_str(), x.c_str());
+                else std::fprintf(out, "    if (!std::strcmp(e, \"%s\")) return (long)(c.%s);\n", x.c_str(), x.c_str());
+            }
+            std::fprintf(out, "    return 0L;\n}\n\n");
+
+            std::fprintf(out, "inline double value(const Config &c, const char *f) {\n");
+            for (const std::string &x : fields)
+                std::fprintf(out, "    if (!std::strcmp(f, \"%s\")) return (double)c.%s;\n", x.c_str(), x.c_str());
+            std::fprintf(out, "    return 0.0;\n}\n\n");
+
+            std::fprintf(out, "// 符号を吸収して 1 回比較する。\n");
+            std::fprintf(out, "constexpr bool inside(long v, long lo, long hi) {\n");
+            std::fprintf(out, "    return (unsigned long)(v - lo) <= (unsigned long)(hi - lo);\n}\n\n");
+
+            std::fprintf(out, "// errors.add に当たるのはここ 1 か所だけ。\n");
+            std::fprintf(out, "inline void check(int at, const Config &c, const Report &r) {\n");
+            std::fprintf(out, "    const Check &k = checks[at];\n");
+            std::fprintf(out, "    if (!k.field) return;\n");
+            std::fprintf(out, "    const long lo = num(c, k.lo), hi = num(c, k.hi);\n");
+            std::fprintf(out, "    if (k.each)\n");
+            std::fprintf(out, "        for (const auto &kv : c.ruleWeights)\n");
+            std::fprintf(out, "            r((double)kv.second >= (double)lo && (double)kv.second <= (double)hi, kv.first,\n");
+            std::fprintf(out, "              std::string(kv.first) + \" の\" + k.msg);\n");
+            std::fprintf(out, "    else if (k.lo_open) {\n");
+            std::fprintf(out, "        const double v = value(c, k.field);\n");
+            std::fprintf(out, "        r(v > (double)lo && v <= (double)hi, k.field, k.msg);\n");
+            std::fprintf(out, "    } else r(inside((long)value(c, k.field), lo, hi), k.field, k.msg);\n");
+            std::fprintf(out, "}\n\n");
+
+            std::fprintf(out, "// 段を走らせ、閉じた段の箱をファイルに書いた順に繋ぐ。\n");
+            std::fprintf(out, "inline void validate(const Config &c, std::vector<Issue> &out) {\n");
+            std::fprintf(out, "    static const int natural[] = {");
+            for (size_t i = 0; i < natural.size(); i++)
+                std::fprintf(out, "%s%d", i ? ", " : "", natural[i]);
+            std::fprintf(out, "};\n");
+            std::fprintf(out, "    std::vector<Issue> box[step_count];\n");
+            std::fprintf(out, "    run([&](int at) { check(at, c, Report{box[at]}); });\n");
+            std::fprintf(out, "    for (int i : natural) out.insert(out.end(), box[i].begin(), box[i].end());\n");
+            std::fprintf(out, "}\n\n");
+        }
     }
 
     /* ---- 仮想変数: 最後に決める ---- */

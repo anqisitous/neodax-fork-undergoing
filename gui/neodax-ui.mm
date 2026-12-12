@@ -4260,6 +4260,11 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             if (!out) out = flag(argc, argv, "--out");
             if (!out) { fprintf(stderr, "capture: -o required\n"); return 1; }
             return capture_best(app, out, stdout) == 0 ? 0 : 2;
+        } else if (strcmp(cmd, "gridui") == 0) {
+            /* 文字グリッドの見本を 1 枚焼く。引数の解釈は実体 (plan/nx_gridui)
+               が持つ。ここは値渡しだけ (別の解釈を置かない)。 */
+            return nx_gridui_render(flag(argc, argv, "--out"),
+                                    flag(argc, argv, "--click"), stdout);
         } else if (strcmp(cmd, "display") == 0) {
             cmd_display(flag(argc, argv, "--app"),
                         flag(argc, argv, "-o"),
@@ -4333,6 +4338,57 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
                 free(st);
             }
             int rc = nx_threads_dups(db, stdout, within, apply, protect);
+            return rc == 0 ? 0 : 1;
+        } else if (strcmp(cmd, "aefix") == 0) {
+            /* ae の浅く並列な 1 往復分析。変更しない。
+               事実の入口は 2 つ: --facts (1 行 3 列の TSV) と --app
+               (fork の所在だけを stat で確かめる。中身の判定は
+               fix --path の既存経路が持つのでここでは作らない)。 */
+            const char *app = flag(argc, argv, "--app");
+            const char *ffile = flag(argc, argv, "--facts");
+            const char *rstr = flag(argc, argv, "--rounds");
+            const int rounds = (rstr && *rstr) ? atoi(rstr) : 8;
+            std::vector<std::string> owned;
+            std::vector<nx_aefix_fact_t> facts;
+            auto push_fact = [&](const std::string &k, const std::string &kk,
+                                 const std::string &v) {
+                owned.push_back(k); owned.push_back(kk); owned.push_back(v);
+            };
+            if (app && *app) {
+                struct stat st;
+                const int has_fork = stat(app, &st) == 0;
+                std::string lib = std::string(app) +
+                    "/Contents/Frameworks/AfterFXLib.framework/Versions/A/AfterFXLib";
+                const int has_lib = stat(lib.c_str(), &st) == 0;
+                push_fact("fs.app", "fork", has_fork ? "1" : "0");
+                push_fact("fs.bin", "lib", has_lib ? "1" : "0");
+            }
+            if (ffile && *ffile) {
+                FILE *fp = fopen(ffile, "r");
+                if (!fp) { printf("aefix: 事実を読めない: %s\n", ffile); return 1; }
+                char line[8192];
+                while (fgets(line, sizeof line, fp)) {
+                    char *k1 = line, *k2 = strchr(line, '\t');
+                    if (!k2) continue;
+                    *k2 = 0; char *k3 = strchr(k2 + 1, '\t');
+                    if (!k3) continue;
+                    *k3 = 0; char *nl = strchr(k3 + 1, '\n');
+                    if (nl) *nl = 0;
+                    push_fact(k1, k2 + 1, k3 + 1);
+                }
+                fclose(fp);
+            }
+            /* push_fact が owned を伸ばすので、fact は全部そろってから組む。 */
+            facts.reserve(owned.size() / 3);
+            for (size_t i = 0; i + 2 < owned.size(); i += 3)
+                facts.push_back(nx_aefix_fact_t{ owned[i].c_str(),
+                                                 owned[i + 1].c_str(),
+                                                 owned[i + 2].c_str() });
+            const nx_aefix_check_t *checks = NULL;
+            const char *const *guide = NULL;
+            const size_t n = nx_case_ae_list(&checks, &guide);
+            const int rc = nx_aefix_run(checks, n, guide, n,
+                                        facts.data(), facts.size(), rounds, stdout);
             return rc == 0 ? 0 : 1;
         } else if (strcmp(cmd, "advise-proc") == 0) {
             const char *st = flag(argc, argv, "--state");

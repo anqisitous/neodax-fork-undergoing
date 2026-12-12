@@ -76,6 +76,12 @@
 /* --- 状態から修復手順を導出する助言 --- */
 #include "plan/nx_advisor.hpp"
 
+/* --- 文字グリッド (文字位置を持つ画面。焼いて BMP にする) --- */
+#include "plan/nx_gridui.hpp"
+
+/* --- ae の浅く並列な 1 往復分析 (骨格。案件は nx_case_ae.cpp の 1 ファイル) --- */
+#include "plan/nx_aefix.hpp"
+
 /* --- app 単位 (分析の保存・1 個に絞って最善) --- */
 #include "plan/nx_appstore.hpp"
 #include "plan/nx_bestfix.hpp"

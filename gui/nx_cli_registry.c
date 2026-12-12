@@ -79,6 +79,7 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 { "plan",      "計画",        "判定", "--state",                "事実 → 問題 → 計画",                          NULL, NULL },
 { "case",      "場合分け",    "判定", "--path --kind --case",   "条件ごとの分岐を出す",                        NULL, NULL },
 { "splice",    "観測→判定",   "判定", "--state --key --show --bake --keep --header", "観測を TSV で渡し検査コードに判定させる (--header で折り返しの式を対象)", NULL, NULL },
+{ "aefix",     "ae 自発修復", "判定", "--facts --app --rounds", "ae の問題を浅く並列に解析し指針を出す (変更しない)", NULL, NULL },
 { "trace",     "追跡",        "判定", "--dir --show --use-cut --cpp",  "収束点から辿り trace を焼いて走らせる",        NULL, NULL },
 { "resolve",   "資産を当てる","判定", "--state --key --apply",   "ノード資産を状態に当てて独立評価",            NULL, NULL },
 { "baro",      "フロー採点",   "判定", "--dir",                   "フロー例を統合せずに横断採点する (デバッグ用。幅/扇/孤立)", NULL, NULL },
@@ -118,7 +119,7 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 /* ミニマル: 1 回で 1 つのことだけをする。書く。判定はしない。
    advice 系とは別の役割なので、まとめてここに置く。 */
 { "node-new",  "ノード作成",  "解析", "--dir --app --kind --key --label", "ノードを 1 つ作る", NULL, NULL },
-{ "node-set",  "ノード編集",  "解析", "--dir --app --kind --key --label", "ノードの値を書き換える", NULL, NULL },
+{ "node-set",  "ノード編集",  "解析", "--dir --app --kind --key --label --why", "ノードの値を書き換える (--why は理由の記録)", NULL, NULL },
 { "node-link", "ノード連結",  "解析", "--dir --app --from --kind --to", "ノード同士をつなぐ", NULL, NULL },
 { "node-rm",   "ノード削除",  "解析", "--dir --app --key --cascade", "ノードを消す (--cascade で辺も)", NULL, NULL },
 { "search",    "探索",        "解析", "--path --symbol --probe-ms --apply", "候補を探す",                               NULL, NULL },
@@ -145,6 +146,7 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 { "capture",   "撮影",        "画面", "--app --out",             "画面を撮る",                                  NULL, NULL },
 { "display",   "表示",        "画面", "--app --state",           "表示する",                                    NULL, NULL },
 { "desk-dump", "机",          "画面", "--ns",                    "いま開いているものを C++ にする",             NULL, NULL },
+{ "gridui",    "文字グリッド", "画面", "--out --click",           "文字グリッドの見本を BMP に焼き、--click の文字位置を返す", NULL, NULL },
 { NULL, NULL, NULL, NULL, NULL, NULL, NULL }
 };
 
