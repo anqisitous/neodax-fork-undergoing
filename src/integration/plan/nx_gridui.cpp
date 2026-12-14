@@ -89,7 +89,7 @@ extern "C" int nx_gridui_render(const char *out_path, const char *click, void *o
     FILE *o = (FILE *)out;
     const char *path = (out_path && *out_path) ? out_path : "nxgridui.bmp";
 
-    const int COLS = 96, ROWS = 36, DOT = 2;
+    const int COLS = 96, ROWS = 36, DOT = 3;
     nxg::Grid g(COLS, ROWS);
     build_scene(g);
 

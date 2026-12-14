@@ -1462,6 +1462,14 @@ extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
         if (head == "remind") {
             continue;   /* 展開済み。二重に読まない */
         }
+        /* 本体の継続行。'|' で始まる行は、直前の step の本体に足す。
+           1 行の do: に収まない本体 (複数文・複数関数) を spec に書けるようにする。
+           注意: この文法は the1 だけが解釈する。the2 の読み取りは触っていない。 */
+        if (!line.empty() && line[0] == '|' && !ops.empty()) {
+            ops.back().body += line.substr(1);
+            ops.back().body += "\n";
+            continue;
+        }
         if (head == "state") {
             /* "state k=v" も "state k v" も受ける。'=' があればそれで切り、
                無ければ空白で切る。以前は "k=v" を丸ごと key にしていたので

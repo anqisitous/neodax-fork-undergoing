@@ -1,0 +1,24 @@
+# validate_ranges.node — tpl-cpp に渡す唯一の入力。1 行 1 段。
+#
+#   node <id> <field> [in|each] <lo>..<hi> <文> run: <call>
+#   ・lo の直後の '<' は下端を開く。hi は Config の項でもよい (spaceSize/2)
+#   ・文は失敗したときの 1 行
+#
+# link <from> next <to>   (辺は a→b の順)
+#
+node head_fps    fps in 1..120                FPS は 1 以上 120 以下                    run: check_fps
+node head_space  spaceSize in 100..2000       空間サイズは 100 以上 2000 以下           run: check_space
+node mid_count   count in 1..500              個体数は 1 以上 500 以下                   run: check_count
+node mid_speed   maxSpeed 0<..500             最大速度は 0 より大きく 500 以下           run: check_speed
+node mid_accel   maxAcceleration 0<..500      最大加速度は 0 より大きく 500 以下         run: check_accel
+node mid_sight   sightRange 0<..spaceSize/2   視界範囲は 0 より大きく、空間サイズの半分以下 run: check_sight
+node tail_sep    separationRange 0<..sightRange 分離距離は 0 より大きく、視界範囲以下      run: check_sep
+node tail_weight ruleWeights each 0..1000       重みは 0 以上 1000 以下                  run: check_weight
+link head_fps next head_space
+link head_space next mid_speed
+link head_space next mid_count
+link head_space next mid_accel
+link head_space next mid_sight
+link mid_count next tail_sep
+link mid_count next tail_weight
+link mid_sight next tail_sep

@@ -5139,6 +5139,38 @@ int main(int argc, char **argv) {
             const int r = nx_dispatch_expanded(argc, argv, par, any_ok);
             if (r >= 0) return r;
         }
+        /* C++-like syntax detection: first token is insert/link/remove or contains =, ->, ∥, (, ), {, } */
+        {
+            const char *first = argv[1];
+            bool cpp_like = false;
+            if (first) {
+                if (strncmp(first, "insert", 6) == 0 ||
+                    strncmp(first, "link", 4) == 0 ||
+                    strncmp(first, "remove", 6) == 0) {
+                    cpp_like = true;
+                } else {
+                    for (const char *p = first; *p; ++p) {
+                        if (*p == '=' || *p == '(' || *p == ')' || *p == '{' || *p == '}') {
+                            cpp_like = true; break;
+                        }
+                        if (*p == '-' && p[1] == '>') { cpp_like = true; break; }
+                        if ((unsigned char)*p == 0xE2 && p[1] && p[2] &&
+                            (unsigned char)p[1] == 0x88 && (unsigned char)p[2] == 0xA5) {
+                            cpp_like = true; break; /* ∥ */
+                        }
+                    }
+                }
+            }
+            if (cpp_like) {
+                /* Reconstruct full line from argv[1..] */
+                std::string line;
+                for (int i = 1; i < argc; ++i) {
+                    if (i > 1) line += ' ';
+                    line += argv[i];
+                }
+                return nx_cmd_run(line.c_str(), stdout, stderr);
+            }
+        }
         return nx_cli_dispatch(argc, argv);
     }
 }

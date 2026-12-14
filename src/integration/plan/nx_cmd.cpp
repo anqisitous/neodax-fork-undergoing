@@ -94,30 +94,29 @@ int paren_balance(const std::string &s) {
 std::vector<std::string> to_argv(const std::string &block) {
     const std::vector<std::string> w = split_words(block);
     std::vector<std::string> a;
-    a.emplace_back("neodax-cmd");   /* argv[0] */
+    a.emplace_back("neodax-cmd");
     if (w.empty()) return a;
 
     const std::string &k = w[0];
 
     if (k == "insert") {
-        /* insert K     → node-new --key K
-           insert K = V → node-set --key K --label V */
         if (w.size() < 2) return {};
         if (w.size() >= 4 && w[2] == "=") {
             a.insert(a.end(), {"node-set", "--key", w[1], "--label", w[3]});
+            for (std::size_t i = 4; i < w.size(); ++i) a.push_back(w[i]);
         } else {
             a.insert(a.end(), {"node-new", "--key", w[1]});
+            for (std::size_t i = 2; i < w.size(); ++i) a.push_back(w[i]);
         }
     } else if (k == "link") {
-        /* link A -> B → node-link --from A --to B */
         if (w.size() < 4 || w[2] != "->") return {};
         a.insert(a.end(), {"node-link", "--from", w[1], "--to", w[3]});
+        for (std::size_t i = 4; i < w.size(); ++i) a.push_back(w[i]);
     } else if (k == "remove") {
-        /* remove K → node-rm --key K */
         if (w.size() < 2) return {};
         a.insert(a.end(), {"node-rm", "--key", w[1]});
+        for (std::size_t i = 2; i < w.size(); ++i) a.push_back(w[i]);
     } else {
-        /* 知らない語は、そのまま渡す (既存コマンドは今までどおり)。 */
         a.insert(a.end(), w.begin(), w.end());
     }
     return a;

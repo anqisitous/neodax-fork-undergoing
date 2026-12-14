@@ -26,3 +26,5 @@ gui/.run.tsv
 analysis/state/
 # CLI symlink (bin/ is ignored)
 neodax-ui
+nxgridui.bmp
+nxgridui.png

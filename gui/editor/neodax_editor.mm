@@ -32,6 +32,10 @@
 
 static NSString *const NxLinePasteboardType = @"org.neodax.editor.line";
 static NSString *const NxFilePasteboardType = @"org.neodax.editor.file";
+static NSString *const NxBackpackPasteboardType = @"org.neodax.editor.backpack";
+
+// バックパックに覚えるSnippetの最大数。古いものから捨てる。
+static const NSInteger NxBackpackMax = 60;
 
 static NSColor *NxBg(void)     { return [NSColor colorWithCalibratedRed:0.08 green:0.09 blue:0.11 alpha:1]; }
 static NSColor *NxPanel(void)  { return [NSColor colorWithCalibratedRed:0.11 green:0.12 blue:0.15 alpha:1]; }
@@ -74,6 +78,37 @@ static NSUInteger NxLineStart(NSString *s, NSInteger line) {
     return s.length;
 }
 
+/* IME の変換中 (marked text) を確定させる。
+   Return を 1 回だけ送る。変換前のひらがなではなく、
+   変換途中の候補 (漢字) が入るようにするため。 */
+static void NxCommitMarkedText(void) {
+    CGEventRef down = CGEventCreateKeyboardEvent(NULL, 36, true);
+    CGEventRef up   = CGEventCreateKeyboardEvent(NULL, 36, false);
+    if (down) { CGEventPost(kCGHIDEventTap, down); CFRelease(down); }
+    if (up)   { CGEventPost(kCGHIDEventTap, up);   CFRelease(up); }
+}
+
+// 今の 1 番目の応答者が「変換中」かどうか。変換中なら確定させる。
+// 入力欄 (NSTextField) は field editor が変換を持つので、そこも見る。
+static BOOL NxIsComposing(id fr) {
+    if (!fr) return NO;
+    if ([fr isKindOfClass:[NSControl class]]) {
+        NSTextView *ed = (NSTextView *)[(NSControl *)fr currentEditor];
+        if (ed && [ed hasMarkedText]) return YES;
+    }
+    if ([fr isKindOfClass:[NSTextView class]]) {
+        if ([(NSTextView *)fr hasMarkedText]) return YES;
+    }
+    return NO;
+}
+
+static BOOL NxCommitIMEIfComposing(NSWindow *w) {
+    if (!w) return NO;
+    if (!NxIsComposing(w.firstResponder)) return NO;
+    NxCommitMarkedText();
+    return YES;
+}
+
 static NSInteger NxLineLength(NSString *s, NSInteger line) {
     NSUInteger a = NxLineStart(s, line);
     if (a >= s.length) return 0;
@@ -82,6 +117,9 @@ static NSInteger NxLineLength(NSString *s, NSInteger line) {
 }
 
 @class NxEditorController;
+@class NxBackpackWindow;
+@class NxBackpackPicker;
+@class NxModeStrip;
 
 // ------------------------------------------------------------------
 // セル
@@ -551,6 +589,19 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 @property (nonatomic, strong) AVAudioPlayer *player;   // 鳴らすための 1 個を使い回す
 @property (nonatomic, strong) NSTextField *cmdLabel;
 
+/* ---- バックパック (よく使うコード) ----
+   独立フレームに置き、ドラッグで中央セルへ差し込む。
+   中身は「文字入力モードでドラッグ選択 → Enter」で覚える。改行は持たない。 */
+@property (nonatomic, strong) NSMutableArray<NSString *> *backpack;   // 新しい順
+@property (nonatomic, copy) NSString *lastExtracted;                  // 直前に取り出したコード
+@property (nonatomic) BOOL backpackMode;                              // クリックで置くモード
+@property (nonatomic, strong) NxBackpackWindow *backpackWindow;
+@property (nonatomic, strong) NxBackpackPicker *picker;
+@property (nonatomic, strong) NxModeStrip *modeStrip;
+@property (nonatomic, weak) NxCodeTextView *activeCode;
+@property (nonatomic) BOOL shiftDown;       // shift を押している間
+@property (nonatomic) BOOL shiftUsed;       // shift 和其它のキーを押した (単押しではない)
+
 - (nxedit::Project *)project;
 - (void)reloadNodeTable;
 - (void)showNodeAtIndex:(NSInteger)idx;
@@ -576,6 +627,345 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 - (void)commandClear;
 - (void)commandSelectCell:(NSInteger)num;
 - (void)commandRun:(NSString *)body;
+
+/* ---- バックパック ---- */
+- (void)toggleBackpackMode;
+- (void)shiftTap;
+- (BOOL)handleShiftEvent:(NSEvent *)event;
+- (void)openPicker;
+- (void)closePicker;
+- (void)pickerSearchDone;      // 検索欄で Return (IME なし) → 一覧へ
+- (void)pickerSearchFocus;     // 一覧から検索欄へ戻る
+- (void)pickerConfirm;         // 右矢印: 選んだコードを差し込む
+- (void)pickerListMoved;
+- (void)storeSelectionFromTextView:(NxCodeTextView *)tv;
+- (void)insertSnippet:(NSString *)s atIndex:(NSUInteger)i inTextView:(NxCodeTextView *)tv;
+- (void)backpackAdd:(NSString *)s;
+- (void)backpackReload;
+- (void)backpackSave;
+- (NSString *)backpackPath;
+- (void)updateModeStrip;
+@end
+
+// ==================================================================
+// バックパック (よく使うコードの置き場)
+//
+// 3 つの部品:
+//   NxBackpackWindow : 独立フレーム。覚えるコードの一覧。ドラッグで取り出す。
+//   NxBackpackPicker : 検索ボックスの下に出るトグル。検索欄 + 履歴一覧。
+//   NxModeStrip      : 文字入力 / クリックで置く のモード帯。
+// ==================================================================
+
+// ---- 独立フレームの中身 (一覧) ----
+@interface NxBackpackView : NxFlippedView <NSDraggingSource>
+@property (nonatomic, weak) NxEditorController *controller;
+@property (nonatomic) NSInteger selected;
+- (void)reloadItems;
+@end
+
+// ---- 独立フレーム (バックパック本体) ----
+@interface NxBackpackWindow : NSPanel
+@property (nonatomic, weak) NxEditorController *controller;
+@property (nonatomic, strong) NxBackpackView *view;
+- (void)reloadItems;
+@end
+
+// ---- トグルの検索欄 ----
+@interface NxPickerField : NSTextField
+@property (nonatomic, weak) NxEditorController *controller;
+@end
+
+// ---- トグルの一覧 (上下で選び、右で確定) ----
+@interface NxPickerListView : NSView
+@property (nonatomic, weak) NxEditorController *controller;
+@property (nonatomic, strong) NSMutableArray<NSString *> *items;
+@property (nonatomic) NSInteger selected;
+- (void)reloadItems;
+- (void)moveBy:(NSInteger)delta;
+- (NSString *)selectedText;
+@end
+
+// ---- 検索ボックスの下に出るトグル ----
+@interface NxBackpackPicker : NxBinaryView
+@property (nonatomic, weak) NxEditorController *controller;
+@property (nonatomic, strong) NxPickerField *field;
+@property (nonatomic, strong) NxPickerListView *list;
+- (void)showPicker;
+- (void)hidePicker;
+@end
+
+// ---- モード帯 ----
+@interface NxModeStrip : NxBinaryView
+@property (nonatomic, weak) NxEditorController *controller;
+@end
+
+@implementation NxBackpackView
+
+- (instancetype)initWithFrame:(NSRect)frame {
+    self = [super initWithFrame:frame];
+    if (!self) return nil;
+    self.selected = 0;
+    return self;
+}
+
+- (void)reloadItems { self.needsDisplay = YES; }
+
+- (NSString *)textAtRow:(NSInteger)i {
+    NSArray *items = self.controller.backpack;
+    if (i < 0 || i >= (NSInteger)items.count) return nil;
+    return items[(NSUInteger)i];
+}
+
+- (NSInteger)rowAtPoint:(NSPoint)p {
+    NSArray *items = self.controller.backpack;
+    if (p.y < 18) return -1;
+    NSInteger i = (NSInteger)((p.y - 18) / 16);
+    if (i < 0 || i >= (NSInteger)items.count) return -1;
+    return i;
+}
+
+- (void)drawRect:(NSRect)dirty {
+    [NxBg() setFill];
+    NSRectFill(self.bounds);
+
+    // 見出し。ドラッグで窓を動かすところ。
+    [NxAccent() setFill];
+    NSRectFill(NSMakeRect(0, 0, self.bounds.size.width, 16));
+    [@" backpack " drawAtPoint:NSMakePoint(6, 2) withAttributes:
+        @{NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:0.05 alpha:1],
+          NSFontAttributeName: [NSFont monospacedSystemFontOfSize:11 weight:NSFontWeightSemibold]}];
+
+    NSArray *items = self.controller.backpack;
+    NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
+    ps.lineBreakMode = NSLineBreakByTruncatingTail;
+    for (NSInteger i = 0; i < (NSInteger)items.count; i++) {
+        CGFloat y = 18 + i * 16;
+        if (y + 16 > self.bounds.size.height) break;
+        BOOL sel = (i == self.selected);
+        if (sel) {
+            [NxSelect() setFill];
+            NSRectFill(NSMakeRect(0, y, self.bounds.size.width, 16));
+        }
+        NSString *t = [NSString stringWithFormat:@" %ld] %@", (long)(i + 1), items[(NSUInteger)i]];
+        [t drawInRect:NSMakeRect(6, y + 1, self.bounds.size.width - 12, 14) withAttributes:
+            @{NSForegroundColorAttributeName: sel ? NxText() : NxDim(),
+              NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular],
+              NSParagraphStyleAttributeName: ps}];
+    }
+    if (!items.count) {
+        [@"(空)" drawAtPoint:NSMakePoint(6, 22) withAttributes:
+            @{NSForegroundColorAttributeName: NxDim(),
+              NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular]}];
+    }
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    if (p.y < 16) {                       // 見出しは窓を動かす
+        [self.window performWindowDragWithEvent:event];
+        return;
+    }
+    NSInteger i = [self rowAtPoint:p];
+    if (i < 0) return;
+    self.selected = i;
+    self.needsDisplay = YES;
+}
+
+- (void)mouseDragged:(NSEvent *)event {
+    NSString *s = [self textAtRow:self.selected];
+    if (!s.length) return;
+    NSPasteboardItem *item = [[NSPasteboardItem alloc] init];
+    [item setString:s forType:NxBackpackPasteboardType];
+    [item setString:s forType:NSPasteboardTypeString];
+    NSDraggingItem *di = [[NSDraggingItem alloc] initWithPasteboardWriter:item];
+    di.draggingFrame = NSMakeRect(0, 0, 120, 16);
+    [self beginDraggingSessionWithItems:@[di] event:event source:self];
+}
+
+- (NSDragOperation)draggingSession:(NSDraggingSession *)session
+    sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
+    return NSDragOperationCopy;
+}
+
+@end
+
+@implementation NxBackpackWindow
+
+- (instancetype)init {
+    NSRect r = NSMakeRect(0, 0, 280, 220);
+    self = [super initWithContentRect:r
+                            styleMask:NSWindowStyleMaskBorderless
+                              backing:NSBackingStoreBuffered
+                                defer:NO];
+    if (!self) return nil;
+    self.backgroundColor = NxBg();
+    self.opaque = YES;
+    self.hasShadow = YES;
+    self.level = NSNormalWindowLevel;
+    [self setReleasedWhenClosed:NO];
+    NxBackpackView *v = [[NxBackpackView alloc] initWithFrame:r];
+    [self setContentView:v];
+    self.view = v;
+    return self;
+}
+
+- (void)reloadItems { [self.view reloadItems]; }
+
+- (void)sendEvent:(NSEvent *)event {
+    // 独立フレームでも shift 単押しは同じ扱いにする。
+    if (self.controller) [self.controller handleShiftEvent:event];
+    [super sendEvent:event];
+}
+
+@end
+
+@implementation NxPickerField
+
+// 入力欄のキーは field editor が受け取るので、keyDown ではなく
+// コントローラの control:textView:doCommandBySelector: で受ける。
+
+@end
+
+@implementation NxPickerListView
+
+- (instancetype)initWithFrame:(NSRect)frame {
+    self = [super initWithFrame:frame];
+    if (!self) return nil;
+    self.items = [NSMutableArray array];
+    self.selected = 0;
+    return self;
+}
+
+- (BOOL)acceptsFirstResponder { return YES; }
+- (BOOL)canBecomeKeyView { return YES; }
+
+- (void)reloadItems {
+    [self.items removeAllObjects];
+    NSString *q = NxTrim(self.controller.picker.field.stringValue);
+    for (NSString *s in self.controller.backpack) {
+        if (q.length) {
+            NSString *ls = s.lowercaseString;
+            if ([ls rangeOfString:q.lowercaseString].location == NSNotFound) continue;
+        }
+        [self.items addObject:s];
+    }
+    if (self.selected >= (NSInteger)self.items.count)
+        self.selected = (NSInteger)self.items.count - 1;
+    if (self.selected < 0) self.selected = 0;
+    self.needsDisplay = YES;
+}
+
+- (void)moveBy:(NSInteger)delta {
+    if (!self.items.count) return;
+    NSInteger n = (NSInteger)self.items.count;
+    self.selected = ((self.selected + delta) % n + n) % n;
+    self.needsDisplay = YES;
+    [self.controller pickerListMoved];
+}
+
+- (NSString *)selectedText {
+    if (self.selected < 0 || self.selected >= (NSInteger)self.items.count) return nil;
+    return self.items[(NSUInteger)self.selected];
+}
+
+- (void)drawRect:(NSRect)dirty {
+    [NxBg() setFill];
+    NSRectFill(self.bounds);
+    NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
+    ps.lineBreakMode = NSLineBreakByTruncatingTail;
+    for (NSInteger i = 0; i < (NSInteger)self.items.count; i++) {
+        CGFloat y = i * 16;
+        if (y + 16 > self.bounds.size.height) break;
+        BOOL sel = (i == self.selected);
+        if (sel) {
+            [NxSelect() setFill];
+            NSRectFill(NSMakeRect(0, y, self.bounds.size.width, 16));
+        }
+        NSString *t = [NSString stringWithFormat:@" %@", self.items[(NSUInteger)i]];
+        [t drawInRect:NSMakeRect(6, y + 1, self.bounds.size.width - 12, 14) withAttributes:
+            @{NSForegroundColorAttributeName: sel ? NxText() : NxDim(),
+              NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular],
+              NSParagraphStyleAttributeName: ps}];
+    }
+    if (!self.items.count) {
+        [@"(該当なし)" drawAtPoint:NSMakePoint(6, 2) withAttributes:
+            @{NSForegroundColorAttributeName: NxDim(),
+              NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular]}];
+    }
+}
+
+- (void)keyDown:(NSEvent *)event {
+    unsigned short key = event.keyCode;
+    if (key == 126) { [self moveBy:-1]; return; }   // ↑ : 1 つ前
+    if (key == 125) { [self moveBy:1];  return; }   // ↓ : 1 つ後
+    if (key == 124) { [self.controller pickerConfirm]; return; }  // → : 確定
+    if (key == 36)  { [self.controller pickerConfirm]; return; }  // Return でも確定
+    if (key == 53)  { [self.controller pickerSearchFocus]; return; } // Esc : 検索欄へ戻る
+    [super keyDown:event];
+}
+
+@end
+
+@implementation NxBackpackPicker
+
+- (instancetype)initWithFrame:(NSRect)frame {
+    self = [super initWithFrame:frame];
+    if (!self) return nil;
+
+    self.field = [[NxPickerField alloc] initWithFrame:NSMakeRect(46, 20, frame.size.width - 54, 18)];
+    self.field.bezeled = NO;
+    self.field.bordered = NO;
+    self.field.drawsBackground = NO;
+    self.field.focusRingType = NSFocusRingTypeNone;
+    self.field.font = [NSFont monospacedSystemFontOfSize:11 weight:NSFontWeightRegular];
+    self.field.textColor = NxText();
+    self.field.placeholderString = @"検索 (空で全部)";
+    [self addSubview:self.field];
+
+    self.list = [[NxPickerListView alloc] initWithFrame:
+        NSMakeRect(4, 42, frame.size.width - 8, frame.size.height - 48)];
+    [self addSubview:self.list];
+
+    self.hidden = YES;
+    return self;
+}
+
+- (void)showPicker { self.hidden = NO; self.needsDisplay = YES; }
+- (void)hidePicker { self.hidden = YES; }
+
+- (void)drawRect:(NSRect)dirty {
+    [super drawRect:dirty];
+    [NxAccent() setFill];
+    NSRectFill(NSMakeRect(0, 0, self.bounds.size.width, 16));
+    [@" backpack: Tab トグル " drawAtPoint:NSMakePoint(6, 2) withAttributes:
+        @{NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:0.05 alpha:1],
+          NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightSemibold]}];
+    [@"検索:" drawAtPoint:NSMakePoint(8, 23) withAttributes:
+        @{NSForegroundColorAttributeName: NxDim(),
+          NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular]}];
+}
+
+@end
+
+@implementation NxModeStrip
+
+- (void)drawRect:(NSRect)dirty {
+    [NxPanel() setFill];
+    NSRectFill(self.bounds);
+    BOOL click = self.controller.backpackMode;
+    NSString *t = click ? @" [CLICK] クリックで置く (shift x1 / Tab=トグル)"
+                         : @" [TEXT]  文字入力 (shift x1 で クリックで置くへ)";
+    [t drawAtPoint:NSMakePoint(6, 2) withAttributes:
+        @{NSForegroundColorAttributeName: click ? NxText() : NxDim(),
+          NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightSemibold]}];
+    [NxLine() setFill];
+    NSRectFill(NSMakeRect(0, self.bounds.size.height - 1, self.bounds.size.width, 1));
+    if (click) {
+        [NxAccent() setFill];
+        NSRectFill(NSMakeRect(0, 0, 3, self.bounds.size.height - 1));
+    }
+}
+
 @end
 
 // ==================================================================
@@ -612,6 +1002,22 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     if (flags & NSEventModifierFlagOption) {
         if (key == 126) { [self.controller focusCellFromTextView:self delta:-1]; return; }
         if (key == 125) { [self.controller focusCellFromTextView:self delta:1];  return; }
+    }
+
+    // ---- バックパック ----
+    // Tab (shift モードだけ): 検索ボックスの下に出るトグルを開く。
+    if (key == 48 && !ctrl && !cmd) {   // 48 = Tab
+        if (self.controller.backpackMode) { [self.controller openPicker]; return; }
+    }
+    // Enter: 選択があればバックパックに覚える。改行は持たない。
+    // 変換中 (marked text) なら IME に任せる。握り潰すと
+    // 変換前のひらがなが入ってしまうので、ここでは触らない。
+    if (key == 36 && !ctrl && !cmd) {
+        if ([self hasMarkedText]) { [super keyDown:event]; return; }
+        if (!self.controller.backpackMode && self.selectedRange.length > 0) {
+            [self.controller storeSelectionFromTextView:self];
+            return;
+        }
     }
     // ノード一覧の絞り込みへ (⌥F) / ファイル番号欄へ (⌥N)
     if (ctrl && key == 3) { [self.controller focusSearchCell]; return; }   // Ctrl+F
@@ -664,6 +1070,52 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     }
 
     [super keyDown:event];
+}
+
+- (BOOL)becomeFirstResponder {
+    if (self.controller) self.controller.activeCode = self;
+    return [super becomeFirstResponder];
+}
+
+/* クリックした文字の位置 (文字 indexes)。挿入位置の判定に使う。
+   characterIndexForInsertionAtPoint: は「その位置の文字に対応する
+   挿入点」を返すので、クリックした文字のところにそのまま入る。 */
+- (NSUInteger)characterIndexAtPoint:(NSPoint)p {
+    NSUInteger idx = [self characterIndexForInsertionAtPoint:p];
+    if (idx > self.string.length) idx = self.string.length;
+    return idx;
+}
+
+/* 「クリックで置く」モード: クリックした文字の位置に直前のコードを 1 クリックで入れる。
+   毎回入れるので、6 クリックすれば 6 箇所が直る。 */
+- (void)mouseDown:(NSEvent *)event {
+    NxEditorController *ctl = self.controller;
+    if (ctl && ctl.backpackMode && ctl.lastExtracted.length) {
+        NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+        NSUInteger idx = [self characterIndexAtPoint:p];
+        [ctl insertSnippet:ctl.lastExtracted atIndex:idx inTextView:self];
+        [self.window makeFirstResponder:self];
+        return;
+    }
+    [super mouseDown:event];
+}
+
+/* バックパックからドラッグでドロップ: ドロップした文字の位置に入れる。 */
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
+    if ([sender.draggingPasteboard stringForType:NxBackpackPasteboardType])
+        return NSDragOperationCopy;
+    return [super draggingEntered:sender];
+}
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
+    NSString *s = [sender.draggingPasteboard stringForType:NxBackpackPasteboardType];
+    if (!s.length) return [super performDragOperation:sender];
+    NSPoint p = [self convertPoint:sender.draggingLocation fromView:nil];
+    NSUInteger idx = [self characterIndexAtPoint:p];
+    [self.controller insertSnippet:s atIndex:idx inTextView:self];
+    self.controller.lastExtracted = s;
+    self.controller.status.stringValue = [NSString stringWithFormat:@"差し込み: %@", s];
+    return YES;
 }
 
 - (void)updateSemanticName {
@@ -730,6 +1182,8 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     tv.textContainer.widthTracksTextView = NO;
     tv.textContainer.containerSize = NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX);
     tv.textContainerInset = NSMakeSize(4, 2);
+    // バックパックからのドロップを受け取る (文字の位置に入れる)。
+    [tv registerForDraggedTypes:@[NxBackpackPasteboardType]];
     [self addSubview:tv];
     self.textView = tv;
     return self;
@@ -996,32 +1450,41 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 // どのビューがファーストレスポンダでも、":" から始まる入力はここで受ける。
 // テキスト編集中でも動くので、モードを先に切り替える操作が要らない。
 - (void)sendEvent:(NSEvent *)event {
-    if (event.type == NSEventTypeKeyDown && self.controller) {
-        NSEventModifierFlags f =
-            event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
-        BOOL cmdKey = (f & NSEventModifierFlagCommand) != 0;
-        BOOL ctrl = (f & NSEventModifierFlagControl) != 0;
-        NSString *ch = event.charactersIgnoringModifiers ?: @"";
+    if (self.controller) {
+        // shift 単押しの判定。モード切替と IME 確定がここに乗る。
+        [self.controller handleShiftEvent:event];
 
-        // コマンドが開いている間は、全てのキーをここに集める (エディタに漏らさない)
-        if (self.controller.cmdOpen && !cmdKey) {
-            [self.controller commandKey:ch keyCode:event.keyCode ctrl:ctrl];
-            return;
-        }
-        // 開いていない状態で ":" (Shift+;) が来たら開始。他は普段どおり通す。
-        if (!cmdKey && [ch isEqualToString:@":"]) {
-            [self.controller commandKey:ch keyCode:event.keyCode ctrl:ctrl];
-            return;
-        }
-        // Ctrl+Tab / Ctrl+1..9 は、どのビューにフォーカスがあっても窓で受ける。
-        if (ctrl && event.keyCode == 48) {
-            if (f & NSEventModifierFlagShift) [self.controller prevFileTab];
-            else [self.controller nextFileTab];
-            return;
-        }
-        if (ctrl && event.keyCode >= 18 && event.keyCode <= 26) {
-            [self.controller.tabBar selectIndex:(NSInteger)event.keyCode - 18];
-            return;
+        if (event.type == NSEventTypeKeyDown) {
+            NSEventModifierFlags f =
+                event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+            BOOL cmdKey = (f & NSEventModifierFlagCommand) != 0;
+            BOOL ctrl = (f & NSEventModifierFlagControl) != 0;
+            NSString *ch = event.charactersIgnoringModifiers ?: @"";
+
+            // shift と其它のキーを押した → 単押しではない。
+            if ((f & NSEventModifierFlagShift) && event.keyCode != 56)
+                self.controller.shiftUsed = YES;
+
+            // コマンドが開いている間は、全てのキーをここに集める (エディタに漏らさない)
+            if (self.controller.cmdOpen && !cmdKey) {
+                [self.controller commandKey:ch keyCode:event.keyCode ctrl:ctrl];
+                return;
+            }
+            // 開いていない状態で ":" (Shift+;) が来たら開始。他は普段どおり通す。
+            if (!cmdKey && [ch isEqualToString:@":"]) {
+                [self.controller commandKey:ch keyCode:event.keyCode ctrl:ctrl];
+                return;
+            }
+            // Ctrl+Tab / Ctrl+1..9 は、どのビューにフォーカスがあっても窓で受ける。
+            if (ctrl && event.keyCode == 48) {
+                if (f & NSEventModifierFlagShift) [self.controller prevFileTab];
+                else [self.controller nextFileTab];
+                return;
+            }
+            if (ctrl && event.keyCode >= 18 && event.keyCode <= 26) {
+                [self.controller.tabBar selectIndex:(NSInteger)event.keyCode - 18];
+                return;
+            }
         }
     }
     [super sendEvent:event];
@@ -1135,6 +1598,14 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     self.nodeScroll.layer.borderColor = NxLine().CGColor;
     [left addSubview:self.nodeScroll];
 
+    // 検索ボックスの下に出るトグル (shift モードのときだけ Tab で開く)。
+    self.picker = [[NxBackpackPicker alloc] initWithFrame:NSMakeRect(10, 40, leftW - 20, 190)];
+    self.picker.controller = self;
+    self.picker.field.controller = self;
+    self.picker.field.delegate = self;
+    self.picker.list.controller = self;
+    [left addSubview:self.picker];
+
     self.saveButton = [[NxSquareButton alloc] initWithFrame:NSMakeRect(10, H - 104, leftW - 20, 24)
                                                         title:@"保存 (Cmd+S)"];
     self.saveButton.target = self;
@@ -1165,10 +1636,16 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     [left addSubview:self.status];
 
     // ---- 中央 ----
+    // モード帯 (shift 単押しで 文字入力 / クリックで置く を切替)。
+    self.modeStrip = [[NxModeStrip alloc] initWithFrame:NSMakeRect(0, 0, centerW, 16)];
+    self.modeStrip.controller = self;
+    self.modeStrip.autoresizingMask = NSViewWidthSizable;
+    [center addSubview:self.modeStrip];
+
     self.stack = [[NxCellStackView alloc] initWithFrame:NSMakeRect(0, 0, centerW, H)];
     self.stack.controller = self;
     self.stack.autoresizingMask = NSViewWidthSizable;
-    self.cellScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, centerW, H)];
+    self.cellScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 16, centerW, H - 16)];
     self.cellScroll.hasVerticalScroller = NO;
     self.cellScroll.hasHorizontalScroller = NO;
     self.cellScroll.autohidesScrollers = YES;
@@ -1223,6 +1700,20 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     self.lineScroll.layer.borderWidth = 1;
     self.lineScroll.layer.borderColor = NxLine().CGColor;
     [right addSubview:self.lineScroll];
+
+    // ---- バックパック (独立フレーム) ----
+    // よく使うコードを置く。ドラッグで中央セルへ取り出せる。
+    self.backpackWindow = [[NxBackpackWindow alloc] init];
+    self.backpackWindow.controller = self;
+    self.backpackWindow.view.controller = self;
+    [self.window addChildWindow:self.backpackWindow ordered:NSWindowAbove];
+    NSRect mf = self.window.frame;
+    NSRect bf = self.backpackWindow.frame;
+    bf.origin.x = NSMaxX(mf) - NSWidth(bf) - 12;
+    bf.origin.y = NSMaxY(mf) - NSHeight(bf) - 46;
+    [self.backpackWindow setFrame:bf display:YES];
+    [self.backpackWindow orderFront:nil];
+    [self backpackReload];
 
     [self.window makeKeyAndOrderFront:nil];
 }
@@ -1964,6 +2455,217 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     [self scrollToCellView:v];
 }
 
+// ==================================================================
+// バックパック (よく使うコード)
+//
+// 独立フレームに覚えて置き、ドラッグ (または Tab トグル) で
+// 中央セルへ差し込む。中身は 1 行だけ (改行は持たない)。
+// ==================================================================
+- (NSString *)backpackPath {
+    NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@".neodax"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:nil];
+    return [dir stringByAppendingPathComponent:@"backpack.tsv"];
+}
+
+- (void)backpackReload {
+    self.backpack = [NSMutableArray array];
+    NSString *txt = [NSString stringWithContentsOfFile:[self backpackPath]
+                                               encoding:NSUTF8StringEncoding error:nil];
+    if (txt.length) {
+        for (NSString *l in [txt componentsSeparatedByString:@"\n"]) {
+            if (!l.length) continue;
+            [self.backpack addObject:l];
+        }
+    }
+    [self.backpackWindow reloadItems];
+}
+
+- (void)backpackSave {
+    NSString *txt = [self.backpack componentsJoinedByString:@"\n"];
+    [txt writeToFile:[self backpackPath] atomically:YES
+            encoding:NSUTF8StringEncoding error:nil];
+}
+
+- (void)backpackAdd:(NSString *)s {
+    if (!s.length) return;
+    if (self.backpack.count && [self.backpack.firstObject isEqualToString:s]) return;
+    [self.backpack insertObject:s atIndex:0];
+    while ((NSInteger)self.backpack.count > NxBackpackMax) [self.backpack removeLastObject];
+    [self backpackSave];
+    [self.backpackWindow reloadItems];
+}
+
+/* 文字入力モードでドラッグ選択 → Enter で覚える。 */
+- (void)storeSelectionFromTextView:(NxCodeTextView *)tv {
+    NSRange sel = tv.selectedRange;
+    if (sel.length == 0) return;
+    NSString *s = [tv.string substringWithRange:sel];
+    // 改行は持たない。1 スニペット = 1 行。
+    s = [[s componentsSeparatedByString:@"\n"] componentsJoinedByString:@" "];
+    s = NxTrim(s);
+    if (!s.length) return;
+    [self backpackAdd:s];
+    self.status.stringValue = [NSString stringWithFormat:@"バックパックに覚える (%ld 件): %@",
+                                (long)self.backpack.count, s];
+}
+
+/* 指定の位置にコードを 1 つ入れる。取り消しにも載る (insertText 経由)。 */
+- (void)insertSnippet:(NSString *)s atIndex:(NSUInteger)i inTextView:(NxCodeTextView *)tv {
+    if (!s.length || !tv) return;
+    NSUInteger loc = (i > tv.string.length) ? tv.string.length : i;
+    [tv insertText:s replacementRange:NSMakeRange(loc, 0)];
+    tv.selectedRange = NSMakeRange(loc + s.length, 0);
+    [tv.layoutManager ensureLayoutForTextContainer:tv.textContainer];
+}
+
+// ---- モード (shift 単押しで切替) ----
+- (void)toggleBackpackMode {
+    self.backpackMode = !self.backpackMode;
+    if (!self.backpackMode) [self closePicker];
+    [self updateModeStrip];
+    self.status.stringValue = self.backpackMode
+        ? @"クリックで置くモード (直前のコードを 1 クリックで挿入 / Tab でトグル)"
+        : @"文字入力モード (選択 → Enter でバックパックに覚える)";
+}
+
+/* バックパックの独立フレームを出し入れする。 */
+- (void)toggleBackpackWindow:(id)s {
+    if (!self.backpackWindow) return;
+    if (self.backpackWindow.isVisible) {
+        [self.backpackWindow orderOut:nil];
+    } else {
+        if (!self.backpackWindow.parentWindow)
+            [self.window addChildWindow:self.backpackWindow ordered:NSWindowAbove];
+        [self.backpackWindow orderFront:nil];
+    }
+}
+
+- (void)updateModeStrip {
+    [self.modeStrip setNeedsDisplay:YES];
+}
+
+/* shift 単押し。浮いてる変換状態があれば、その確定を先にやる。 */
+- (void)shiftTap {
+    NSWindow *w = self.window.isKeyWindow ? self.window : NSApp.keyWindow;
+    if (w && NxCommitIMEIfComposing(w)) return;
+    [self toggleBackpackMode];
+}
+
+/* shift の単押し判定。どの窓にフォーカスがあっても同じ扱いにする。 */
+- (BOOL)handleShiftEvent:(NSEvent *)event {
+    if (event.type == NSEventTypeKeyDown) {
+        if ((event.modifierFlags & NSEventModifierFlagShift) && event.keyCode != 56)
+            self.shiftUsed = YES;
+        return NO;
+    }
+    if (event.type == NSEventTypeFlagsChanged) {
+        BOOL now = (event.modifierFlags & NSEventModifierFlagShift) != 0;
+        if (now) {
+            if (!self.shiftDown) { self.shiftDown = YES; self.shiftUsed = NO; }
+        } else if (self.shiftDown) {
+            self.shiftDown = NO;
+            if (!self.shiftUsed) [self shiftTap];
+        }
+        return NO;
+    }
+    if (event.type == NSEventTypeKeyUp && event.keyCode == 56) {
+        // flagsChanged が来なかった場合の保険。
+        if (self.shiftDown) {
+            self.shiftDown = NO;
+            if (!self.shiftUsed) [self shiftTap];
+        }
+        return NO;
+    }
+    return NO;
+}
+
+// ---- Tab トグル (検索ボックスの下) ----
+- (void)openPicker {
+    if (!self.backpackMode) { NSBeep(); return; }
+    if (!self.backpack.count) {
+        NSBeep();
+        self.status.stringValue = @"バックパックは空です (選択 → Enter で覚える)";
+        return;
+    }
+    [self.picker showPicker];
+    [self.picker.list reloadItems];
+    [self.window makeFirstResponder:self.picker.field];
+    [self.picker.field selectText:nil];
+}
+
+- (void)closePicker {
+    if (!self.picker || self.picker.hidden) return;
+    [self.picker hidePicker];
+    if (self.activeCode) [self.window makeFirstResponder:self.activeCode];
+}
+
+/* 検索欄で Return (IME がなければ): 一覧へ。↑/↓ で選び、右で確定。 */
+- (void)pickerSearchDone {
+    [self.window makeFirstResponder:self.picker.list];
+}
+
+/* 一覧から検索欄へ戻る。 */
+- (void)pickerSearchFocus {
+    [self.window makeFirstResponder:self.picker.field];
+    [self.picker.field selectText:nil];
+}
+
+/* 右矢印: 選んだコードを中央セルへ差し込む。 */
+- (void)pickerConfirm {
+    NSString *s = [self.picker.list selectedText];
+    if (!s.length) { NSBeep(); return; }
+    NxCodeTextView *tv = self.activeCode;
+    if (!tv && self.stack.cellViews.count)
+        tv = (NxCodeTextView *)self.stack.cellViews.firstObject.textView;
+    if (tv) {
+        [self insertSnippet:s atIndex:tv.selectedRange.location inTextView:tv];
+        [self.window makeFirstResponder:tv];
+    }
+    self.lastExtracted = s;
+    [self closePicker];
+    self.status.stringValue = [NSString stringWithFormat:@"差し込み: %@", s];
+}
+
+- (void)pickerListMoved {
+    NSString *s = [self.picker.list selectedText];
+    self.status.stringValue = s.length ? [NSString stringWithFormat:@"選択: %@", s] : @"";
+}
+
+// 検索欄の 1 打ごとに絞り直す (上下キーはトグルに動かさない)。
+- (void)controlTextDidChange:(NSNotification *)n {
+    if (n.object == self.picker.field) {
+        [self.picker.list reloadItems];
+        return;
+    }
+}
+
+/* 検索欄のコマンド。入力欄は field editor が受け取るので、
+   ここ (デリゲート) で受ける。↑/↓ はトグルに動かさない。 */
+- (BOOL)control:(NSControl *)c textView:(NSTextView *)tv doCommandBySelector:(SEL)sel {
+    if (c != self.picker.field) return NO;
+    if (sel == @selector(insertNewline:)) {
+        // 変換中なら IME に任せる。変換前のひらがなを入れない。
+        if ([tv hasMarkedText]) return YES;
+        [self pickerSearchDone];       // 一覧へ (↑/↓ で選び、右で確定)
+        return YES;
+    }
+    if (sel == @selector(insertTab:)) {
+        [self pickerSearchDone];
+        return YES;
+    }
+    if (sel == @selector(cancelOperation:)) {
+        [self closePicker];
+        return YES;
+    }
+    if (sel == @selector(moveUp:) || sel == @selector(moveDown:)) {
+        return YES;                     // 検索入力に任せる (トグルは動かさない)
+    }
+    return NO;
+}
+
 - (void)saveAll {
     if (!_project) return;
     NSMutableDictionary<NSString *, NSMutableArray<NSDictionary *> *> *byFile =
@@ -2042,6 +2744,7 @@ static void build_menu(NxEditorController *ctl) {
     NSMenu *appMenu = [[NSMenu alloc] init];
     [appMenu addItemWithTitle:@"フォルダを開く…" action:@selector(openFolderAction:) keyEquivalent:@"o"].target = ctl;
     [appMenu addItemWithTitle:@"保存" action:@selector(saveAllAction:) keyEquivalent:@"s"].target = ctl;
+    [appMenu addItemWithTitle:@"バックパックの表示 / 隠す" action:@selector(toggleBackpackWindow:) keyEquivalent:@"b"].target = ctl;
     [appMenu addItemWithTitle:@"従来の NeoDAX" action:@selector(launchLegacy:) keyEquivalent:@"N"].target = ctl;
     [appMenu addItem:[NSMenuItem separatorItem]];
     [appMenu addItemWithTitle:@"終了" action:@selector(terminate:) keyEquivalent:@"q"].target = NSApp;
