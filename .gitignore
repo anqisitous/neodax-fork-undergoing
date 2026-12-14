@@ -26,5 +26,10 @@ gui/.run.tsv
 analysis/state/
 # CLI symlink (bin/ is ignored)
 neodax-ui
-nxgridui.bmp
-nxgridui.png
+# スクショ等の画像はプライバシーのため追跡しない (AGENTS.md 参照)
+*.png
+*.jpg
+*.jpeg
+*.bmp
+*.gif
+*.heic
