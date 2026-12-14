@@ -1,0 +1,3755 @@
+
+
+
+
+ビット配列 - Wikipedia
+(function(){var className="client-js vector-feature-language-in-header-enabled vector-feature-language-in-main-menu-disabled vector-feature-language-in-main-page-header-disabled vector-feature-page-tools-pinned-disabled vector-feature-toc-pinned-clientpref-1 vector-feature-main-menu-pinned-disabled vector-feature-limited-width-clientpref-1 vector-feature-limited-width-content-enabled vector-feature-custom-font-size-clientpref-1 vector-feature-appearance-pinned-clientpref-1 skin-theme-clientpref-day vector-sticky-header-enabled vector-toc-available skin-thumbsize-clientpref-standard skin-underline-clientpref-browser";var cookie=document.cookie.match(/(?:^|; )jawikimwclientpreferences=([^;]+)/);if(cookie){cookie[1].split('%2C').forEach(function(pref){className=className.replace(new RegExp('(^| )'+pref.replace(/-clientpref-\w+$|[^\w-]+/g,'')+'-clientpref-\\w+( |$)'),'$1'+pref+'$2');});}document.documentElement.className=className;}());RLCONF={"wgBreakFrames":false,"wgSeparatorTransformTable":["",""],"wgDigitTransformTable":["",""],"wgDefaultDateFormat":"ja","wgMonthNames":["","1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"],"wgRequestId":"57a19977-e070-42ac-81e5-56dc2d1333be","wgCanonicalNamespace":"","wgCanonicalSpecialPageName":false,"wgNamespaceNumber":0,"wgPageName":"ビット配列","wgTitle":"ビット配列","wgCurRevisionId":110744589,"wgRevisionId":110744589,"wgArticleId":5284584,"wgIsArticle":true,"wgIsRedirect":false,"wgAction":"view","wgUserName":null,"wgUserGroups":["*"],"wgCategories":["出典を必要とする記事/2010年12月","解消済み仮リンクを含む記事","出典テンプレートの呼び出しエラーがある記事/accessdate","Webarchiveテンプレートのウェイバックリンク","配列","ビットデータ構造"],"wgPageViewLanguage":"ja","wgPageContentLanguage":"ja","wgPageContentModel":"wikitext","wgRelevantPageName":"ビット配列","wgRelevantArticleId":5284584,"wgTempUserName":null,"wgIsProbablyEditable":true,"wgRelevantPageIsProbablyEditable":true,"wgRestrictionEdit":[],"wgRestrictionMove":[],"wgNoticeProject":"wikipedia","wgCiteReferencePreviewsActive":true,"wgConfirmEditCaptchaNeededForGenericEdit":"hcaptcha","wgConfirmEditForceShowCaptcha":false,"wgConfirmEditHCaptchaSiteKey":"5d0c670e-a5f4-4258-ad16-1f42792c9c62","wgMediaViewerOnClick":true,"wgMediaViewerEnabledByDefault":true,"wgMediaViewerDesktopVue":false,"wgPopupsFlags":0,"wgVisualEditor":{"pageLanguageCode":"ja","pageLanguageDir":"ltr","pageVariantFallbacks":"ja","editCheckSuggestionsAvailable":false},"wgWMESchemaEditAttemptStepOversample":false,"wgWMEPageLength":30000,"wgParsoidHtmlVersion":"2.8.0","parsermigration-parsoid":true,"wgTestKitchenUserExperiments":{"overrides":[],"enrolled":[],"assigned":[],"subject_ids":[]},"wgEditSubmitButtonLabelPublish":true,"wgVisualEditorPageIsDisambiguation":false,"wgULSPosition":"interlanguage","wgULSisCompactLinksEnabled":false,"wgULSContentLanguageSelectorEnabled":true,"wgULSLanguageSelectorV2Enabled":true,"wgWikibaseItemId":"Q1992074","wgCheckUserClientHintsHeadersJsApi":["brands","architecture","bitness","fullVersionList","mobile","model","platform","platformVersion"],"wgCheckUserClientHintsInEditRequest":true};
+RLSTATE={"ext.gadget.PDFLinkIcon":"ready","ext.gadget.RedirectColor":"ready","ext.globalCssJs.user.styles":"ready","site.styles":"ready","user.styles":"ready","ext.globalCssJs.user":"ready","user":"ready","user.options":"loading","ext.math.styles":"ready","ext.pygments":"ready","ext.cite.parsoid.styles":"ready","ext.cite.styles":"ready","ext.wikimediamessages.styles":"ready","skins.vector.search.codex.styles":"ready","skins.vector.styles":"ready","skins.vector.icons":"ready","jquery.makeCollapsible.styles":"ready","ext.visualEditor.desktopArticleTarget.noscript":"ready","ext.uls.interlanguage":"ready","wikibase.client.init":"ready","ext.readingLists.bookmark.icons":"ready","ext.readingLists.bookmark.styles":"ready"};RLPAGEMODULES=["ext.math.polyfills","ext.math.mathjax","ext.pygments.view","ext.cite.ux-enhancements","site","mediawiki.page.ready","jquery.makeCollapsible","mediawiki.toc","skins.vector.js","ext.centralNotice.geoIP","ext.centralNotice.startUp","ext.gadget.NormalizeCharWidth","ext.gadget.suppressEnterAtSummaryBox","ext.gadget.charinsert","ext.gadget.WikiMiniAtlas","ext.gadget.switcher","ext.gadget.protectionIndicator","ext.urlShortener.toolbar","ext.centralauth.centralautologin","ext.testKitchen","ext.wikimediaCustomizations.donorAccountCreation","mmv.bootstrap","ext.popups","ext.visualEditor.desktopArticleTarget.init","ext.echo.centralauth","ext.eventLogging","ext.wikimediaEvents","ext.navigationTiming","ext.uls.interface","ext.cx.eventlogging.campaigns","ext.cx.uls.quick.actions","wikibase.client.vector-2022","wikibase.databox.fromWikidata","ext.checkUser.clientHints","ext.quicksurveys.init","ext.readerExperiments/preferredSources","ext.readingLists.bookmark.anonymous"];
+(RLQ=window.RLQ||[]).push(function(){mw.loader.impl(function(){return["user.options@12s5i",function($,jQuery,require,module){mw.user.tokens.set({"patrolToken":"+\\","watchToken":"+\\","csrfToken":"+\\"});
+}];});});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+コンテンツにスキップ
+
+	
+		
+			
+				
+
+	
+	
+
+メインメニュー
+	
+	
+
+
+				
+		
+
+	
+	メインメニュー
+	サイドバーに移動
+	非表示
+
+
+	
+
+	
+		案内
+	
+	
+		
+		
+			
+			メインページコミュニティ・ポータル最近の出来事新しいページ最近の更新おまかせ表示練習用ページアップロード (ウィキメディア・コモンズ)特別ページ
+		
+		
+	
+
+
+	
+
+	
+		ヘルプ
+	
+	
+		
+		
+			
+			ヘルプ利用案内井戸端お知らせバグの報告ウィキペディアに関するお問い合わせ
+		
+		
+	
+
+
+
+
+				
+
+	
+
+
+		
+			
+
+	
+	
+		
+		
+	
+
+
+		
+		
+			
+
+	
+
+検索
+	
+	
+		
+			
+				
+					
+						
+						
+					
+					
+				
+				検索
+			
+		
+	
+
+
+			
+	
+	
+
+	
+		
+		
+			
+			
+		
+		
+	
+
+
+	
+
+	
+		
+		
+			
+			
+		
+		
+	
+
+
+	
+		
+
+	
+	
+
+表示
+	
+	
+
+
+			
+				
+			
+		
+	
+
+
+	
+	
+
+	
+		
+		
+			
+			
+		
+		
+	
+
+
+	
+
+	
+		
+		
+			寄付
+
+アカウント作成
+
+ログイン
+
+
+			
+		
+		
+	
+
+
+	
+	
+
+	
+	
+
+個人用ツール
+	
+	
+
+
+		
+
+	
+		
+		
+			
+
+寄付
+
+
+
+アカウント作成
+
+
+
+ログイン
+
+
+			
+		
+		
+	
+
+
+	
+	
+
+
+
+
+		
+	
+
+
+	
+		
+			
+		
+		
+			
+		
+			
+				
+				
+				
+		
+		
+	
+	
+				
+					
+					
+	
+	目次
+	サイドバーに移動
+	非表示
+
+
+
+	
+		
+			
+				ページ先頭
+			
+		
+		
+		
+			
+				1
+				定義
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				2
+				基本演算
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				3
+				より複雑な演算
+			
+		
+		
+			
+				
+				より複雑な演算サブセクションを切り替えます
+			
+		
+		
+			
+			
+				
+					3.1
+					人口カウント / ハミング重み
+				
+			
+			
+			
+			
+		
+		
+			
+				
+					3.2
+					反転
+				
+			
+			
+			
+			
+		
+		
+			
+				
+					3.3
+					先頭1ビット検索
+				
+			
+			
+			
+			
+		
+	
+	
+	
+		
+			
+				4
+				圧縮
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				5
+				利点と欠点
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				6
+				応用
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				7
+				使用例
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				8
+				言語サポート
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				9
+				関連項目
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				10
+				脚注
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				11
+				外部リンク
+			
+		
+		
+		
+		
+	
+
+
+
+					
+		
+			
+		
+		
+			
+				
+					
+						
+
+	
+	
+
+目次の表示・非表示を切り替え
+	
+	
+
+
+							
+			
+		
+	
+
+
+					
+					ビット配列
+			
+
+	
+	
+
+18 個の言語版
+	
+	
+
+		
+			
+			
+				
+				العربيةDeutschEnglishEsperantoفارسیFrançaisMagyarItaliano한국어PortuguêsРусскийSrpskohrvatski / српскохрватскиSlovenčinaСрпски / srpskiTagalogУкраїнська粵語中文
+			
+			リンクを編集
+		
+
+	
+
+
+				
+					
+						
+							
+								
+
+	
+		
+		
+			ページ
+
+ノート
+
+
+			
+		
+		
+	
+
+
+								
+
+	
+	日本語
+	
+	
+
+
+					
+
+	
+		
+		
+			
+			
+		
+		
+	
+
+
+				
+	
+
+
+							
+						
+						
+							
+			    
+
+	
+		
+		
+			閲覧
+
+編集
+
+履歴を表示
+
+
+
+保存
+
+
+
+			
+		
+		
+	
+
+
+			
+
+							
+								
+
+	
+	
+
+ツール
+	
+	
+
+
+									
+						
+
+	
+	ツール
+	サイドバーに移動
+	非表示
+
+
+	
+
+	
+		操作
+	
+	
+		
+		
+			
+
+閲覧
+
+
+
+編集
+
+
+
+履歴を表示
+
+
+
+保存
+
+
+			
+		
+		
+	
+
+
+
+	
+		全般
+	
+	
+		
+		
+			
+			リンク元関連ページの更新状況ファイルをアップロードこの版への固定リンクページ情報このページを引用短縮URLを取得するレガシーパーサーに切り替え
+		
+		
+	
+
+
+
+	
+		印刷/書き出し
+	
+	
+		
+		
+			
+			ブックの新規作成PDF 形式でダウンロード印刷用バージョン
+		
+		
+	
+
+
+
+	
+		他のプロジェクト
+	
+	
+		
+		
+			
+			ウィキデータ項目
+		
+		
+	
+
+
+
+
+									
+				
+	
+
+
+							
+						
+					
+				
+				
+					
+						
+							
+				
+							
+		
+						
+							
+				
+	
+	表示
+	サイドバーに移動
+	非表示
+
+
+
+
+
+							
+		
+					
+				
+				
+					
+							
+		
+
+						出典: フリー百科事典『ウィキペディア（Wikipedia）』
+						
+						
+					
+					
+					.mw-parser-output .ambox{border:1px solid #a2a9b1;border-left:10px solid #36c;background-color:#fbfbfb;box-sizing:border-box}.mw-parser-output .ambox+link+.ambox,.mw-parser-output .ambox+link+style+.ambox,.mw-parser-output .ambox+link+link+.ambox,.mw-parser-output .ambox+.mw-empty-elt+link+.ambox,.mw-parser-output .ambox+.mw-empty-elt+link+style+.ambox,.mw-parser-output .ambox+.mw-empty-elt+link+link+.ambox{margin-top:-1px}html body.mediawiki .mw-parser-output .ambox.mbox-small-left{margin:4px 1em 4px 0;overflow:hidden;width:238px;border-collapse:collapse;font-size:88%;line-height:1.25em}.mw-parser-output .ambox-speedy{border-left:10px solid #b32424;background-color:#fee7e6}.mw-parser-output .ambox-delete{border-left:10px solid #b32424}.mw-parser-output .ambox-content{border-left:10px solid #f28500}.mw-parser-output .ambox-style{border-left:10px solid #fc3}.mw-parser-output .ambox-move{border-left:10px solid #9932cc}.mw-parser-output .ambox-protection{border-left:10px solid #a2a9b1}.mw-parser-output .ambox .mbox-text{border:none;padding:0.25em 0.5em;width:100%;font-size:90%}.mw-parser-output .ambox .mbox-image{border:none;padding:2px 0 2px 0.5em;text-align:center}.mw-parser-output .ambox .mbox-imageright{border:none;padding:2px 0.5em 2px 0;text-align:center}.mw-parser-output .ambox .mbox-empty-cell{border:none;padding:0;width:1px}.mw-parser-output .ambox .mbox-image-div{width:52px}html.client-js body.skin-minerva .mw-parser-output .mbox-text-span{margin-left:23px!important}@media(min-width:720px){.mw-parser-output .ambox{margin:0 10%}}@media print{body.ns-0 .mw-parser-output .ambox{display:none!important}}この記事は検証可能な参考文献や出典が全く示されていないか、不十分です。 出典を追加して記事の信頼性向上にご協力ください。（このテンプレートの使い方）出典検索?: "ビット配列" – ニュース · 書籍 · スカラー · CiNii · J-STAGE · NDL · dlib.jp · ジャパンサーチ · TWL  (2010年12月)
+
+ビット配列（英: bit array、ビットマップ、ビットセット、ビット列、ビットベクタとも呼ばれる）とは、ビットを効率的に格納する配列データ構造を指す。集合の簡単な実装にも利用できる。ビット配列はハードウェアのビットレベル並列性（英語版）を活かして高速に演算を行う点で優れている。典型的なビット配列は kw ビットを格納する。ここで w はバイトやワードなどの格納単位のビット数、k は正の整数である。w が格納するビット数を割り切れない場合、内部断片化（英語版）によって一部の領域が無駄になる。
+
+定義[編集]
+ビット配列は、ある定義域（ほぼ常に整数の範囲）から {𝟶,𝟷} の集合の値への写像である。これらの値は、暗/明、不在/存在、ロック/アンロック、無効/有効などと解釈できる。重要な点は取りうる値が2種類しかないため、1ビットで格納できることである。他の配列と同様に、インデックスを適用することで個々のビットへのアクセスが可能である。サイズ（長さ）を n ビットとすると、この配列は定義域の部分集合（例: {0,1,2,...,n−1}）を表すことができ、.mw-parser-output .monospaced{font-family:monospace,monospace}1-ビットは集合内に数が存在することを、0-ビットは不在を示す。この集合データ構造は約 nw ワードの空間を使用する（w は各マシンワードのビット数）。ワードの最下位ビットと最上位ビットのどちらが最小インデックスを表すかは基本的に任意だが、前者が優先される傾向にある（リトルエンディアンのマシンで）。
+
+有限二項関係は、論理行列と呼ばれるビット配列で表現できる。関係の代数（英語版）では、これらの配列はブール演算を使った行列の乗法によって合成され、その合成は関係の合成を表す[1]。
+
+基本演算[編集]
+ほとんどのマシンはメモリ上の個々のビットをアドレス指定したり単一ビットを操作する命令を持っていないが、ビット演算を使えばワード内の各ビットを取り出して操作できる。具体的には:
+
+OR でビットを1にセット:
+    11101010
+ OR 00000100
+  = 11101110
+AND でビットを0にクリア:
+    11101010
+AND 11111101
+  = 11101000
+AND によるビット検査（ゼロテスト）:
+    11101010
+AND 00000001
+  = 00000000 （0はビットがセットされていないことを意味する）
+
+    11101010
+AND 00000010
+  = 00000010 （非ゼロはビットがセットされていることを意味する）
+XOR によるビットの反転:
+    11101010
+XOR 00000100
+  = 11101110
+
+    11101110
+XOR 00000100
+  = 11101010
+NOT による全ビット反転:
+NOT 10110010
+  = 01001101
+
+これらの演算に必要なビットマスクを得るには、ビットシフト演算子で1を適切な桁数だけ左シフトし、必要に応じてビット否定を適用すればよい。
+
+同じサイズの2つのビット配列が集合を表す場合、それぞれ nw 回の単純なビット演算（差集合は 2nw 回）で和集合、積集合、差を計算でき、どちらかの補集合も同様に計算できる:
+
+for i from 0 to n/w-1
+    complement_a[i] := not a[i]
+    union[i]        := a[i] or b[i]
+    intersection[i] := a[i] and b[i]
+    difference[i]   := a[i] and (not b[i])
+
+ビット配列のビットを順に処理したい場合、各ワードを順に処理する二重ネストループで効率よく行える。必要なメモリアクセスは nw 回のみである:
+
+for i from 0 to n/w-1
+    index := 0    // 必要に応じて
+    word := a[i]
+    for b from 0 to w-1
+        value := word and 1 ≠ 0
+        word := word shift right 1
+        // valueを使って処理
+        index := index + 1    // 必要に応じて
+
+これらのコードはいずれも理想的な参照の局所性を示し、データキャッシュメモリによって大幅な性能向上が得られる。キャッシュラインが k ワードの場合、キャッシュミスは約 nwk 回だけ発生する。
+
+より複雑な演算[編集]
+
+文字列と同様に、長さ、部分列、辞書順比較、連結、反転などの演算を定義することは簡単である。これらの演算の実装はエンディアンに依存することがある。
+
+人口カウント / ハミング重み[編集]
+ビット配列中の1ビットの数（ポピュレーションカウントまたはハミング重みと呼ばれることもある）を求めたい場合、ワード内のビット数を一連の単純なビット演算で計算できる分岐なしの効率的なアルゴリズムが存在する。このアルゴリズムを各ワードに実行し、合計を累積していけばよい。ゼロビットの計数も同様である。効率的な実装例についてはハミング重みの記事を参照。
+
+反転[編集]
+
+1ビット/ピクセルの画像の垂直反転や一部のFFTアルゴリズムでは、個々のワードのビットを反転する（b31 b30 ... b0 を b0 ... b30 b31 にする）必要がある。プロセッサにこの演算がない場合でも、例えば32ビットに対して順次パスで処理できる:
+
+ 0xccddaabb)\n...\nswap bits by pairs\nswap bits (b31 b30 ... b1 b0 - b30 b31 ... b0 b1)\n\nThe last operation can be written ((x&0x55555555) << 1) | (x&0xaaaaaaaa)  1)).\n"}}'exchange two 16-bit halfwords
+exchange bytes by pairs (0xddccbbaa - 0xccddaabb)
+...
+swap bits by pairs
+swap bits (b31 b30 ... b1 b0 - b30 b31 ... b0 b1)
+
+The last operation can be written ((x&0x55555555) << 1) | (x&0xaaaaaaaa)  1)).
+
+
+先頭1ビット検索[編集]
+先頭ビット位置（英語版）（find first one）演算は、配列中で最小インデックスを持つ1ビットのインデックスまたは位置を特定するもので、（ワードより大きくない配列に対して）広くハードウェアでサポートされており、効率的なアルゴリズムが存在する。ビット配列に優先度付きキューを格納する場合、先頭1ビット検索でキュー内の最高優先度要素を特定できる。ワードサイズの先頭1ビット検索を長い配列に拡張するには、最初の非ゼロワードを見つけてそのワードに対して先頭1ビット検索を実行すればよい。関連演算である先頭0ビット検索、先頭ゼロカウント、先頭1カウント、末尾ゼロカウント、末尾1カウント、2の対数（find first set参照）も同様にビット配列に拡張できる。
+
+圧縮[編集]
+
+ビット配列は「ランダム」なビット（各ビットが等確率で0または1であり互いに独立な場合）に対して最も高密度な格納形式である。しかし多くのデータはランダムではないため、より圧縮して格納できる場合がある。例えば典型的なFAX画像はランダムではなく圧縮可能である。連長圧縮はこのような長いビット列の圧縮によく使われる。ただし多くの圧縮データ形式はランダムアクセスが容易でなく、ビット配列を過度に圧縮するとビットレベル並列性（ベクトル化）の恩恵を失うリスクもある。そのためビット配列をビットストリームとして圧縮する代わりに、バイトやワードのストリームとして圧縮する方法も考えられる（ビットマップインデックス (圧縮)（英語版）参照）。
+
+利点と欠点[編集]
+ビット配列はその単純さにもかかわらず、同じ問題に対する他のデータ構造と比べて際立った利点がある:
+極めてコンパクトである。nw ワードに n 個の独立したデータを格納できるデータ構造は他にない。
+小さなビット配列をメモリアクセスなしにレジスタ集合に長時間格納・操作できる。
+ビットレベル並列性の活用、メモリアクセスの削減、キャッシュメモリの最大活用により、漸近的に効率的な構造を含む多くのデータ構造を実際のデータ集合で上回ることが多い。
+
+ただしビット配列が万能なわけではなく、特に以下の場合には適さない:
+圧縮なしでは、疎な集合（範囲に対して要素数が少ない集合）に対して時間・空間ともに非効率なデータ構造になる。そのような用途には圧縮ビット配列、ジュディ配列（英語版）、トライ、ブルームフィルタなどが適している。
+個々の要素へのアクセスはコストがかかり、一部の言語では表現が難しい。ランダムアクセスがシーケンシャルアクセスより多く配列が比較的小さい場合は、バイトアドレス指定可能なマシンではバイト配列の方が好ましいこともある。ワード配列はそのスペースオーバーヘッドと追加のキャッシュミスのため、ワードアドレス指定のみのマシンでない限りほとんど正当化できない。
+
+応用[編集]
+コンパクトさゆえに、ビット配列はスペースや効率が重視される分野で多くの用途がある。最も一般的には、単純なブールフラグのグループや順序付きブール値列の表現に使われる。
+
+ビット配列は優先度付きキューに使われる。インデックス k のビットは k がキューに含まれる場合にのみセットされる。このデータ構造は例えばLinuxカーネルで使われており、ハードウェアの先頭ゼロビット検索命令の恩恵を大きく受ける。
+
+ビット配列はページ (コンピュータ)（英語版）、Inode、ディスクセクタなどの割り当てに使われる。この場合「ビットマップ」という用語が使われることがある。ただしこの用語は複数ビット/ピクセルを使うラスターグラフィックスを指すことも多い。
+
+ブルームフィルタもビット配列の応用例である。これは少量のエラー確率と引き換えに大きな集合を小さな空間に格納できる確率的集合データ構造である。また偽陽性または偽陰性のどちらかを許容するビット配列ベースの確率的ハッシュテーブルを構築することも可能である。
+
+ビット配列とその演算は、最小限の空間を使う簡潔データ構造の構築にも重要である。この文脈では、n 番目の1ビットを見つけたり特定の位置までの1ビット数を数えるなどの演算が重要になる。
+
+ビット配列は圧縮データストリームを検査する抽象化としても有用である。圧縮データはバイトの一部を占めたりバイト境界に整列していない要素を含むことが多い。例えば1つの8ビット文字のハフマン符号表現は1ビットから255ビットの長さになりえる。
+
+情報検索では、ビット配列は非常に頻出する語句のポスティングリスト（英語版）の良い表現形式である。単調増加整数リストの隣接値間のギャップを計算して一進符号で符号化すると、n がリストに含まれる場合にのみ n 番目の位置に1ビットを持つビット配列になる。ギャップが n である確率は 12n と推測される。これはパラメータ M が1のゴロム符号の特殊ケースでもある。このパラメータは −log⁡(2−p)log⁡(1−p)≤1 のとき、つまりおおよそ38%以上の文書にその語句が出現するときにのみ通常選択される。
+
+使用例[編集]
+IPv4アドレスの大きなファイル（100GB超）からユニークなアドレスを数える例を示す。汎用のmap[string]boolを使うと64GB超のRAMが必要になるため、Goでビットマップを使う: 3 // 8で割る\n\t\tbitIndex := ip & 7   // ビット位置 0-7\n\t\tbitset[byteIndex] |= 1 << bitIndex\n\t}\n\n\t// スキャンエラーのチェック\n\tif err := scanner.Err(); err != nil {\n\t\tfmt.Println(\"Error reading file:\", err)\n\t\treturn\n\t}\n\n\tvar count uint64\n\tfor i := 0; i < bitsetSize; i++ {\n\t\tcount += uint64(bits.OnesCount8(bitset[i]))\n\t}\n\n\tfmt.Println(\"Number of unique IPv4 addresses:\", count)\n}\n\nfunc parseIPv4(line []byte) (ip uint32) {\n\ti := 0\n\n\t// オクテット1\n\tn := uint32(line[i] - &apos;0&apos;)\n\tfor i = 1; line[i] != &apos;.&apos;; i++ {\n\t\tn = n*10 + uint32(line[i]-&apos;0&apos;)\n\t}\n\tip |= n << 24\n\ti++ // ドットをスキップ\n\n\t// オクテット2\n\tn = uint32(line[i] - &apos;0&apos;)\n\ti++\n\tfor ; line[i] != &apos;.&apos;; i++ {\n\t\tn = n*10 + uint32(line[i]-&apos;0&apos;)\n\t}\n\tip |= n << 16\n\ti++ // ドットをスキップ\n\n\t// オクテット3\n\tn = uint32(line[i] - &apos;0&apos;)\n\ti++\n\tfor ; line[i] != &apos;.&apos;; i++ {\n\t\tn = n*10 + uint32(line[i]-&apos;0&apos;)\n\t}\n\tip |= n << 8\n\ti++ // ドットをスキップ\n\n\t// オクテット4\n\tn = uint32(line[i] - &apos;0&apos;)\n\ti++\n\tfor ; i < len(line); i++ {\n\t\tn = n*10 + uint32(line[i]-&apos;0&apos;)\n\t}\n\tip |= n\n\n\treturn ip\n}\n"}}'package main
+
+import (
+	"bufio"
+	"fmt"
+	"math/bits"
+	"os"
+)
+
+// bitsetSizeは2^32ビット（512 MiB）に必要なバイト数
+const bitsetSize = 1 << 29
+
+func main() {
+	file, err := os.Open("ip_addresses")
+	if err != nil {
+		fmt.Println("Error opening file:", err)
+		return
+	}
+	defer file.Close()
+
+	bitset := [bitsetSize]byte{}
+
+	// より大きなバッファを持つバッファ付きスキャナーを使用
+	scanner := bufio.NewScanner(file)
+	const maxBuffer = 64 * 1024 // 64 KBバッファ
+	buf := make([]byte, 0, maxBuffer)
+	scanner.Buffer(buf, maxBuffer)
+
+	// 各行を処理
+	for scanner.Scan() {
+		line := scanner.Bytes()
+
+		// バイト列からIPv4アドレスを手動でパース
+		ip := parseIPv4(line)
+		// ビットをセット
+		byteIndex := ip  3 // 8で割る
+		bitIndex := ip & 7   // ビット位置 0-7
+		bitset[byteIndex] |= 1 << bitIndex
+	}
+
+	// スキャンエラーのチェック
+	if err := scanner.Err(); err != nil {
+		fmt.Println("Error reading file:", err)
+		return
+	}
+
+	var count uint64
+	for i := 0; i < bitsetSize; i++ {
+		count += uint64(bits.OnesCount8(bitset[i]))
+	}
+
+	fmt.Println("Number of unique IPv4 addresses:", count)
+}
+
+func parseIPv4(line []byte) (ip uint32) {
+	i := 0
+
+	// オクテット1
+	n := uint32(line[i] - '0')
+	for i = 1; line[i] != '.'; i++ {
+		n = n*10 + uint32(line[i]-'0')
+	}
+	ip |= n << 24
+	i++ // ドットをスキップ
+
+	// オクテット2
+	n = uint32(line[i] - '0')
+	i++
+	for ; line[i] != '.'; i++ {
+		n = n*10 + uint32(line[i]-'0')
+	}
+	ip |= n << 16
+	i++ // ドットをスキップ
+
+	// オクテット3
+	n = uint32(line[i] - '0')
+	i++
+	for ; line[i] != '.'; i++ {
+		n = n*10 + uint32(line[i]-'0')
+	}
+	ip |= n << 8
+	i++ // ドットをスキップ
+
+	// オクテット4
+	n = uint32(line[i] - '0')
+	i++
+	for ; i < len(line); i++ {
+		n = n*10 + uint32(line[i]-'0')
+	}
+	ip |= n
+
+	return ip
+}
+
+
+言語サポート[編集]
+ビット配列は多くのプログラミング言語で、専用のインターフェースまたはより汎用的なビット操作機能を通じてサポートされている。
+
+APLプログラミング言語は、整数とは異なるブールデータ型として任意の形状・サイズのビット配列を完全にサポートしている。主要な実装（Dyalog APL、APL2、APL Next、NARS2000、Gnu APLなど）はすべてビットをマシンワードサイズに密にパックする。ビットには通常のインデックス記法（例: A[3]）でアクセスでき、通常の基本関数や演算子でも操作できる。その際、バイトのテーブル参照によるビット総和など特殊なアルゴリズムが使われることが多い。
+
+C言語のビットフィールドは、構造体内でビット数を指定したサイズを持つ疑似オブジェクトであり、実質的には小さなビット配列である。ただしワードをまたぐことができないという制限がある。便利な構文を提供するが、ほとんどのマシンではバイト単位演算子でビットにアクセスし、静的にしか定義できない（Cの静的配列と同様、サイズはコンパイル時に固定される）。Cプログラマーがワードを小さなビット配列として使いビット演算子でビットにアクセスするのも一般的な慣用法である。X11システムに含まれる広く利用可能なヘッダファイル <xtrapbits.h は「システムがビット配列のビットフィールド操作を定義するための移植可能な方法」とされている。上記アプローチの詳しい解説は comp.lang.c FAQ で参照できる。
+
+C++では、個々のboolは通常バイトまたは整数と同じ空間を占めるが、STL型"}}'std::vector<boolは空間効率最適化としてビットをパックするテンプレートの部分特殊化である。C++ではバイト（ビットではない）が最小アドレス単位であるため、[]演算子は要素への参照ではなくプロキシ参照を返す。これは些細な点に見えるかもしれないが、"}}'vector<boolが標準STLコンテナではないことを意味し、そのため一般的に使用が推奨されない。別の固有のSTLクラス std::bitset<N[2]は、コンパイル時に特定のサイズ N に固定されたビットベクタを作成し、そのインターフェースや構文はCプログラマーがビットセットとしてワードを使う慣用法に近い。セットされたビットの数を効率的に数える機能など追加の機能もある。arrayと同様、bitsetのサイズはコンパイル時に指定する必要があり、コンパイラが推論することはできない。Boost C++ライブラリは実行時にサイズを指定できる boost::dynamic_bitset クラス[3]を提供している。
+
+D言語は標準ライブラリPhobosの std.bitmanip でビット配列をサポートしている。C++と同様に、個々のビットはほとんどのハードウェアで直接アドレス指定できないため、[]演算子は参照ではなくboolを返す。
+
+Javaでは、クラスjava.util.BitSetがビット配列を作成し、Cプログラマーが使うビット演算子にちなんだ関数名で操作する。C++のbitsetと異なり、JavaのBitSetには「サイズ」状態がない（実質的に無限のサイズを持ち、0ビットで初期化される）。任意のインデックスのビットをセットまたはテストできる。またjava.util.EnumSet<Eクラスは列挙型の値の集合を内部的にビットベクタとして表現し、ビットフィールドのより安全な代替となる。
+
+.NET FrameworkはSystems.Collections.BitArrayコレクションクラスを提供する。int型の配列を使ってビットを格納する（配列の各要素は通常32ビットを表す）[4]。ランダムアクセスとビット演算をサポートし、イテレーション可能で、Lengthプロパティでサイズの変更が可能である。
+
+Standard MLはビット配列をネイティブサポートしていないが、Standard ML of New JerseyはそのSML/NJライブラリにBitArray構造体の拡張を持つ。サイズは固定でなく、集合演算とビット演算（シフト演算を含む、これは珍しい）をサポートする。
+
+Haskellも現在ビット演算の標準サポートを欠いているが、GHCとHugsはシフト・ローテート演算やその他のビット操作関数・演算子を含むData.Bitsモジュールを提供している。ブール値の「アンボックス化」配列でビット配列をモデル化することもできるが、前述のモジュールからのサポートは得られない。
+
+Perlでは、文字列を拡張可能なビット配列として使える。通常のビット演算子（~、|、&、^）[5]で操作でき、vec関数[6]で個々のビットのテストやセットが可能である。
+
+Rubyでは、整数（FixnumまたはBignum）のビットにブラケット演算子（[]）でアクセス（ただし設定は不可）できる。配列のように使える。
+
+Rustはビット演算を使ってネイティブな数値型を固定幅ビット配列として使うことをサポートしている。bitvec[7]などのサードパーティライブラリが専用のインターフェースを提供している。かつてはstd::collections::BitSetとstd::collections::BitVec[8]という型があったが、バージョン1.3.0で非推奨となり2015年に削除された[9]。
+
+AppleのCore FoundationライブラリにはCFBitVectorとCFMutableBitVector構造体が含まれる。
+
+PL/Iは任意の長さのビット列の配列をサポートし、固定長または可変長のどちらもとれる。配列要素は整列（各要素がバイトまたはワード境界から開始）または非整列（パディングなしで要素が連続）のどちらかになる。
+
+PL/pgSQLとPostgreSQLのSQLはビット列をネイティブ型としてサポートしている。bit(n)とbit varying(n)の2つのSQLビット型がある（nは正の整数）[10]。
+
+VHDL、Verilog、SystemVerilogなどのハードウェア記述言語は、フリップフロップ、ハードウェアバス、ハードウェア信号などの記憶素子のモデル化に使われるため、ビットベクタをネイティブサポートしている。OpenVera、e（英語版）、SystemVerilogなどのハードウェア検証言語では、ビットベクタはハードウェアモデルから値をサンプリングし、シミュレーション中にハードウェアへ転送するデータを表現するのに使われる。
+
+Common Lispは多次元ビット配列を提供する。1次元のbit-vector実装は組み込みのarrayの特殊ケースとして提供され、クラスおよび型指定子として二重の役割を持つ[11]。ビット配列（したがってビットベクタ）は、要素型をbitに設定した汎用のmake-array関数で設定でき、オプションで動的リサイズ可能なビットベクタを指定できる。ただしbit-vectorは無限の長さを持たない。より制限されたsimple-bit-vector型も存在し、動的な特性を明示的に除外する[12]。ビットベクタはリーダーマクロ #*bitsでより簡潔に表現・構築できる[13]。すべての配列に適用可能な汎用関数に加えて、ビット配列専用の演算も存在する。個々のビットにはbitおよびsbit関数でアクセス・修正でき[14]、多数の論理演算がサポートされている[15]。
+
+関連項目[編集]
+演算装置
+二進符号（英語版）
+二進法
+ビットボード チェスや類似ゲームで使用
+ビットフィールド
+ビットマスク
+ビットマップインデックス（英語版）
+ビットストリーム
+2要素の有限体、またはGF(2)（英語版）
+ジュディ配列（英語版）
+可変長符号
+
+脚注[編集]
+{{cite web|url=http://www.sgi.com/tech/stl/bitset.html|title=SGI.com Tech Archive Resources now retired|date=2 January 2018|publisher=[[Silicon Graphics|SGI]]}}</ref\n<ref name=\"boost\"{{cite web|url=http://www.boost.org/libs/dynamic_bitset/dynamic_bitset.html|title=dynamic_bitset<Block, Allocator - 1.66.0|website=www.boost.org}}</ref"}},"i":0}}]}'
+↑ Copilowish, Irving (December 1948). “Matrix development of the calculus of relations”. Journal of Symbolic Logic 13 (4):  193–203. .mw-parser-output cite.citation{font-style:inherit;word-wrap:break-word}.mw-parser-output .citation q{quotes:"“""”""‘""’"}.mw-parser-output .citation.cs-ja1 q,.mw-parser-output .citation.cs-ja2 q{quotes:"「""」""『""』"}.mw-parser-output .id-lock-free.id-lock-free a{background:url("//upload.wikimedia.org/wikipedia/commons/6/65/Lock-green.svg")right 0.1em center/9px no-repeat;padding-right:1em}.mw-parser-output .id-lock-limited.id-lock-limited a,.mw-parser-output .id-lock-registration.id-lock-registration a{background:url("//upload.wikimedia.org/wikipedia/commons/d/d6/Lock-gray-alt-2.svg")right 0.1em center/9px no-repeat;padding-right:1em}.mw-parser-output .id-lock-subscription.id-lock-subscription a{background:url("//upload.wikimedia.org/wikipedia/commons/a/aa/Lock-red-alt-2.svg")right 0.1em center/9px no-repeat;padding-right:1em}.mw-parser-output .cs1-ws-icon.cs1-ws-icon a{background:url("//upload.wikimedia.org/wikipedia/commons/4/4c/Wikisource-logo.svg")right 0.1em center/auto 1em no-repeat;padding-right:1em}.mw-parser-output .cs1-code{color:inherit;background:inherit;border:none;padding:inherit}.mw-parser-output .cs1-hidden-error{display:none;color:var(--color-error,#bf3c2c)}.mw-parser-output .cs1-visible-error{color:var(--color-error,#bf3c2c)}.mw-parser-output .cs1-maint{display:none;color:var(--color-success,#177860);margin-left:0.3em}.mw-parser-output .cs1-kern-left{padding-left:0.2em}.mw-parser-output .cs1-kern-right{padding-right:0.2em}.mw-parser-output .citation .mw-selflink{font-weight:inherit}@media screen{.mw-parser-output .cs1-format{font-size:95%}}JSTOR 2267134. 
+↑ “SGI.com Tech Archive Resources now retired”.   SGI (2018年1月2日). Template:Cite webの呼び出しエラー：引数 accessdate は必須です。
+↑ “dynamic_bitset<Block, Allocator - 1.66.0”. www.boost.org. Template:Cite webの呼び出しエラー：引数 accessdate は必須です。
+↑ “.NET mscorlib source code”. github.com/microsoft (2021年10月15日). 2026年8月23日閲覧。
+↑ “perlop - perldoc.perl.org”. perldoc.perl.org. 2026年8月23日閲覧。
+↑ “vec - perldoc.perl.org”. perldoc.perl.org. 2026年8月23日閲覧。
+↑ “bitvec - Rust”. docs.rs. 2026年1月5日閲覧。
+↑ The Rust Devs (2015年9月17日). “Struct std::collections::BitSet”. docs.huihoo.com.   The Rust Devs. 2026年8月23日閲覧。
+↑ Gankra (2015年7月1日). “Commit 7850c8d - fallout of bitvec/bitset deprecation”. github.com.   The Rust Devs. 2026年8月23日閲覧。
+↑ “8.10. Bit String Types” (2021年9月30日). 2026年8月23日閲覧。
+↑ “CLHS: System Class BIT-VECTOR”. www.lispworks.com. 2026年8月23日閲覧。
+↑ “CLHS: Type SIMPLE-BIT-VECTOR”. www.lispworks.com. 2026年8月23日閲覧。
+↑ “CLHS: Section 2.4.8.4”. www.lispworks.com. 2026年8月23日閲覧。
+↑ “CLHS: Accessor BIT, SBIT”. www.lispworks.com. 2026年8月23日閲覧。
+↑ “CLHS: Function BIT-AND, BIT-ANDC1, BIT-ANDC2...”. www.lispworks.com. 2026年8月23日閲覧。
+
+
+外部リンク[編集]
+数学的基礎 Archived 2019-10-16 at the Wayback Machine. D.E.クヌース教授著
+vector<bool Is Nonconforming, and Forces Optimization Choice
+vector<bool: More Problems, Better Solutions
+
+表話編歴データ構造その他
+コレクション(英)
+コンテナ
+代数的データ型
+素集合データ構造
+永続データ構造
+並行データ構造(英)
+配列構造(英)
+配列
+可変長配列
+ビット配列(英)
+接尾辞配列
+スタック
+キュー
+両端キュー
+リングバッファ
+疎行列
+リンク構造(英)
+連結リスト
+スキップリスト
+展開リスト
+XOR連結リスト
+優先度付きキュー
+検索構造(英)
+連想配列
+ハッシュテーブル
+ハッシュ配列木(英)
+ハッシュ関数
+コンシステントハッシュ法
+分散ハッシュテーブル
+連想リスト(英)
+木構造
+二分木
+二分探索木
+二重連鎖木
+デカルト木(英)
+トップ木(英)
+T木(英)
+平衡二分木
+AA木
+AVL木
+赤黒木
+スプレー木
+スケープゴート木
+ツリープ
+2-3木
+2-3-4木
+フィンガーツリー
+B木
+B+木
+B*木
+Bx木(英)
+UB木(英)
+ダンス木(英)
+H木
+X木(英)
+M木(英)
+トライ木
+基数木
+接尾辞木
+三分探索木
+Cトライ(英)
+X-fastトライ(英)
+Y-fastトライ(英)
+ハッシュ木
+BSP木
+四分木
+八分木
+kd木
+区間木
+セグメント木
+レンジ木(英)
+カバー木(英)
+メトリック木(英)
+BK木(英)
+暗黙k-d木(英)
+vp木(英)
+R木
+R+木(英)
+R*木(英)
+ヒルベルトR木(英)
+優先R木(英)
+多重木
+多分木(英)
+三分木(英)
+スパゲッティスタック
+フェニック木
+リンクカット木(英)
+フュージョン木(英)
+ヴァンエムデボアス木(英)
+指数木(英)
+SPQR木(英)
+PQ木(英)
+(a,b)木(英)
+ヒープ
+二分ヒープ
+三分ヒープ(英)
+D分ヒープ(英)
+二項ヒープ
+2-3ヒープ(英)
+Beap(英)
+フィボナッチヒープ
+左翼ヒープ(英)
+ペアリングヒープ(英)
+傾斜ヒープ(英)
+ソフトヒープ(英)
+ウィークヒープ(英)
+
+グラフ構造
+有向グラフ
+有向非巡回グラフ
+二分決定グラフ
+ハイパーグラフ
+有向非巡回ワードグラフ(英)
+抽象データ型
+リスト
+キュー
+スタック
+セット
+マップ
+マルチセット
+マルチマップ(英)
+クラス
+
+カテゴリ
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+「https://ja.wikipedia.org/w/index.php?title=ビット配列&oldid=110744589」から取得
+					カテゴリ: 配列ビットデータ構造隠しカテゴリ: 出典を必要とする記事/2010年12月解消済み仮リンクを含む記事出典テンプレートの呼び出しエラーがある記事/accessdateWebarchiveテンプレートのウェイバックリンク
+				
+			
+			
+		
+		
+			
+				
+	 最終更新 2026年8月23日 (日) 03:49 （日時は個人設定で未設定ならばUTC）。
+	ページはParsoidによってレンダリングされました。
+	テキストはクリエイティブ・コモンズ 表示-継承ライセンスのもとで利用できます。追加の条件が適用される場合があります。詳細については利用規約を参照してください。
+
+
+				
+	プライバシー・ポリシー
+	ウィキペディアについて
+	免責事項
+	法律および安全に関する連絡先
+	行動規範
+	開発者
+	統計
+	Cookieに関する声明
+	モバイルビュー
+
+
+				
+	
+	
+
+
+			
+		
+	 
+ 
+
+	
+		
+			
+				
+
+検索
+			
+		
+			
+		
+			
+				
+					
+						
+							
+								
+								
+							
+							
+						
+						検索
+					
+				
+			
+		
+		
+				
+						
+					
+						
+						
+
+目次の表示・非表示を切り替え
+						
+						
+					
+						
+						
+					
+						
+					
+			
+				ビット配列
+			
+		
+		
+			
+				
+
+
+			
+			
+
+
+			
+			
+
+
+			
+			
+
+
+			
+			
+
+
+			
+			
+
+
+			
+			
+
+
+			
+		
+			
+				
+
+18 個の言語版
+			
+			
+
+話題を追加
+			
+		
+			
+				
+				
+			
+		
+	
+
+
+	
+		
+	
+
+(RLQ=window.RLQ||[]).push(function(){mw.config.set({"wgHostname":"mw-web.codfw.next-55685cb6cb-8vs2w","wgBackendResponseTime":125,"wgPageParseReport":{"limitreport":{"cputime":"0.771","walltime":"0.958","ppvisitednodes":{"value":5059,"limit":1000000},"revisionsize":{"value":28878,"limit":2097152},"postexpandincludesize":{"value":76070,"limit":2097152},"templateargumentsize":{"value":8853,"limit":2097152},"expansiondepth":{"value":22,"limit":100},"expensivefunctioncount":{"value":15,"limit":500},"unstrip-depth":{"value":0,"limit":20},"unstrip-size":{"value":4649,"limit":5000000},"entityaccesscount":{"value":0,"limit":500},"timingprofile":["100.00%  615.428      1 -total"," 12.30%   75.705      1 Template:出典の明記"," 11.55%   71.056     14 Template:Cite_web","  9.38%   57.717      1 Template:Ambox","  8.28%   50.970      1 Template:Cite_journal","  7.73%   47.596      1 Template:Citation/core","  6.11%   37.599      1 Template:Citation/identifier","  5.54%   34.070      1 Template:Find_sources_mainspace","  4.76%   29.309     14 Template:仮リンク","  3.53%   21.752      5 Template:Citation/showdate"]},"scribunto":{"limitreport-timeusage":{"value":"0.085","limit":"10.000"},"limitreport-memusage":{"value":5426659,"limit":52428800}},"cachereport":{"origin":"mw-web.codfw.main-66f7f55bb5-brrzj","timestamp":"20261202213855","ttl":2514073,"transientcontent":true,"expiry-source":"モジュール:Citation/Show_date (os.date(%Y))"}}});});
+{"@context":"https:\/\/schema.org","@type":"Article","name":"\u30d3\u30c3\u30c8\u914d\u5217","url":"https:\/\/ja.wikipedia.org\/wiki\/%E3%83%93%E3%83%83%E3%83%88%E9%85%8D%E5%88%97","sameAs":"http:\/\/www.wikidata.org\/entity\/Q1992074","mainEntity":"http:\/\/www.wikidata.org\/entity\/Q1992074","author":{"@type":"Organization","name":"\u30a6\u30a3\u30ad\u30e1\u30c7\u30a3\u30a2\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u3078\u306e\u8ca2\u732e\u8005"},"publisher":{"@type":"Organization","name":"\u30a6\u30a3\u30ad\u30e1\u30c7\u30a3\u30a2\u8ca1\u56e3","logo":{"@type":"ImageObject","url":"https:\/\/www.wikimedia.org\/static\/images\/wmf-hor-googpub.png"}},"datePublished":"2026-08-23T03:25:34Z","dateModified":"2026-08-23T03:49:53Z"}
+
+
+
+
+
+
+キャッシュメモリ - Wikipedia
+(function(){var className="client-js vector-feature-language-in-header-enabled vector-feature-language-in-main-menu-disabled vector-feature-language-in-main-page-header-disabled vector-feature-page-tools-pinned-disabled vector-feature-toc-pinned-clientpref-1 vector-feature-main-menu-pinned-disabled vector-feature-limited-width-clientpref-1 vector-feature-limited-width-content-enabled vector-feature-custom-font-size-clientpref-1 vector-feature-appearance-pinned-clientpref-1 skin-theme-clientpref-day vector-sticky-header-enabled vector-toc-available skin-thumbsize-clientpref-standard skin-underline-clientpref-browser";var cookie=document.cookie.match(/(?:^|; )jawikimwclientpreferences=([^;]+)/);if(cookie){cookie[1].split('%2C').forEach(function(pref){className=className.replace(new RegExp('(^| )'+pref.replace(/-clientpref-\w+$|[^\w-]+/g,'')+'-clientpref-\\w+( |$)'),'$1'+pref+'$2');});}document.documentElement.className=className;}());RLCONF={"wgBreakFrames":false,"wgSeparatorTransformTable":["",""],"wgDigitTransformTable":["",""],"wgDefaultDateFormat":"ja","wgMonthNames":["","1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"],"wgRequestId":"892b4e75-979d-4ef0-8015-83f72cd7f8e3","wgCanonicalNamespace":"","wgCanonicalSpecialPageName":false,"wgNamespaceNumber":0,"wgPageName":"キャッシュメモリ","wgTitle":"キャッシュメモリ","wgCurRevisionId":110379903,"wgRevisionId":110379903,"wgArticleId":3667,"wgIsArticle":true,"wgIsRedirect":false,"wgAction":"view","wgUserName":null,"wgUserGroups":["*"],"wgCategories":["出典を必要とする記事/2025年3月","参照方法","キャッシュ","CPU"],"wgPageViewLanguage":"ja","wgPageContentLanguage":"ja","wgPageContentModel":"wikitext","wgRelevantPageName":"キャッシュメモリ","wgRelevantArticleId":3667,"wgTempUserName":null,"wgIsProbablyEditable":true,"wgRelevantPageIsProbablyEditable":true,"wgRestrictionEdit":[],"wgRestrictionMove":[],"wgNoticeProject":"wikipedia","wgCiteReferencePreviewsActive":true,"wgConfirmEditCaptchaNeededForGenericEdit":"hcaptcha","wgConfirmEditForceShowCaptcha":false,"wgConfirmEditHCaptchaSiteKey":"5d0c670e-a5f4-4258-ad16-1f42792c9c62","wgMediaViewerOnClick":true,"wgMediaViewerEnabledByDefault":true,"wgMediaViewerDesktopVue":false,"wgPopupsFlags":0,"wgVisualEditor":{"pageLanguageCode":"ja","pageLanguageDir":"ltr","pageVariantFallbacks":"ja","editCheckSuggestionsAvailable":false},"wgWMESchemaEditAttemptStepOversample":false,"wgWMEPageLength":30000,"wgParsoidHtmlVersion":"2.8.0","parsermigration-parsoid":true,"wgTestKitchenUserExperiments":{"overrides":[],"enrolled":[],"assigned":[],"subject_ids":[]},"wgEditSubmitButtonLabelPublish":true,"wgVisualEditorPageIsDisambiguation":false,"wgULSPosition":"interlanguage","wgULSisCompactLinksEnabled":false,"wgULSContentLanguageSelectorEnabled":true,"wgULSLanguageSelectorV2Enabled":true,"wgWikibaseItemId":"Q352090","wgCheckUserClientHintsHeadersJsApi":["brands","architecture","bitness","fullVersionList","mobile","model","platform","platformVersion"],"wgCheckUserClientHintsInEditRequest":true};
+RLSTATE={"ext.gadget.PDFLinkIcon":"ready","ext.gadget.RedirectColor":"ready","ext.globalCssJs.user.styles":"ready","site.styles":"ready","user.styles":"ready","ext.globalCssJs.user":"ready","user":"ready","user.options":"loading","ext.cite.parsoid.styles":"ready","ext.cite.styles":"ready","ext.wikimediamessages.styles":"ready","skins.vector.search.codex.styles":"ready","skins.vector.styles":"ready","skins.vector.icons":"ready","jquery.makeCollapsible.styles":"ready","ext.visualEditor.desktopArticleTarget.noscript":"ready","ext.uls.interlanguage":"ready","wikibase.client.init":"ready","ext.readingLists.bookmark.icons":"ready","ext.readingLists.bookmark.styles":"ready"};RLPAGEMODULES=["ext.cite.ux-enhancements","mediawiki.page.media","site","mediawiki.page.ready","jquery.makeCollapsible","mediawiki.toc","skins.vector.js","ext.centralNotice.geoIP","ext.centralNotice.startUp","ext.gadget.NormalizeCharWidth","ext.gadget.suppressEnterAtSummaryBox","ext.gadget.charinsert","ext.gadget.WikiMiniAtlas","ext.gadget.switcher","ext.gadget.protectionIndicator","ext.urlShortener.toolbar","ext.centralauth.centralautologin","ext.testKitchen","ext.wikimediaCustomizations.donorAccountCreation","mmv.bootstrap","ext.popups","ext.visualEditor.desktopArticleTarget.init","ext.echo.centralauth","ext.eventLogging","ext.wikimediaEvents","ext.navigationTiming","ext.uls.interface","ext.cx.eventlogging.campaigns","ext.cx.uls.quick.actions","wikibase.client.vector-2022","wikibase.databox.fromWikidata","ext.checkUser.clientHints","ext.quicksurveys.init","ext.readerExperiments/preferredSources","ext.readingLists.bookmark.anonymous"];
+(RLQ=window.RLQ||[]).push(function(){mw.loader.impl(function(){return["user.options@12s5i",function($,jQuery,require,module){mw.user.tokens.set({"patrolToken":"+\\","watchToken":"+\\","csrfToken":"+\\"});
+}];});});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+コンテンツにスキップ
+
+	
+		
+			
+				
+
+	
+	
+
+メインメニュー
+	
+	
+
+
+				
+		
+
+	
+	メインメニュー
+	サイドバーに移動
+	非表示
+
+
+	
+
+	
+		案内
+	
+	
+		
+		
+			
+			メインページコミュニティ・ポータル最近の出来事新しいページ最近の更新おまかせ表示練習用ページアップロード (ウィキメディア・コモンズ)特別ページ
+		
+		
+	
+
+
+	
+
+	
+		ヘルプ
+	
+	
+		
+		
+			
+			ヘルプ利用案内井戸端お知らせバグの報告ウィキペディアに関するお問い合わせ
+		
+		
+	
+
+
+
+
+				
+
+	
+
+
+		
+			
+
+	
+	
+		
+		
+	
+
+
+		
+		
+			
+
+	
+
+検索
+	
+	
+		
+			
+				
+					
+						
+						
+					
+					
+				
+				検索
+			
+		
+	
+
+
+			
+	
+	
+
+	
+		
+		
+			
+			
+		
+		
+	
+
+
+	
+
+	
+		
+		
+			
+			
+		
+		
+	
+
+
+	
+		
+
+	
+	
+
+表示
+	
+	
+
+
+			
+				
+			
+		
+	
+
+
+	
+	
+
+	
+		
+		
+			
+			
+		
+		
+	
+
+
+	
+
+	
+		
+		
+			寄付
+
+アカウント作成
+
+ログイン
+
+
+			
+		
+		
+	
+
+
+	
+	
+
+	
+	
+
+個人用ツール
+	
+	
+
+
+		
+
+	
+		
+		
+			
+
+寄付
+
+
+
+アカウント作成
+
+
+
+ログイン
+
+
+			
+		
+		
+	
+
+
+	
+	
+
+
+
+
+		
+	
+
+
+	
+		
+			
+		
+		
+			
+		
+			
+				
+				
+				
+		
+		
+	
+	
+				
+					
+					
+	
+	目次
+	サイドバーに移動
+	非表示
+
+
+
+	
+		
+			
+				ページ先頭
+			
+		
+		
+		
+			
+				1
+				意義
+			
+		
+		
+			
+				
+				意義サブセクションを切り替えます
+			
+		
+		
+			
+			
+				
+					1.1
+					データ帯域
+				
+			
+			
+			
+			
+		
+	
+	
+	
+		
+			
+				2
+				構成
+			
+		
+		
+			
+				
+				構成サブセクションを切り替えます
+			
+		
+		
+			
+			
+				
+					2.1
+					キャッシュ階層
+				
+			
+			
+			
+			
+		
+		
+			
+				
+					2.2
+					データ格納構造
+				
+			
+			
+			
+			
+		
+		
+			
+				
+					2.3
+					ライン入替え方式 (Refill)
+				
+			
+			
+			
+			
+		
+		
+			
+				
+					2.4
+					データ更新方式 (Replacement policy)
+				
+			
+			
+			
+			
+		
+		
+			
+				
+					2.5
+					キャッシュコヒーレンシ (Cache Coherency)
+				
+			
+			
+			
+			
+		
+		
+			
+				
+					2.6
+					その他機構
+				
+			
+			
+			
+			
+		
+	
+	
+	
+		
+			
+				3
+				目的別分類
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				4
+				ソフトウェアへの影響
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				5
+				脚注
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				6
+				参考文献
+			
+		
+		
+		
+		
+	
+	
+		
+			
+				7
+				関連項目
+			
+		
+		
+		
+		
+	
+
+
+
+					
+		
+			
+		
+		
+			
+				
+					
+						
+
+	
+	
+
+目次の表示・非表示を切り替え
+	
+	
+
+
+							
+			
+		
+	
+
+
+					
+					キャッシュメモリ
+			
+
+	
+	
+
+32 個の言語版
+	
+	
+
+		
+			
+			
+				
+				العربيةБългарскиभोजपुरीCatalàČeštinaDeutschEnglishEspañolEestiفارسیFrançaisGaeilgeBahasa IndonesiaItaliano한국어LietuviųLatviešuМакедонскиമലയാളംNederlandsNorsk bokmålPolskiPortuguêsРусскийSlovenčinaShqipСрпски / srpskiதமிழ்TürkçeУкраїнськаTiếng Việt中文
+			
+			リンクを編集
+		
+
+	
+
+
+				
+					
+						
+							
+								
+
+	
+		
+		
+			ページ
+
+ノート
+
+
+			
+		
+		
+	
+
+
+								
+
+	
+	日本語
+	
+	
+
+
+					
+
+	
+		
+		
+			
+			
+		
+		
+	
+
+
+				
+	
+
+
+							
+						
+						
+							
+			    
+
+	
+		
+		
+			閲覧
+
+編集
+
+履歴を表示
+
+
+
+保存
+
+
+
+			
+		
+		
+	
+
+
+			
+
+							
+								
+
+	
+	
+
+ツール
+	
+	
+
+
+									
+						
+
+	
+	ツール
+	サイドバーに移動
+	非表示
+
+
+	
+
+	
+		操作
+	
+	
+		
+		
+			
+
+閲覧
+
+
+
+編集
+
+
+
+履歴を表示
+
+
+
+保存
+
+
+			
+		
+		
+	
+
+
+
+	
+		全般
+	
+	
+		
+		
+			
+			リンク元関連ページの更新状況ファイルをアップロードこの版への固定リンクページ情報このページを引用短縮URLを取得するレガシーパーサーに切り替え
+		
+		
+	
+
+
+
+	
+		印刷/書き出し
+	
+	
+		
+		
+			
+			ブックの新規作成PDF 形式でダウンロード印刷用バージョン
+		
+		
+	
+
+
+
+	
+		他のプロジェクト
+	
+	
+		
+		
+			
+			コモンズウィキデータ項目
+		
+		
+	
+
+
+
+
+									
+				
+	
+
+
+							
+						
+					
+				
+				
+					
+						
+							
+				
+							
+		
+						
+							
+				
+	
+	表示
+	サイドバーに移動
+	非表示
+
+
+
+
+
+							
+		
+					
+				
+				
+					
+							
+		
+
+						出典: フリー百科事典『ウィキペディア（Wikipedia）』
+						
+						
+					
+					
+					.mw-parser-output .ambox{border:1px solid #a2a9b1;border-left:10px solid #36c;background-color:#fbfbfb;box-sizing:border-box}.mw-parser-output .ambox+link+.ambox,.mw-parser-output .ambox+link+style+.ambox,.mw-parser-output .ambox+link+link+.ambox,.mw-parser-output .ambox+.mw-empty-elt+link+.ambox,.mw-parser-output .ambox+.mw-empty-elt+link+style+.ambox,.mw-parser-output .ambox+.mw-empty-elt+link+link+.ambox{margin-top:-1px}html body.mediawiki .mw-parser-output .ambox.mbox-small-left{margin:4px 1em 4px 0;overflow:hidden;width:238px;border-collapse:collapse;font-size:88%;line-height:1.25em}.mw-parser-output .ambox-speedy{border-left:10px solid #b32424;background-color:#fee7e6}.mw-parser-output .ambox-delete{border-left:10px solid #b32424}.mw-parser-output .ambox-content{border-left:10px solid #f28500}.mw-parser-output .ambox-style{border-left:10px solid #fc3}.mw-parser-output .ambox-move{border-left:10px solid #9932cc}.mw-parser-output .ambox-protection{border-left:10px solid #a2a9b1}.mw-parser-output .ambox .mbox-text{border:none;padding:0.25em 0.5em;width:100%;font-size:90%}.mw-parser-output .ambox .mbox-image{border:none;padding:2px 0 2px 0.5em;text-align:center}.mw-parser-output .ambox .mbox-imageright{border:none;padding:2px 0.5em 2px 0;text-align:center}.mw-parser-output .ambox .mbox-empty-cell{border:none;padding:0;width:1px}.mw-parser-output .ambox .mbox-image-div{width:52px}html.client-js body.skin-minerva .mw-parser-output .mbox-text-span{margin-left:23px!important}@media(min-width:720px){.mw-parser-output .ambox{margin:0 10%}}@media print{body.ns-0 .mw-parser-output .ambox{display:none!important}}この記事は検証可能な参考文献や出典が全く示されていないか、不十分です。 出典を追加して記事の信頼性向上にご協力ください。（このテンプレートの使い方）出典検索?: "キャッシュメモリ" – ニュース · 書籍 · スカラー · CiNii · J-STAGE · NDL · dlib.jp · ジャパンサーチ · TWL  (2025年3月)
+キャッシュメモリ (cache memory) は、CPUなど処理装置がデータや命令などの情報を取得/更新する際に主記憶装置やバスなどの遅延／低帯域を隠蔽し、処理装置と記憶装置の性能差を埋めるために用いる高速小容量メモリのことである。略してキャッシュとも呼ぶ。コンピュータは以前から記憶装置や伝送路の性能が処理装置の性能に追いつけず、この差が全体性能に対するボトルネックとされてきた（ノイマンズ・ボトルネック）。そしてムーアの法則に基づく処理装置の加速度的な高性能化により現在ではますますこの差が拡大されている。キャッシュメモリは、記憶階層の観点からこれを解消しようとするものである。
+
+主に、主記憶装置とCPUなど処理装置との間に構成される。この場合、処理装置がアクセスしたいデータやそのアドレス、状態、設定など属性情報をコピーし保持することで、本来アクセスすべき記憶装置に代わってデータを入出力する。通常はキャッシュメモリが自動的にデータ保存や主記憶装置の代替を行うため、基本的にCPUのプログラムなど処理装置側がキャッシュメモリを意識する必要はない。
+
+キャッシュの一般的な概念はキャッシュ (コンピュータシステム)を参照のこと。
+
+意義[編集]
+データ帯域[編集]
+キャッシュメモリは再利用データのキャッシングによる実効データ帯域の増加という意義をもつ。
+
+例えば SGEMV（単精度浮動小数点の行列ベクトル積）を考える。2.0 GHzで動作する Haswell CPUのシングルコアはピーク時に128GB/sのデータアクセスを要求する[1] (8 [FMA/inst.]  ÷ 0.5 [CPI=cycle/inst.][2] * 2.0G [Hz=cycle/sec] * 4 [Byte/FP32])。一方プロセッサ-メインメモリ間のレイテンシは数百サイクルであり、並列ロードをおこなっても高々5GB/sしかデータを読み出せない[3]。すなわちメモリ律速でCPU性能の5%以下しか引き出すことができない[4]。もし行列をキャッシュに載せきることが出来れば、よりレイテンシの小さいキャッシュメモリからデータを供給し高いデータ帯域を確保できる。
+
+構成[編集]
+キャッシュメモリの構造
+キャッシュメモリは、通常は下位レベルの記憶装置より小容量で高速なスタティックRAMを用いて構成される。データ本体の一部とそのアドレス、フラグなど属性情報のセットを固定容量のメモリに格納する構造で、データ格納構造、ライン入替え、データ更新方式、キャッシュ階層などに多数のアーキテクチャが存在する。以前はCPUチップの外部に接続されていたが、LSIの集積度の向上や要求速度の上昇に伴いCPUチップ内部に取り込まれることが普通となった。
+
+キャッシュ階層[編集]
+記憶階層をもつキャッシュメモリをマルチレベルキャッシュ（英: multi level caches）という[5]。CPUとメモリの性能差の拡大、マルチスレッドなどアクセス範囲の拡大に対応するために導入される。CPUに近い側からL1キャッシュ（レベル1）、L2キャッシュ（レベル2）と呼ばれ[6]、2013年時点ではL4キャッシュまでCPUに内蔵する例も存在する。CPUから見て一番遠いキャッシュメモリの事をLLC（Last Level Cache）と呼ぶ事もある。
+
+データ格納構造[編集]
+キャッシュメモリはデータをライン(ブロック)と呼ぶある程度まとまった単位で管理する(例えばIntel Pentium 4の8kByte L1キャッシュはラインサイズ64Byte)が、データのアクセス要求があった時にそのデータがキャッシュに存在しているか、あるならどのラインかなどを瞬時(多くの場合1サイクルのスループット)に検索する必要がある。そのためデータ格納アドレスの一部、具体的にはライン単位アドレスの下位数ビット(エントリアドレス)によりある程度の格納位置を限定することで検索速度を高める。各ラインにはライン単位アドレスの上位ビット、即ちフレームアドレスを格納しておき、キャッシュ検索時には検索アドレスのフレームアドレス部と、キャッシュ内に格納されている検索エントリアドレス位置（エントリアドレス部をデコードしラインが1つ選択される）に対応したフレームアドレスとを比較することでキャッシュのヒットを検出する。このフレームアドレス格納バッファが（図中）タグである。複数セットのタグを持てば同じエントリアドレスでも複数データの格納を行うことが可能となる。このタグのセット数(ウエイ)を連想度と呼ぶ。データ格納構造の相違は連想度の相違でもある。
+
+メモリ位置がキャッシュの場所を特定する例
+ダイレクトマップ方式 (Direct Mapped)
+1組のタグにより構成（連想度1）されるデータ格納構造。アドレスにより一意に配置が決まるため、タグの構造が非常に単純。だが、同一エントリに異なるフレームアドレスが転送されると必ずラインの入れ替えが発生する。ラインの入れ替えが頻発しスループットが落ちることをキャッシュスラッシングというが、この状態が起こりやすくヒット率は他の方式に比べ高くない。
+セットアソシアティブ方式 (Set Associative)
+複数のタグにより構成(連想度2以上)されるデータ格納構造。同一エントリに異なるフレームアドレスのデータを複数格納することができる。連想度が上がるほどキャッシュヒット率は上昇するが製造は困難になっていくため、システムによりバランスのよい実装が異なる。n個のタグにより構成された場合、nウエイセットアソシアティブ方式と呼ぶ。最近はCAM (連想メモリ：Content Addressable Memory)がタグとして使われ出し、32など非常に高い連想度を実装できるようになってきた。ダイレクトマップ方式や下記のフルアソシアティブ方式はこの方式の特殊な場合である。
+フルアソシアティブ方式 (Fully Associative)
+エントリアドレスによる振り分けはなく、全てのラインが検索対象となる構造。従って連想度はライン数分となる。キャッシュスラッシングは起こり難くヒット率は最も優れているが、実装コストや複雑度の面から通常用いられることはない。
+
+ライン入替え方式 (Refill)[編集]
+ラインの入替え(リフィル)は該当エントリの全ラインにデータが格納されてなお同一エントリ新規フレームアドレスが入力されてキャッシュミスした（ヒットしなかった）場合に発生する。その場合どのラインを掃出して新規アドレスと入替えるかのアルゴリズムによってキャッシュのヒット率が変動する。代表的なアルゴリズムを記す。
+
+ラウンドロビン (Round Robin)
+リフィル対象となるラインを順番に交代させる方法。各ラインのアクセス頻度に拘らず順番にリフィルを行うため、あまりヒット率が高くない。
+LRU (Least Recently Used)
+最も古くアクセスされたラインをリフィルする方法。時間的局所性に鑑みれば、過去最もアクセスのなかったラインは将来にわたってもアクセスされる可能性は少ないと言える。従ってこの方法はヒット率がかなり高い方法としてよく採用されている。ただし各ラインごとにアクセス順履歴を持ちアクセスがある度に頻繁に履歴を入替えるため、複雑な構成となりアクセス性能に影響が出る場合がある。
+ランダム (Random)
+リフィルラインの選択をランダムに行う方式。各ライン毎にリフィル用機構を持つ必要がなくなるため構成が簡易になる。ヒット率はラウンドロビンよりは良いとされる。
+
+データ更新方式 (Replacement policy)[編集]
+ライトスルー方式
+ライトバック方式
+CPUキャッシュは命令キャッシュとデータキャッシュの2種類が搭載されている場合が多い。命令キャッシュはプログラムという静的なデータを扱うのでデータ更新は存在しないが、データキャッシュはメモリへのライト動作があるためデータ更新が存在する。更新されたデータはいずれかのタイミングで下位レベルのメモリにも反映される必要があり、そのタイミングの相違により2つのアルゴリズムが存在する。
+
+ライトスルー方式 (Write Through Algorithm)
+CPUがメモリ書き込みを行ったら、キャッシュにストアすると同時に下位レベルのメモリにも書き戻す方式。必ず下位レベルのバスが活性化するため、バスの競合や下位レベルの低いスループットに律速されるなどの制約はあるが、単純な構成で実現でき、またデータのコヒーレンシを保つことが容易である。出力段にライトバッファを設けることにより、単一CPUであればライトバック方式に比べ遜色のない性能が期待できる。そのためCPUのL1キャッシュなどに実装される場合が多い。
+ライトバック方式 (Write Back Algorithm)
+CPUがメモリ書き込みを行っても、条件が整わない限りキャッシュに留まりメモリへの書き戻しを行わない方式。書き戻す条件は対象エントリにウエイ数以上のフレームアドレスのリード／ライトが行われる、他のバスマスタが対象エントリが保持しているアドレスに対しアクセスを行った時にコヒーレンシを保つために行うなどがある。ライトスルー方式に対し下位レベルのバスが競合を起こしにくく、マルチCPU構成に向くため、記憶階層の同一レベルに複数のキャッシュが接続されているようなL2キャッシュに実装される。ライトミス時に2つのアプローチがある。一つは、Write allocate であり、もうひとつが No-write allocate である。
+Write allocate は fetch on write とも呼ばれる。ライトミスしたアドレスを含むラインがキャッシュにロードされた後、ライトが実行される。このアプローチでは、ライトミスとリードミスは同様の動作となる。
+No-write allocate は write-no-allocate または write around と呼ばれる。ライトミスしたアドレスのデータはキャッシュにロードされず、データは 下位の記憶階層に書き込まれる。このアプローチでは、データロードは、リードミス時にのみ発生する。
+
+キャッシュコヒーレンシ (Cache Coherency)[編集]
+→詳細は「キャッシュコヒーレンシ」を参照
+マルチCPU/キャッシュ構成など複数のバスマスタが存在し、各々がデータ更新を行った場合でも最新の正しいデータにアクセスできるよう保つべきデータの一貫性のことをキャッシュコヒーレンシもしくはキャッシュコンシステンシ (Cache Consistency) という。データ更新に上記ライトバック方式を用いた場合など、キャッシュに更新されたデータが滞留して主記憶装置など下位レベルのメモリには最新のデータが存在しない可能性がある。この時に複数のCPUが同一の記憶領域を参照／更新しようとすると、データの不整合が起こり正しい結果が得られないため、これを解決しどのCPUも必ず最新のデータにアクセスできるようにする必要がある。このための代表的なアルゴリズムにスヌープ方式やディレクトリ方式、共有キャッシュがある。
+
+スヌープ方式 (Cache Snooping)
+→詳細は「バススヌーピング」を参照
+キャッシュコヒーレンシのアルゴリズムにおいて、特に各キャッシュ自身に搭載される方法としてスヌープ方式（スヌープキャッシュ）がある。これは各々のキャッシュが自身や他CPUのキャッシュのライン更新状態を把握／管理し、他のキャッシュと更新状態の情報を交換することで、どのキャッシュに最新のデータが存在するかを知り、各キャッシュが必要なときに最新のデータを取得できるように自身の状態を変更したりラインのパージを行う。この情報交換は共通のデータバスを介して行われるため、情報の通知と実際のデータ転送との順序が保たれ、破綻を起こすことはない。逆に共通バスを持たない分散型メモリシステムには用いることが困難などの制約もある。このプロトコルとして下記のものが知られている。
+無効型プロトコル (Invalidate Protocol)
+複数のキャッシュから参照があるアドレスに対しあるキャッシュが更新を行う場合、そのアドレスはダーティであるとして参照中の全キャッシュの該当ラインを無効化する。これにより更新されたラインがありながら他のキャッシュで古いデータをキャッシングしている状態がなくなり、コヒーレンシが保たれる。MESI(Illinoisプロトコル)、MOSI(Berkeleyプロトコル)などがある。
+更新型プロトコル (Update Protocol)
+複数のキャッシュが参照しているアドレスに対してデータ更新を行うときはライトスルー型となり、単独でアクセスしている場合はライトバック型となるような制御を行うことで更新データを行き渡らせコヒーレンシを保つ。MEI(Fireflyプロトコル)、MOES(DRAGONプロトコル)などがある。
+
+ディレクトリ方式 (Directory-based Protocol)
+スヌープ方式と異なり、メモリの一貫性をディレクトリと呼ぶ専用領域にて一元管理する方式。この領域は実装上の各メモリ領域に分散してよく、分散メモリ型システムに適している。
+共有キャッシュ (Shared Cache)
+1つのキャッシュに対し複数のCPUが参照できるような構成を持つキャッシュ。1チップに集積された複数のCPUを扱うなど限定的な場面ではキャッシュコヒーレンシを根本的に解決するが、キャッシュ自体の構造が非常に複雑となる、もしくは性能低下要因となり、多くのCPUを接続することはより困難となる。
+
+その他機構[編集]
+プリフェッチ (Pre-fetch)
+CPUが専用命令などによりあらかじめデータをキャッシュに汲んでおく動作。データの流れがある程度予測できるような特定のソフトウエアアルゴリズムは、先んじてプリフェッチを行うことで実際にデータが必要な場面で余分なレイテンシがかかることなくスムーズに処理を行うことができる。例えばストリーミング処理のようなデータの流れや処理量などが単純で予測しやすい処理などは、プリフェッチを行うことで大幅に性能向上する場合がある。
+
+目的別分類[編集]
+命令キャッシュ
+プログラムなどCPUの命令を格納するキャッシュ。命令は静的なデータなため、書き換えが発生せず(x86を除く最近のCPUは命令の自己書き換えなどには対応していない場合が多い)コヒーレンシを保つ必要がないと想定し、CPUからの入力はアドレスのみでデータ更新ユニットなどを省いている。
+データキャッシュ
+CPUが処理するデータを格納するキャッシュ。上述の構成をフルサポートしている場合が多い。命令キャッシュとデータキャッシュが分離され、命令バスとデータバスの2種類のバスがCPUに接続されているCPUをハーバードアーキテクチャと言う。現在のCPUはハーバードアーキテクチャが主流である。
+実行トレースキャッシュ
+インテルのPentium 4などは、インストラクション・セット・アーキテクチャ(ISA)はCISCであるが、内部でRISC的なマイクロ命令に変換し実行するアーキテクチャとなっている。単純な命令キャッシュと異なり、変換済みのマイクロ命令を再利用すれば命令デコーダの使用頻度を減らすことができる。Pentium 4ではL1命令キャッシュの代わりに約12000語の命令を格納できる8 ウェイ・セット・アソシエイティブの実行トレースキャッシュが搭載されている。
+トランスレーションキャッシュ
+x86(Pentiumなどに用いられているISA)の互換CPUメーカであるトランスメタが、そのコア技術として開発したコードモーフィングソフトウェア(CMS)用に主記憶装置上に確保している領域。Crusoeで16メガバイトの容量がある。CMSはx86命令を動的にCPUコアのネイティブ命令に変換し、変換後の命令を実行させる機構だが、このネイティブ命令に変換したプログラムを格納するキャッシュとして用いる。
+スタックトップキャッシュ
+コールスタックをハードウェアで実装したアーキテクチャでは、スタックトップの数バイトから数十バイトにアクセスが集中する。この部分をキャッシュするのがスタックトップキャッシュである。ISAからは存在に気づけない実装（トランスピュータなど）と、積極的にレジスタとして使用できる実装（AMD Am29000など）がある。後者の概念を発展させたものがレジスタ・ウィンドウである。
+
+ソフトウェアへの影響[編集]
+コヒーレンシの明示的な制御が必要となるような場合を除き、キャッシュメモリの存在はソフトウェアの挙動に対しては透過的である。一方、性能面ではキャッシュメモリの存在や仕様を意識することにより向上が図れることが知られている。
+
+Solaris 2.4カーネルにて採用されたスラブアロケーション（英語版）では、構造体の特定のメンバにアクセスが集中する傾向を利用し、各スラブにてオブジェクト領域の先頭に異なるスラブ先頭からのオフセットを与えることにより、キャッシュライン内で頻繁にアクセスされる位置を分散させている。[7]当時サンが販売していた製品ではメモリインターリーブに併せてキャッシュライン内をさらに複数のメモリバスに分割して割り当てていた。このためキャッシュライン内でアクセスが頻繁な箇所が特定の位置に集中するとキャッシュラインだけでなくメモリバスの負荷も分散されなくなってしまうことが問題となっており、スラブアロケーションはその解決策として使用された。
+
+同一のキャッシュライン内に頻繁に更新されるデータとほとんど更新されないデータが共存していると、システム全体ではメインメモリへの書き戻しが必要なキャッシュライン数が増えてしまう。両者がキャッシュライン上で分離されるようにデータを配置すると、書き戻しが必要なキャッシュラインの数を減らして効率を上げることができる。LinuxカーネルやFreeBSDなど、GNU ldないしはその互換リンカをビルドに用いているOSでは、ほとんど更新されないデータをELFのある特定のセクションに定義することにより、そのようなデータだけを集めた上でキャッシュライン境界に整列させている。なお、上記のセクションに対してそのようなアドレス配置を実際にさせているのは、カーネルのリンク時に使用するリンカスクリプトである。[8][9]
+
+脚注[編集]
+↑ "to sustain Haswell’s CPU peak (e.g., 16 multiply-adds per cycle), a core must access 16 matrix elements (= 64 bytes) per cycle, all from memory ... assuming 2.0GHz processor, it requires memory bandwidth of: ≈ 64 × 2.0 GHz = 128 GB/s" 田浦. (2016). What You Must Know about Memory, Caches, and Shared Memory. 並列分散プログラミング, 東京大学.
+↑ "__m256 _mm256_fmadd_ps ... Throughput (CPI) ... Haswell ... 0.5" Intel Intrinsics Guide. 2022-04-03閲覧.
+↑ "A simple memcpy experiment ... 4.575611 GB/sec ... an almost proportional improvement up to 10 lists" 田浦. (2016). What You Must Know about Memory, Caches, and Shared Memory. 並列分散プログラミング, 東京大学.
+↑ "it requires memory bandwidth ... ≈ 20× more than it provides" 田浦. (2016). What You Must Know about Memory, Caches, and Shared Memory. 並列分散プログラミング, 東京大学.
+↑ "multi level caches ... recent processors have multiple levels of caches" 田浦. (2018). What You Must Know about Memory, Caches, and Shared Memory. 並列分散プログラミング, 東京大学.
+↑ "multiple levels of caches (L1, L2, . . . )" 田浦. (2018). What You Must Know about Memory, Caches, and Shared Memory. 並列分散プログラミング, 東京大学.
+↑ .mw-parser-output cite.citation{font-style:inherit;word-wrap:break-word}.mw-parser-output .citation q{quotes:"“""”""‘""’"}.mw-parser-output .citation.cs-ja1 q,.mw-parser-output .citation.cs-ja2 q{quotes:"「""」""『""』"}.mw-parser-output .id-lock-free.id-lock-free a{background:url("//upload.wikimedia.org/wikipedia/commons/6/65/Lock-green.svg")right 0.1em center/9px no-repeat;padding-right:1em}.mw-parser-output .id-lock-limited.id-lock-limited a,.mw-parser-output .id-lock-registration.id-lock-registration a{background:url("//upload.wikimedia.org/wikipedia/commons/d/d6/Lock-gray-alt-2.svg")right 0.1em center/9px no-repeat;padding-right:1em}.mw-parser-output .id-lock-subscription.id-lock-subscription a{background:url("//upload.wikimedia.org/wikipedia/commons/a/aa/Lock-red-alt-2.svg")right 0.1em center/9px no-repeat;padding-right:1em}.mw-parser-output .cs1-ws-icon.cs1-ws-icon a{background:url("//upload.wikimedia.org/wikipedia/commons/4/4c/Wikisource-logo.svg")right 0.1em center/auto 1em no-repeat;padding-right:1em}.mw-parser-output .cs1-code{color:inherit;background:inherit;border:none;padding:inherit}.mw-parser-output .cs1-hidden-error{display:none;color:var(--color-error,#bf3c2c)}.mw-parser-output .cs1-visible-error{color:var(--color-error,#bf3c2c)}.mw-parser-output .cs1-maint{display:none;color:var(--color-success,#177860);margin-left:0.3em}.mw-parser-output .cs1-kern-left{padding-left:0.2em}.mw-parser-output .cs1-kern-right{padding-right:0.2em}.mw-parser-output .citation .mw-selflink{font-weight:inherit}@media screen{.mw-parser-output .cs1-format{font-size:95%}}Bonwick, Jeff (1994年6月6日). “The Slab Allocator: An Object-Caching Kernel”. USENIX Summer 1994 Technical Conference. USENIX.
+↑ Torvalds, Linus. “arch/x86/kernel/vmlinux.lds.S at master”. GitHub. 2024年5月26日閲覧。 Linux カーネル、x86のリンカスクリプト。セクション.data..read_mostlyが該当、マクロREAD_MOSTLY_DATA()を用いて間接的に定義。
+↑ The FreeBSD Project. “sys/conf/ldscript.amd64 at main”. GitHub. 2024年5月26日閲覧。 FreeBSD カーネル、amd64のリンカスクリプト。セクション.data.read_mostlyが該当。
+
+
+参考文献[編集]
+出典は列挙するだけでなく、脚注などを用いてどの記述の情報源であるかを明記してください。 記事の信頼性向上にご協力をお願いいたします。（2013年4月）
+.mw-parser-output .refbegin{margin-bottom:0.5em}.mw-parser-output .refbegin-hanging-indentsul{margin-left:0}.mw-parser-output .refbegin-hanging-indentsulli{margin-left:0;padding-left:3.2em;text-indent:-3.2em}.mw-parser-output .refbegin-hanging-indents ul,.mw-parser-output .refbegin-hanging-indents ul li{list-style:none}@media(max-width:720px){.mw-parser-output .refbegin-hanging-indentsulli{padding-left:1.6em;text-indent:-1.6em}}.mw-parser-output .refbegin-100{font-size:100%}.mw-parser-output .refbegin-columns{margin-top:0.3em}.mw-parser-output .refbegin-columns ul{margin-top:0}.mw-parser-output .refbegin-columns li{page-break-inside:avoid;break-inside:avoid-column}
+ヘネシー, ジョン・L、パターソン, デイビッド・A 著、富田眞冶 / 村上和彰 / 新實治男 訳『コンピュータ・アーキテクチャ　設計・実現・評価の定量的アプローチ』日経BP社、1993年5月。ISBN 4-8222-7152-8。 
+ヘネシー, ジョン・L、パターソン, デイビッド・A 著、成田光彰 訳『コンピュータの構成と設計　ハードウエアとソフトウエアのインタフェース』 上（第2版）、日経BP社、1999年5月。ISBN 4-8222-8056-X。 
+ヘネシー, ジョン・L、パターソン, デイビッド・A 著、成田光彰 訳『コンピュータの構成と設計　ハードウエアとソフトウエアのインタフェース』 下（第2版）、日経BP社、1999年5月。ISBN 4-8222-8057-8。 
+中森, 章『マイクロプロセッサ・アーキテクチャ入門　RISCプロセッサの基礎から最新プロセッサのしくみまで』CQ出版社〈TECHI Vol.20〉、2004年4月。ISBN 4-7898-3331-3。 
+インテル株式会社『IA-32 インテル アーキテクチャ ソフトウェア・デベロッパーズ・マニュアル』。 
+
+
+関連項目[編集]
+L2キャッシュ
+キャッシュアルゴリズム
+MESIプロトコル
+仮想記憶
+
+表話編歴CPUテクノロジーアーキテクチャ
+ISA: CISC
+EDGE
+EPIC
+MISC（英語版）
+OISC
+RISC
+VLIW
+ZISC（英語版）
+ハーバード・アーキテクチャ
+ノイマン型
+4ビット
+8ビット
+12ビット
+16ビット
+18ビット
+24ビット
+31ビット
+32ビット
+36ビット
+48ビット
+60ビット
+64ビット
+128ビット
+並列処理
+パイプライン
+命令パイプライン
+イン・オーダー&アウト・オブ・オーダー
+レジスタ・リネーミング
+投機的実行
+レベル
+ビット
+命令
+スーパースカラー
+データ
+タスク
+スレッド
+マルチスレッディング
+同時マルチスレッディング
+ハイパースレッディング
+スーパースレッディング（英語版）
+コア
+シングルコア
+マルチコア
+ホモジニアスマルチコア
+ヘテロジニアスマルチコア
+フリンの分類
+SISD
+SIMD
+MISD
+MIMD
+
+タイプ
+マイクロプロセッサ
+DSP
+マイクロコントローラ
+System-on-a-chip
+ベクトルプロセッサ
+コンポーネント
+演算装置
+Back-side bus
+マルチプレクサ
+デマルチプレクサ
+レジスタ
+MMU
+TLB
+キャッシュ
+レジスタファイル
+マイクロコード
+制御装置
+CPUクロック
+電源管理
+APM
+ACPI
+Dynamic frequency scaling(英語版)
+Dynamic voltage scaling(英語版)
+Clock gating(英語版)
+
+
+
+
+
+
+
+
+
+
+
+
+
+「https://ja.wikipedia.org/w/index.php?title=キャッシュメモリ&oldid=110379903」から取得
+					カテゴリ: キャッシュCPU隠しカテゴリ: 出典を必要とする記事/2025年3月参照方法
+				
+			
+			
+		
+		
+			
+				
+	 最終更新 2026年7月23日 (木) 10:17 （日時は個人設定で未設定ならばUTC）。
+	ページはParsoidによってレンダリングされました。
+	テキストはクリエイティブ・コモンズ 表示-継承ライセンスのもとで利用できます。追加の条件が適用される場合があります。詳細については利用規約を参照してください。
+
+
+				
+	プライバシー・ポリシー
+	ウィキペディアについて
+	免責事項
+	法律および安全に関する連絡先
+	行動規範
+	開発者
+	統計
+	Cookieに関する声明
+	モバイルビュー
+
+
+				
+	
+	
+
+
+			
+		
+	 
+ 
+
+	
+		
+			
+				
+
+検索
+			
+		
+			
+		
+			
+				
+					
+						
+							
+								
+								
+							
+							
+						
+						検索
+					
+				
+			
+		
+		
+				
+						
+					
+						
+						
+
+目次の表示・非表示を切り替え
+						
+						
+					
+						
+						
+					
+						
+					
+			
+				キャッシュメモリ
+			
+		
+		
+			
+				
+
+
+			
+			
+
+
+			
+			
+
+
+			
+			
+
+
+			
+			
+
+
+			
+			
+
+
+			
+			
+
+
+			
+		
+			
+				
+
+32 個の言語版
+			
+			
+
+話題を追加
+			
+		
+			
+				
+				
+			
+		
+	
+
+
+	
+		
+	
+
+(RLQ=window.RLQ||[]).push(function(){mw.config.set({"wgHostname":"mw-web.codfw.main-8647466c85-fdngh","wgBackendResponseTime":189,"wgPageParseReport":{"limitreport":{"cputime":"0.360","walltime":"0.452","ppvisitednodes":{"value":5356,"limit":1000000},"revisionsize":{"value":27604,"limit":2097152},"postexpandincludesize":{"value":89332,"limit":2097152},"templateargumentsize":{"value":7955,"limit":2097152},"expansiondepth":{"value":22,"limit":100},"expensivefunctioncount":{"value":6,"limit":500},"unstrip-depth":{"value":0,"limit":20},"unstrip-size":{"value":13313,"limit":5000000},"entityaccesscount":{"value":0,"limit":500},"timingprofile":["100.00%  338.111      1 -total"," 22.61%   76.440      1 Template:出典の明記"," 21.05%   71.181      5 Template:Cite_book"," 19.84%   67.082      5 Template:Citation/core-ja-jp"," 19.38%   65.539      2 Template:Ambox"," 10.68%   36.114      1 Template:Cite_conference","  8.57%   28.993      1 Template:Find_sources_mainspace","  6.89%   23.307      4 Template:Citation/identifier","  4.08%   13.792      5 Template:Citation/showdateEN","  3.67%   12.397      2 Template:DMC"]},"scribunto":{"limitreport-timeusage":{"value":"0.082","limit":"10.000"},"limitreport-memusage":{"value":6643994,"limit":52428800}},"cachereport":{"origin":"mw-web.codfw.main-66d8588d7-vxkw5","timestamp":"20261123123012","ttl":2592000,"transientcontent":false,"expiry-source":"モジュール:Citation/CS1 (os.date(%Y))"}}});});
+{"@context":"https:\/\/schema.org","@type":"Article","name":"\u30ad\u30e3\u30c3\u30b7\u30e5\u30e1\u30e2\u30ea","url":"https:\/\/ja.wikipedia.org\/wiki\/%E3%82%AD%E3%83%A3%E3%83%83%E3%82%B7%E3%83%A5%E3%83%A1%E3%83%A2%E3%83%AA","sameAs":"http:\/\/www.wikidata.org\/entity\/Q352090","mainEntity":"http:\/\/www.wikidata.org\/entity\/Q352090","author":{"@type":"Organization","name":"\u30a6\u30a3\u30ad\u30e1\u30c7\u30a3\u30a2\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u3078\u306e\u8ca2\u732e\u8005"},"publisher":{"@type":"Organization","name":"\u30a6\u30a3\u30ad\u30e1\u30c7\u30a3\u30a2\u8ca1\u56e3","logo":{"@type":"ImageObject","url":"https:\/\/www.wikimedia.org\/static\/images\/wmf-hor-googpub.png"}},"datePublished":"2003-03-08T09:23:03Z","dateModified":"2026-07-23T10:17:15Z","headline":"\u30b3\u30f3\u30d4\u30e5\u30fc\u30bf\u306e\u51e6\u7406\u88c5\u7f6e\u3068\u8a18\u61b6\u88c5\u7f6e\u306e\u6027\u80fd\u5dee\u3092\u57cb\u3081\u308b\u305f\u3081\u306b\u7528\u3044\u308b\u9ad8\u901f\u5c0f\u5bb9\u91cf\u30e1\u30e2\u30ea"}
+
+
+
+
+    
+        
+  
+
+
+
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-NXNBNVBTJS');
+
+
+
+        
+
+        std::vector - cpprefjp C++日本語リファレンス
+
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+
+        
+  
+
+
+
+
+
+
+
+
+
+ --
+
+        
+  
+
+
+
+
+
+
+
+
+
+
+
+  document.addEventListener('DOMContentLoaded', function() {
+    var kn = new Kunai;
+    kn.cpprefjp();
+  });
+
+
+    
+    
+
+  
+    
+      
+        
+          Toggle navigation
+          
+          
+          
+        
+        
+          
+            cpprefjp - C++日本語リファレンス
+          
+        
+      
+
+      
+        
+          
+            
+              
+  
+
+  (function() {
+    var cx = '013316413321391058734:ji_u66hl7hq';
+    var gcse = document.createElement('script');
+    gcse.type = 'text/javascript';
+    gcse.async = true;
+    gcse.src = (document.location.protocol == 'https:' ? 'https:' : 'http:') +
+        '//www.google.com/cse/cse.js?cx=' + cx;
+    var s = document.getElementsByTagName('script')[0];
+    s.parentNode.insertBefore(gcse, s);
+  })();
+
+
+
+
+            
+          
+          
+  GitHub Project
+
+        
+      
+    
+  
+
+
+        
+            
+
+  
+    
+      
+        
+      
+    
+    
+      
+        
+  
+    
+      
+        
+          
+            
+              
+                
+              
+            
+          
+        
+      
+    
+      
+        
+          
+            
+              
+                リファレンス
+              
+            
+          
+        
+      
+    
+      
+        
+          
+            
+              
+                vector
+              
+            
+          
+        
+      
+    
+      
+        
+          
+            
+              vector
+            
+          
+        
+      
+    
+  
+  
+
+      
+    
+    
+      
+        
+  
+    
+      最終更新日時:
+      
+        2026年09月30日 11時08分16秒 (JST)
+      
+      
+      
+        Akira Takahashi
+      
+      が更新
+    
+    
+    (function () {
+      // 最終更新日時を閲覧者のローカルタイムゾーンで表示し直す (issue #53 の正規化)。
+      // JS が無効な環境ではサーバ生成の JST 表記がそのまま残る。
+      function pad(n) { return (n 
+  
+  
+    
+    .contributors .contributor-icon {
+      display: inline-block; width: 20px; height: 20px; line-height: 20px; border-radius: 50%;
+      box-shadow: 0 0 0 1px #1f232826; vertical-align: middle; margin-left: 3px;
+      text-align: center; color: #999; background: #eee;
+    }
+    .contributors .contributors-more {
+      display: inline-block; min-width: 20px; height: 20px; line-height: 20px; padding: 0 5px; border: 0; border-radius: 10px;
+      box-shadow: 0 0 0 1px #1f232826; vertical-align: middle; margin-left: 3px;
+      font-size: 11px; color: #555; background: #eee; cursor: pointer;
+    }
+    /* kunai の CSS では .edit-button .text-right が inline-flex になり、アイコンが縮んで
+       1 行に詰め込まれてしまうので、.text-right は使わずに幅いっぱいのブロックとして表示する */
+    .contributors { text-align: right; align-self: stretch; }
+    .contributors.is-collapsed { white-space: nowrap; overflow: hidden; }
+    
+    
+      
+        
+          
+        
+      
+        
+          
+        
+      
+        
+          
+        
+      
+        
+          
+        
+      
+        
+          
+        
+      
+        
+          
+        
+      
+        
+          
+        
+      
+      
+    
+    
+    (function () {
+      // 編集者アイコンを画面幅に収まる人数だけ (最終編集日時が新しい順に) 1 行で表示し、
+      // 収まらない分は「+N」にまとめる。「+N」を押すと全員を表示する。
+      // JS が無効な環境では全員を折り返して表示する。
+      var rows = document.querySelectorAll('.contributors');
+      var row = rows[rows.length - 1];
+      var items = row.querySelectorAll('.contributor');
+      var more = row.querySelector('.contributors-more');
+      var expanded = false;
+
+      // 先頭から count 人を表示し、残りを「+N」にまとめたときに 1 行に収まるか
+      function fits(count) {
+        for (var i = 0; i 
+  
+
+        
+          
+            履歴
+          
+          
+            編集
+          
+        
+      
+    
+    
+      
+        
+  class template<vector>std::vector
+namespace std {
+  template <class T, class Allocator = allocator<T>>
+  class vector;
+
+  namespace pmr {
+    template <class T>
+      using vector = std::vector<T, polymorphic_allocator<T>>;  // C++17から
+  }
+}
+
+
+vectorはシーケンスコンテナの一種で、各要素は線形に、順序を保ったまま格納される。
+vectorコンテナは可変長配列として実装される。通常の(new []で確保した)配列と同じように、vectorの各要素は連続して配置されるため、イテレータだけでなく添字による要素のランダムアクセスも高速である。
+配列と違い、ストレージはvector自体が管理するため、自動的に領域の拡張が行われる。
+vectorは次の点で優れている。
+
+各要素への添字アクセス(定数時間)
+全要素の両方向の走査(線形時間)
+末尾への要素の追加・削除(償却定数時間)
+
+これらの挙動は配列と同じパフォーマンス特性を示し、加えてストレージサイズの変更が非常に簡単である。ただし、vectorは実際の要素数より少し余分にメモリを確保する(これは拡張に備え、パフォーマンス特性を満足するための仕様である)。
+他の標準シーケンスコンテナと比べ、vectorは要素アクセスと(末尾に対する)追加・削除において一般的に最高の性能を誇る。末尾以外に対する挿入・削除はdequeやlistに劣り、イテレータや要素への参照の安定性(無効になる操作の数)ではlistに劣る。
+内部的には、vectorは(他のすべてのコンテナと同じように)サイズ用のメンバ変数を持ち、格納されている要素数を管理している。しかしvectorの場合は、さらに確保済みのメモリサイズを管理するキャパシティ用のメンバ変数を持ち、これは常にsize()と同じか大きい値となる。確保済みの領域の余計な部分は、要素数の増加に備えて確保しているものである。この動作のおかげで、要素を追加するたびにメモリを再確保する必要が無くなり、単に確保済みの領域を初期化するだけでよくなる(再確保は要素数の対数の頻度で発生する)。
+領域の再確保が発生すると、全ての要素が新しい領域にコピーされるため非常にコストがかかる。このため、最終的な要素数が大きくなると解っている場合はあらかじめreserve()メンバ関数でキャパシティを増加させておくことが望ましい。
+各テンプレートパラメータの意味は次の通りである。
+
+T: 格納される要素の型、C++17以降は不完全型をサポートしている
+Allocator: メモリ確保に使用されるアロケータの型。デフォルトでは標準のallocatorクラスが使用される。
+
+リファレンス中では、これらの名前をテンプレートパラメータとして扱う。
+概念・前提知識
+
+コンテナとは
+
+メンバ関数
+構築・破棄
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+(constructor)
+コンストラクタ
+
+
+
+(destructor)
+デストラクタ
+
+
+
+operator=
+代入演算子
+
+
+
+
+イテレータ
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+begin
+先頭の要素を指すイテレータを取得する
+
+
+
+end
+末尾の次を指すイテレータを取得する
+
+
+
+cbegin
+先頭の要素を指す読み取り専用イテレータを取得する
+C++11
+
+
+cend
+末尾の次を指す読み取り専用イテレータを取得する
+C++11
+
+
+rbegin
+末尾を指す逆イテレータを取得する
+
+
+
+rend
+先頭の前を指す逆イテレータを取得する
+
+
+
+crbegin
+末尾を指す読み取り専用逆イテレータを取得する
+C++11
+
+
+crend
+先頭の前を指す読み取り専用逆イテレータを取得する
+C++11
+
+
+
+領域
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+size
+要素数を取得する
+
+
+
+max_size
+格納可能な最大の要素数を取得する
+
+
+
+resize
+要素数を変更する
+
+
+
+capacity
+メモリを再確保せずに格納できる最大の要素数を取得する
+
+
+
+empty
+コンテナが空かどうかを判定する
+
+
+
+reserve
+capacityを変更する
+
+
+
+shrink_to_fit
+capacityをsizeまで縮小する
+C++11
+
+
+
+要素アクセス
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+operator[]
+要素アクセス
+
+
+
+at
+要素アクセス
+
+
+
+data
+配列の先頭へのポインタを取得する
+
+
+
+front
+先頭要素への参照を取得する
+
+
+
+back
+末尾要素への参照を取得する
+
+
+
+
+コンテナの変更
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+assign
+コンテナの再代入
+
+
+
+assign_range
+Rangeの要素を再代入
+C++23
+
+
+push_back
+末尾へ要素追加
+
+
+
+emplace_back
+末尾へ直接構築
+C++11
+
+
+append_range
+Rangeの要素を末尾へ追加
+C++23
+
+
+pop_back
+末尾から要素削除
+
+
+
+insert
+要素の挿入
+
+
+
+emplace
+要素の直接構築による挿入
+C++11
+
+
+insert_range
+Rangeの要素を挿入
+C++23
+
+
+erase
+要素の削除
+
+
+
+swap
+コンテナの交換
+
+
+
+clear
+全要素削除
+
+
+
+
+アロケータ
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+get_allocator
+アロケータオブジェクトの取得
+
+
+
+
+メンバ型
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+reference
+T&
+
+
+
+const_reference
+const T&
+
+
+
+iterator
+ランダムアクセスイテレータ
+
+
+
+const_iterator
+読み取り専用ランダムアクセスイテレータ
+
+
+
+size_type
+符号なし整数型 (通常はsize_t)
+
+
+
+difference_type
+符号付き整数型 (通常はptrdiff_t)
+
+
+
+value_type
+要素型 T
+
+
+
+allocator_type
+アロケータの型 Allocator
+
+
+
+pointer
+Allocator::pointer
+
+
+
+const_pointer
+Allocator::const_pointer
+
+
+
+reverse_iterator
+reverse_iterator<iterator>
+
+
+
+const_reverse_iterator
+reverse_iterator<const_iterator>
+
+
+
+
+非メンバ関数
+比較演算子
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+operator==
+等値比較
+
+
+
+operator!=
+非等値比較
+
+
+
+operator<=>
+三方比較
+C++20
+
+
+operator<
+左辺が右辺より小さいかの判定を行う
+
+
+
+operator<=
+左辺が右辺以下かの判定を行う
+
+
+
+operator>
+左辺が右辺より大きいかの判定を行う
+
+
+
+operator>=
+左辺が右辺以上かの判定を行う
+
+
+
+
+入れ替え
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+swap
+2つのvectorオブジェクトを入れ替える
+
+
+
+
+要素削除
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+erase
+指定した値をもつ要素とその分の領域を、コンテナから削除する
+C++20
+
+
+erase_if
+指定した条件に合致する要素とその分の領域を、コンテナから削除する
+C++20
+
+
+
+推論補助
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+(deduction_guide)
+クラステンプレートの推論補助
+C++17
+
+
+
+vector<bool>特殊化
+vectorはbool型に対して特殊化されている。
+この特殊化はメモリ領域を最小化するために提供されていて、各要素は1bitの領域のみを必要とする。
+vector<bool>::referenceはboolへの参照ではなく、領域内の1bitを指す型であり、以下のようなインタフェースである (noexceptはC++11から、constexprはC++20から付加される)。
+C++23にはvector<bool>::iteratorが出力イテレータとなるために、vector<bool>::referenceがconst修飾を持つboolからの代入演算子が追加され、indirectly_writable<vector<bool>::iterator, bool>がモデルを満たすようになった。
+C++26では、ADLで見つかる非メンバswap関数が追加され、bitset<N>::referenceとインタフェースが統一された。これにあわせて、従来のstaticメンバ関数版のswapは非推奨となった。
+class vector<bool>::reference {
+  friend class vector;
+  constexpr reference();                                       // コンストラクタは非公開
+public:
+  constexpr reference(const reference&) = default;             // コピーコンストラクタ（C++17）
+  constexpr ~reference();
+  constexpr operator bool() const noexcept;                    // boolへの暗黙変換
+  constexpr reference& operator=(const bool x) noexcept;       // boolからの代入
+  constexpr reference& operator=(const reference& x) noexcept; // vector<bool>のビットからの代入
+  constexpr const reference& operator=(bool x) const noexcept; // *thisがconst時のboolからの代入（C++23）
+  constexpr void flip() noexcept;                              // ビットの反転
+
+  friend constexpr void swap(reference x, reference y) noexcept; // 2つのビットの交換（C++26）
+  friend constexpr void swap(reference x, bool& y) noexcept;     // ビットとboolの交換（C++26）
+  friend constexpr void swap(bool& x, reference y) noexcept;     // boolとビットの交換（C++26）
+
+  static constexpr void swap(reference x, reference y) noexcept; // ビットの交換（C++26から非推奨）
+};
+
+
+ハッシュサポート
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+template <class T> struct hash;
+hashクラスの先行宣言
+C++11
+
+
+template <class Allocator> struct hash<vector<bool, Allocator>>;
+hashクラスのvector<bool>に対する特殊化
+C++11
+
+
+
+文字列フォーマットサポート
+
+
+
+名前
+説明
+対応バージョン
+
+
+
+
+template <class T, class charT> requires is-vector-bool-reference<T> struct formatter<T, charT>;
+vector<bool>::referenceをboolとして出力するためのformatterの特殊化
+C++23
+
+
+
+例
+基本的な使い方 (C++11)
+#include <iostream>
+#include <cassert>
+#include <vector>
+
+int main()
+{
+  // int型を要素とする可変長配列の変数を定義し、
+  // 初期状態の要素を設定
+  std::vector<int> v = {1, 99, 4};
+
+  v[1] = 3;                    // 1番目の要素を参照し、書き換える
+  v.push_back(5);              // 末尾に値5を追加
+  v.insert(v.begin() + 1, 2);  // 1番目に値2を挿入
+
+  int* p = v.data();           // 内部表現のポインタを取得
+  std::size_t size = v.size(); // 要素数を取得
+  assert(p[0] == 1);
+  assert(size == 5u);
+
+  // 各要素に対して操作を行う
+  for (int x : v) {
+    std::cout << x << std::endl;
+  }
+}
+
+
+出力
+1
+2
+3
+4
+5
+
+不完全型を要素にする例 (C++17)
+不完全型を要素型に出来るようになった事で、階層構造や多分木などの再帰的データ構造を実装することが容易になる。
+他にも、listとforward_listが不完全型をサポートしている。
+#include <iostream>
+#include <vector>
+#include <string>
+#include <utility>
+
+//簡易なディレクトリ構造表現クラス
+class directory {
+
+  //不完全型（クラス定義内ではそのクラス自身は不完全）を要素型に指定
+  std::vector<directory> m_subdir{};
+  std::string m_name{};
+
+public:
+
+  directory(const char* name) : m_name{name}
+  {}
+
+  //サブディレクトリ追加
+  template<typename Dir>
+  void add(Dir&& dir) {
+    m_subdir.emplace_back(std::forward<Dir>(dir));
+  }
+
+  //ディレクトリ名取得
+  auto get() const -> const std::string& {
+    return m_name;
+  }
+
+  auto begin() const {
+    return m_subdir.begin();
+  }
+
+  auto end() const {
+    return m_subdir.end();
+  }
+};
+
+//ルートより下のディレクトリについて整形して出力
+void recursive_out(const directory& dir, unsigned int depth) {
+
+  if (1 < depth) std::cout << "| ";
+  for (auto i = depth; 2 < i; --i) {
+    std::cout << " ";
+  }
+  if (2 < depth) std::cout << " ";
+
+  std::cout << "|-" << dir.get() << std::endl;
+
+  for (auto& subdir : dir) {
+    recursive_out(subdir, depth + 1);
+  }
+}
+
+//ディレクトリ構造を出力する
+void out_directorytree(const directory& dir) {
+  std::cout << dir.get() << std::endl;
+
+  for (auto& subdir : dir) {
+    recursive_out(subdir, 1);
+  }
+}
+
+int main() {
+  directory dir{"root"};
+  dir.add("sub1");
+
+  directory sub2{"sub2"};
+  sub2.add("sub2.1");
+
+  directory sub22{"sub2.2"};
+  sub22.add("sub2.2.1");
+
+  sub2.add(std::move(sub22));
+
+  dir.add(std::move(sub2));
+  dir.add("sub3");
+
+  out_directorytree(dir);
+}
+
+
+出力
+root
+|-sub1
+|-sub2
+| |-sub2.1
+| |-sub2.2
+|   |-sub2.2.1
+|-sub3
+
+vector<bool>の基本操作
+#include <iostream>
+#include <vector>
+#include <algorithm>
+
+int main()
+{
+  std::vector<bool> v(8, false);
+  v[5] = true; // ビットを立てる
+  v[7].flip(); // ビット反転(1だったら0、0だったら1にする)
+
+//bool& x = v[3]; // エラー！プロキシオブジェクトのため、bool&には変換できない
+  bool x = v[3]; // OK : コピーはできる
+  std::cout << "v[3] : " << x << std::endl;
+
+  // イテレータ操作は可能
+  std::for_each(v.begin(), v.end(), [](bool x) {
+    std::cout << x << std::endl;
+  });
+}
+
+
+出力
+v[3] : 0
+0
+0
+0
+0
+0
+1
+0
+1
+
+vector<bool>の要素は参照するとプロキシオブジェクトのコピーが返ってくるため、RandomAccessIteratorの要件を満たさない。
+ただし、C++20以降のランダムアクセスイテレータの定義であるrandom_access_iteratorのモデルは満たす。
+定数式内でvectorを使用する (C++20)
+#include <cassert>
+#include <vector>
+
+constexpr bool f()
+{
+  std::vector<int> v = {1, 2, 3};
+  v.push_back(4);
+
+  auto* p = v.data();
+  assert(p);
+
+  int sum = 0;
+  for (auto x : v) {
+    sum += x;
+  }
+  return sum != 0;
+}
+
+int main()
+{
+  static_assert(f());
+}
+
+
+出力
+
+参照
+
+vectorのメモリ効率について
+２倍だけじゃない - Derive Your Dreams
+それでも２倍だ - Derive Your Dreams
+
+
+LWG Issue 69. Must elements of a vector be contiguous?
+C++03から、vectorの要素のメモリが連続していることが保証された。
+
+
+N1211 - vector<bool>: More Problems, Better Solutions
+ビット配列に関しては、bitset(ビットを格納する固定長コンテナ)も参照。
+可変長のビット配列の実装としては、Boost C++ Librariesのdynamic_bitsetがある。
+N2669 Thread-Safety in the Standard Library (Rev 2)
+N4510 Minimal incomplete type support for standard containers, revision 4
+P2286R8 Formatting Ranges
+C++23から、Range・コンテナ、pair、tupleのフォーマット出力、および文字・文字列のデバッグ指定 ("?") が追加された
+
+
+P3612R1 Harmonize proxy-reference operations (LWG 3638 and 4187)
+C++26で、vector<bool>::referenceにADLで見つかる非メンバswap関数が追加され、従来のstaticメンバ関数版swapが非推奨となった
+
+
+LWG Issue 814. vector<bool>::swap(reference, reference) not defined
+C++11で、vector<bool>::reference同士を交換する静的メンバ関数swap()の効果が規定された。宣言のみで意味が規定されていなかった
+
+
+
+
+      
+    
+  
+  
+  
+    
+    
+  
+
+
+            
+        
+
+  
+    
+      本サイトの情報は、
+        クリエイティブ・コモンズ 表示 4.0 国際 ライセンス(CC BY)
+      の下に提供されています。
+    
+  
+
+    
+
+vectorとは？開発に役立つ使い方、トレンド記事やtips - Qiitavar bsttag = window.bsttag || {cmd: []};
+bsttag.failSafeTimeout = 3000;
+bsttag.launchAuction = function (slots) {
+  var hbm = {};
+  bsttag.cmd.push(function(cmd) {
+    hbm = cmd.requestBids({adUnits: slots});
+  });
+
+  setTimeout(function () {
+    if (hbm.isRequestSent) {
+      return;
+    }
+    hbm.isRequestSent = true;
+    googletag.cmd.push(function() {
+      googletag.pubads().refresh(slots);
+    });
+  }, bsttag.failSafeTimeout);
+};
+.style-52v6j8{background-color:var(--color-surface);border-radius:8px;padding:24px;position:relative;}.style-11z6oie{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;gap:16px;}.style-cpo30z{object-fit:contain;border-radius:4px;display:block;height:72px;width:72px;}.style-axw7ok{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;gap:8px;}.style-1hbr2pn{font-size:var(--font-size-subhead-2);font-weight:600;line-height:1.4;text-align:center;}.style-94wns3{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;border-radius:50%;color:var(--color-mediumEmphasis);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;padding:12px;}.style-94wns3:active{background-color:var(--color-surfaceVariant);-webkit-text-decoration:none;text-decoration:none;}@media (hover: hover) and (pointer: fine){.style-94wns3:hover{background-color:var(--color-surfaceVariant);-webkit-text-decoration:none;text-decoration:none;}}.style-rjcaxs{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;aspect-ratio:1/1;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:20px;height:1em;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;overflow:hidden;width:1em;}.style-13icpqj{display:grid;grid-template-columns:1fr 1fr;margin-top:16px;}.style-2dh75h{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;border-right:1px solid var(--color-divider);}.style-djk6ka{font-size:var(--font-size-body-2);}.style-kwe8qo{font-size:var(--font-size-body-3);color:var(--color-mediumEmphasis);}.style-1efvhw7{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;}.style-1o5lzy0{display:grid;gap:8px;margin-top:24px;}.style-ju8d64{border-radius:8px;cursor:pointer;display:inline-block;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:var(--font-size-body-2);font-weight:600;line-height:var(--line-height-body);min-height:34px;min-width:106px;text-align:center;-webkit-transition:.1s ease-out;transition:.1s ease-out;transition-property:background-color,border-color;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;white-space:nowrap;background-color:var(--color-surface);border:1px solid var(--color-grayBorder);color:var(--color-grayText);padding:3px 15px;}.style-1uvkrf3{font-size:var(--font-size-body-2);line-height:1.5;margin-top:16px;}.style-wrtfhz{background-color:var(--color-surface);padding:8px 0 24px;border-radius:8px;}.style-1haizvu{padding:8px 16px;}.style-8p3m9n{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;gap:8px;font-weight:600;}.style-o2lplv{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;aspect-ratio:1/1;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:24px;height:1em;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;overflow:hidden;width:1em;}.style-ffv4sv{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex-wrap:wrap;-webkit-flex-wrap:wrap;-ms-flex-wrap:wrap;flex-wrap:wrap;padding:0 16px;}.style-3m4w8d{color:var(--color-highEmphasis);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;font-size:var(--font-size-body-2);font-weight:600;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;padding:8px 16px;position:relative;}.style-3m4w8d:hover{color:var(--color-highEmphasis);-webkit-text-decoration:none;text-decoration:none;}.style-3m4w8d::after{content:"";background-color:var(--color-greenContainer);border-radius:4px 4px 0 0;bottom:0;height:4px;position:absolute;width:100%;}.style-3narmt{color:var(--color-mediumEmphasis);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;font-size:var(--font-size-body-2);font-weight:600;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;padding:8px 16px;position:relative;}.style-3narmt:hover{color:var(--color-highEmphasis);-webkit-text-decoration:none;text-decoration:none;}.style-3narmt::after{content:none;background-color:var(--color-greenContainer);border-radius:4px 4px 0 0;bottom:0;height:4px;position:absolute;width:100%;}.style-f6bwar{height:250px;text-align:center;width:100%;}.style-jbmn6l{background-color:var(--color-surface);border:6px solid var(--color-redBorder);border-radius:8px;margin-top:32px;overflow:hidden;padding:16px;position:relative;}.style-1k4txvr{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;font-weight:600;gap:8px;}.style-1t9pz9x{width:20px;height:20px;}.style-x8486t{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;gap:16px;margin-top:16px;}.style-vz9h9n{color:var(--color-mediumEmphasis);font-size:var(--font-size-body-2);font-weight:600;line-height:var(--line-height-body-dense);}.style-j4oxor{border-radius:8px;box-sizing:border-box;display:inline-block;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:14px;font-weight:600;line-height:1.8;min-height:34px;min-width:64px;opacity:1;pointer-events:auto;text-align:center;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;white-space:nowrap;-webkit-transition:.1s ease-out;transition:.1s ease-out;transition-property:background-color,border-color;background-color:var(--color-surface);border:1px solid var(--color-redBorder);color:var(--color-redText);padding:3px 15px;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;gap:4px;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;z-index:3;}.style-j4oxor:hover{-webkit-text-decoration:none;text-decoration:none;}.style-j4oxor:active{background-color:var(--color-background);}@media (hover: hover) and (pointer: fine){.style-j4oxor:hover{background-color:var(--color-background);}}.style-n4nbw7{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;aspect-ratio:1/1;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:16px;height:1em;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;overflow:hidden;width:1em;}.style-1y74y0n{bottom:-6px;height:72px;pointer-events:none;position:absolute;right:-6px;width:70px;z-index:2;}.style-sb87n8{bottom:0;fill:var(--color-surfaceVariant);overflow:hidden;position:absolute;height:72px;right:0;z-index:-1;}.style-nzotjl{margin-top:32px;}@media (max-width: 1199px){.style-nzotjl{background-color:var(--color-surface);border-radius:8px;margin-top:24px;padding:16px;}}.style-1c8ux76{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex-wrap:wrap;-webkit-flex-wrap:wrap;-ms-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;}.style-1472fqt{font-size:var(--font-size-body-2);line-height:var(--line-height-body-dense);}.style-k008qs{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;}.style-aqm3ri{background:none;border:none;border-radius:4px;color:var(--color-highEmphasis);cursor:pointer;font-size:var(--font-size-body-3);line-height:var(--line-height-body);padding:0 4px;font-weight:600;color:var(--color-highEmphasis);}@media (hover: hover) and (pointer: fine){.style-aqm3ri:hover{background-color:var(--color-surfaceVariant);}}.style-1hlnyn6{background:none;border:none;border-radius:4px;color:var(--color-highEmphasis);cursor:pointer;font-size:var(--font-size-body-3);line-height:var(--line-height-body);padding:0 4px;}@media (hover: hover) and (pointer: fine){.style-1hlnyn6:hover{background-color:var(--color-surfaceVariant);}}.style-19midj6{padding:16px;}.style-e4g0vd{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;padding:16px 0;}.style-e4g0vd+.style-e4g0vd{border-top:1px solid var(--color-divider);}.style-19q31e{width:32px;height:32px;border-radius:4px;background-color:var(--color-surfaceVariant);margin-right:8px;}.style-hpyit0{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex:1;-webkit-flex-grow:1;-ms-flex-positive:1;flex-grow:1;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;gap:8px;}.style-9vn21z{width:100%;height:12px;background-color:var(--color-surfaceVariant);-webkit-animation-duration:2s;animation-duration:2s;-webkit-animation-fill-mode:forwards;animation-fill-mode:forwards;-webkit-animation-iteration-count:infinite;animation-iteration-count:infinite;-webkit-animation-name:animation-1jrxqlo;animation-name:animation-1jrxqlo;-webkit-animation-timing-function:linear;animation-timing-function:linear;background-image:linear-gradient(to right, var(--color-surfaceVariant) 8%, var(--color-surface) 18%, var(--color-surfaceVariant) 33%);}@media (max-width: 769px){.style-9vn21z{-webkit-animation-name:animation-fgx2rn;animation-name:animation-fgx2rn;}}@-webkit-keyframes animation-fgx2rn{0%{background-position-x:-320px;}100%{background-position-x:320px;}}@keyframes animation-fgx2rn{0%{background-position-x:-320px;}100%{background-position-x:320px;}}@-webkit-keyframes animation-1jrxqlo{0%{background-position-x:-500px;}100%{background-position-x:500px;}}@keyframes animation-1jrxqlo{0%{background-position-x:-500px;}100%{background-position-x:500px;}}.style-11qvx4u{margin-top:16px;}@media (max-width: 1199px){.style-11qvx4u{padding:16px;background-color:var(--color-surface);border-radius:8px;}}.style-1c8ux76{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex-wrap:wrap;-webkit-flex-wrap:wrap;-ms-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;}.style-1472fqt{font-size:var(--font-size-body-2);line-height:var(--line-height-body-dense);}.style-1i27l4i{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;gap:8px;}.style-aqm3ri{background:none;border:none;border-radius:4px;color:var(--color-highEmphasis);cursor:pointer;font-size:var(--font-size-body-3);line-height:var(--line-height-body);padding:0 4px;font-weight:600;color:var(--color-highEmphasis);}@media (hover: hover) and (pointer: fine){.style-aqm3ri:hover{background-color:var(--color-surfaceVariant);}}.style-1hlnyn6{background:none;border:none;border-radius:4px;color:var(--color-highEmphasis);cursor:pointer;font-size:var(--font-size-body-3);line-height:var(--line-height-body);padding:0 4px;}@media (hover: hover) and (pointer: fine){.style-1hlnyn6:hover{background-color:var(--color-surfaceVariant);}}.style-z2n5u4{margin-top:4px;list-style:none;}.style-1736035{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;font-size:var(--font-size-body-2);font-weight:600;list-style:none;max-width:1656px;overflow-x:auto;padding:0 32px;width:100%;scrollbar-width:thin;scrollbar-color:var(--scrollbar-color-scrollbarThumb) transparent;}.style-1736035::-webkit-scrollbar{height:8px;}.style-1736035::-webkit-scrollbar-track{background:transparent;}.style-1736035::-webkit-scrollbar-thumb{background:var(--scrollbar-color-scrollbarThumb);border-radius:4px;}@media (max-width: 769px){.style-1736035{padding:0 16px;}}.style-1cnt4b8{background-color:var(--color-surface);}.style-ymuwam{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;margin:auto;max-width:1656px;padding:8px 32px 0;width:100%;}@media (max-width: 769px){.style-ymuwam{padding:8px 16px 0;}}.style-fv3lde{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;}.style-1etvg7j{background-color:var(--color-qiitaGreen);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;padding:6px 10px;border-radius:4px;}.style-1etvg7j svg{fill:var(--color-gray0);height:18px;}.style-1dodnso{padding:4px 12px 0;}.style-c2uxn6{width:30px;height:30px;}.style-1afofdy{-webkit-transform:scale(0,0);-moz-transform:scale(0,0);-ms-transform:scale(0,0);transform:scale(0,0);position:absolute;}.style-68a7fl{margin-right:12px;position:relative;width:320px;}@media (max-width: 991px){.style-68a7fl{display:none;}}.style-1sbfzza{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;aspect-ratio:1/1;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:16px;height:1em;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;overflow:hidden;width:1em;color:var(--color-mediumEmphasis);left:8px;position:absolute;top:50%;-webkit-transform:translateY(-50%);-moz-transform:translateY(-50%);-ms-transform:translateY(-50%);transform:translateY(-50%);}.style-1gmi769{background-color:var(--color-surfaceVariant);border:none;border-radius:8px;color:var(--color-highEmphasis);font-size:var(--font-size-body-1);line-height:var(--line-height-body);padding:4px 8px 4px 32px;width:100%;}.style-1gmi769::-webkit-input-placeholder{color:var(--color-disabled);}.style-1gmi769::-moz-placeholder{color:var(--color-disabled);}.style-1gmi769:-ms-input-placeholder{color:var(--color-disabled);}.style-1gmi769::placeholder{color:var(--color-disabled);}.style-1gmi769::-webkit-search-cancel-button{-webkit-appearance:none;}.style-17ja8a3{display:none;}@media (max-width: 991px){.style-17ja8a3{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;background-color:inherit;color:var(--color-mediumEmphasis);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;font-size:var(--font-size-body-1);-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;padding:10px;}}.style-17ja8a3:active{color:var(--color-highEmphasis);}@media (hover: hover) and (pointer: fine){.style-17ja8a3:hover{color:var(--color-highEmphasis);}}.style-o2lplv{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;aspect-ratio:1/1;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:24px;height:1em;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;overflow:hidden;width:1em;}.style-1sn73cs{border-radius:8px;box-sizing:border-box;display:inline-block;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:14px;font-weight:600;line-height:1.8;min-height:34px;min-width:64px;opacity:1;pointer-events:auto;text-align:center;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;white-space:nowrap;-webkit-transition:.1s ease-out;transition:.1s ease-out;transition-property:background-color,border-color;background-color:var(--color-surface);border:1px solid var(--color-greenBorder);color:var(--color-greenText);padding:3px 15px;margin-left:4px;}.style-1sn73cs:hover{-webkit-text-decoration:none;text-decoration:none;}.style-1sn73cs:active{background-color:var(--color-background);}@media (hover: hover) and (pointer: fine){.style-1sn73cs:hover{background-color:var(--color-background);}}.style-1r635es{border-radius:8px;box-sizing:border-box;display:inline-block;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:14px;font-weight:600;line-height:1.8;min-height:34px;min-width:64px;opacity:1;pointer-events:auto;text-align:center;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;white-space:nowrap;-webkit-transition:.1s ease-out;transition:.1s ease-out;transition-property:background-color,border-color;background-color:var(--color-greenContainer);color:var(--color-onContainerText);padding:4px 16px;margin-left:8px;}.style-1r635es:hover{-webkit-text-decoration:none;text-decoration:none;}.style-1r635es:active{background-color:var(--color-greenContainerDim);}@media (hover: hover) and (pointer: fine){.style-1r635es:hover{background-color:var(--color-greenContainerDim);}}.style-o5vjsc{display:none;margin:8px auto 0;width:calc(100vw - 32px);position:relative;}.style-1l4w6pd{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;}.style-yqetlk{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;color:var(--color-mediumEmphasis);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;gap:2px;position:relative;white-space:nowrap;padding:4px 12px;margin:4px 0;}.style-yqetlk:hover{background-color:var(--color-surfaceVariant);border-radius:4px;color:var(--color-highEmphasis);-webkit-text-decoration:none;text-decoration:none;}.style-3o0h5k{width:16px;height:16px;}.style-hj8bu0{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;aspect-ratio:1/1;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:16px;height:1em;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;overflow:hidden;width:1em;margin-left:4px;}.style-1geho0x{color:var(--color-gray0);background-color:var(--color-gray90);display:grid;grid-template-columns:minmax(0, 1592px);-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;margin-top:64px;padding:48px 32px;width:100%;}@media (max-width: 991px){.style-1geho0x{padding-inline:16px;}}.style-1vesoht{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;}@media (max-width: 1199px){.style-1vesoht{-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;}}.style-1xygyrj{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;margin-right:48px;}.style-j7qwjs{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;}.style-1g0k1wk{fill:var(--color-gray0);}.style-754ift{font-size:var(--font-size-body-2);margin-top:16px;}.style-zsz8fb{display:block;margin-top:16px;}.style-1efditc{border-radius:8px;display:block;}.style-120vwzo{font-size:var(--font-size-body-3);}@media (max-width: 1199px){.style-120vwzo{margin-top:24px;}}.style-15fzge{margin-left:4px;}.style-16bbk6m{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex-wrap:wrap;-webkit-flex-wrap:wrap;-ms-flex-wrap:wrap;flex-wrap:wrap;gap:48px;}@media (max-width: 1199px){.style-16bbk6m{gap:32px;margin-top:48px;}}@media (max-width: 769px){.style-16bbk6m{gap:24px;}}@media (max-width: 479px){.style-16bbk6m{-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;}}.style-u4ybgy{width:160px;}.style-35ezg3{font-weight:600;}.style-1fhgjcy{margin-top:4px;}.style-ah54os{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;color:var(--color-gray0);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;font-size:var(--font-size-body-2);padding-top:4px;padding-bottom:4px;}.style-ox3ag9{height:14px;fill:currentColor;width:14px;}Go to Qiita Advent Calendar TopsearchsearchSearchLoginSignupsearchTrendAdvent CalendarStock ListQuestionOfficial EventQiita Zineopen_in_newOrganizationQiita Careersopen_in_newAI x Dev x Teamopen_in_new
+      {"isHideGlobalNavigation":false}
+      
+
+      {"isShowTfaDownloadAlert":null}
+      
+{"railsEnv":"production","inMailer":false,"i18nLocale":"en","i18nDefaultLocale":"en","rorVersion":"13.4.0","rorPro":false,"href":"https://qiita.com/tags/vector","location":"/tags/vector","scheme":"https","host":"qiita.com","port":null,"pathname":"/tags/vector","search":null,"httpAcceptLanguage":null,"settings":{"analyticsTrackingId":"G-KEVS5DBRVN","tagManagerId":"GTM-W9W5TX4","assetsMap":{},"csrfToken":"4e6ghdrRLbUsUm1mwFLRCdNQ7NnKrCn89F-Ww90VIsxc6M8FT7GuPm00cy7iZtwcw4R-jPd3VXGBLCn3iu9FyQ","locale":"en","pushOne":{"accessToken":"4bc4bb057a0601d388a7b9e499ca2307e9eb4fc172804e310c59e511d7cac356","dialogImageUrl":"//cdn.qiita.com/assets/public/push_notification/image-qiitan-572179a3bbde375850422ea48b2b6272.png"},"textlint":{"workerUrl":"//cdn.qiita.com/assets/public/textlint-worker-d3b6d599aec37430f94f512b0d55faa1.min.js"},"datetimeParam":null},"additionalParams":{"query_parameters":{},"path_parameters":{"controller":"public/tags","action":"show","id":"vector"},"request_id":"aef7fc29-09d9-4f80-88b8-7444c39e064a","user_id":null},"realms":[{"humanName":"Qiita","isCurrentRealm":true,"isQiita":true,"isQiitaTeam":false,"loggedInUser":null,"teamId":null,"url":"https://qiita.com/"}],"adventCalendar":{"currentMonth":12,"isAdventCalendarBeingHeld":true,"isCalendarCreatable":true,"isLatestHeldYear":true,"isOverallCalendarRegisteringPeriod":true,"isPostingPeriodStarted":true,"isPreRegistering":false,"isRankingBeingHeld":true,"latestHeldYear":2026,"notificationDropdownBanner":{"imageUrl":"//cdn.qiita.com/assets/public/banner-qiita_advent_calendar-0dd61d1a70c0d192edd7d0bf1d8964b5.png","alt":"Qiita Advent Calendar"},"publicAccessDate":"2026-10-30T00:00:00+09:00","year":2026,"years":[2026,2025,2024,2023,2022,2021,2020,2019,2018,2017,2016,2015,2014,2013,2012,2011]},"currentUser":null,"enabledFeatures":["OrganizationArticleReviewReviewer","TechFesta2026","TechFesta2026Award","QiitaConference2026Autumn","YearlySummary2025","OrganizationInvitationLink","QiitaSlideLimitedSharing","QiitaSlideViewer","FindyTeamCampaignPage"],"isLoggedIn":false,"qiitaConference":{"isQiitaConferenceBeingHeld":false,"isQiitaConferencePublished":true,"isQiitaConferenceStarted":true,"isQiitaConferenceEnded":true,"isQiitaConferenceRegistrationPeriod":false,"isQiitaConferenceRegistrationEnded":true,"isQiitaConferencePromotionStarted":true,"isQiitaConferenceBannerDefaultPeriod":false,"isQiitaConferenceBannerTomorrowPeriod":false,"isQiitaConferenceBannerTodayPeriod":false,"isQiitaConferenceBannerDay1EndPeriod":false,"isQiitaConferenceBannerDay2EndPeriod":false,"isQiitaConferenceAfterEventRegistrationPeriod":false},"qiitaTechFesta":{"isTechFesta2026BeingHeld":false,"isTechFesta2026ShowingLink":false,"isTechFesta2026Closed":true,"isTechFesta2026BeforeStartPostingCampaign":false,"isTechFesta2026PostingCampaignBeingHeld":false,"isTechFesta2026PostingCampaignClosed":true,"isTechFesta2026ViewerTeamParticipating":false,"isPostedDuringTechFesta2026":false,"isTechFesta2026SpeakerApplicationClosed":true,"isTechFesta2026SpeakerDisplayPeriod":true,"isTechFesta2026RankingBeingHeld":false,"isTechFesta2026RankingCalculationPeriod":false,"isTechFesta2026OnlyTechDayPromotionPeriod":false,"isTechFesta2026FormSubmissionClosed":true,"isTechFesta2026HeaderIconShowingLink":false},"recaptchaSiteKey":"6LdDE6gpAAAAANCGOJu9_xiI5Z-txJxHCz8uBP8Y","errorIconPath":"//cdn.qiita.com/assets/icons/large/missing-profile-image-828ed5829a93fbb35746a6c0f7c8107e.png","serverSide":false}
+vectorrss_feed124posts6followersFollow ArticlesFollow QuestionsLogin and follow tags to see the latest information.
+      {"tag":{"encryptedId":"IlRhZy0yNDQ5MiI=--8394e6c438eb08b532a5968afbf44621f10b839ddfffb74bb4d08ab8da025bf0","isFollowableByViewer":true,"isFollowedByViewer":false,"isMutedByViewer":false,"isMuteableByViewer":false,"isSubscribableAnswerableByViewer":true,"isSubscribedAnswerableByViewer":false,"largeIconUrl":"https://qiita-tag-images.imgix.net/https%3A%2F%2Fcdn.qiita.com%2Fassets%2Fpublic%2Ficon-missing_tag-63d8678a29c9158bc7ccea1c4c8e7114.png?ixlib=rb-4.1.1\u0026auto=compress%2Cformat\u0026lossless=0\u0026w=128\u0026h=128\u0026s=2482c1cc52931f5067e06be05bc37a61","name":"vector","urlName":"vector","itemsCount":124,"followersCount":6,"popularAdventCalendars":[],"trendArticles":{"edges":[]}},"isCreatableTagIconEditRequest":false}
+      
+descriptionContents related to vectorArticlesQuestionsStock Lists
+      {"tag":{"id":24492,"name":"vector","createdAt":"2014-08-31T06:37:03.000+09:00","updatedAt":"2014-08-31T06:37:03.000+09:00","iconFileName":null,"iconContentType":null,"iconFileSize":null,"iconUpdatedAt":null,"urlName":"vector","followersCount":6,"teamId":0,"itemsCount":124,"parentId":null,"body":null,"rawBody":null,"bodyRendererVersion":0},"initialPage":0,"per":20,"type":"articles"}
+      
+
+      {"tag":{"id":24492,"name":"vector","createdAt":"2014-08-31T06:37:03.000+09:00","updatedAt":"2014-08-31T06:37:03.000+09:00","iconFileName":null,"iconContentType":null,"iconFileSize":null,"iconUpdatedAt":null,"urlName":"vector","followersCount":6,"teamId":0,"itemsCount":124,"parentId":null,"body":null,"rawBody":null,"bodyRendererVersion":0}}
+      
+Advent Calendar 2026Create a calendar related to vector and post articles!Create a calendarcalendar_today
+      {"adventCalendars":[],"tag":{"id":24492,"name":"vector","createdAt":"2014-08-31T06:37:03.000+09:00","updatedAt":"2014-08-31T06:37:03.000+09:00","iconFileName":null,"iconContentType":null,"iconFileSize":null,"iconUpdatedAt":null,"urlName":"vector","followersCount":6,"teamId":0,"itemsCount":124,"parentId":null,"body":null,"rawBody":null,"bodyRendererVersion":0}}
+      
+User RankingsWeeklyMonthlyYearly
+      {"tag":{"id":24492,"name":"vector","createdAt":"2014-08-31T06:37:03.000+09:00","updatedAt":"2014-08-31T06:37:03.000+09:00","iconFileName":null,"iconContentType":null,"iconFileSize":null,"iconUpdatedAt":null,"urlName":"vector","followersCount":6,"teamId":0,"itemsCount":124,"parentId":null,"body":null,"rawBody":null,"bodyRendererVersion":0}}
+      
+Organizations RankingMonthlyAll
+      {"tagOrganizationRanking":{"edges":[]},"tag":{"id":24492,"name":"vector","createdAt":"2014-08-31T06:37:03.000+09:00","updatedAt":"2014-08-31T06:37:03.000+09:00","iconFileName":null,"iconContentType":null,"iconFileSize":null,"iconUpdatedAt":null,"urlName":"vector","followersCount":6,"teamId":0,"itemsCount":124,"parentId":null,"body":null,"rawBody":null,"bodyRendererVersion":0}}
+      
+How developers code is here.© 2011-2026Qiita Inc.Guide & HelpAboutTermsPrivacyGuidelineMedia KitFeedback/RequestsHelpAdvertisementContentsRelease NoteOfficial EventAdvent CalendarQiita Tech FestaQiita AwardEngineer White PaperAPIOfficial Accounts@Qiita@qiita_milestone@qiitapoiFacebookYouTubePodcastOur serviceQiita TeamQiita ZineOfficial ShopCompanyAbout UsCareersQiita BlogNews Release
+      {"currentYear":2026,"pathInfo":"/tags/vector","adventCalendarBannerUrl":"//cdn.qiita.com/assets/public/banner-qiita_advent_calendar-0dd61d1a70c0d192edd7d0bf1d8964b5.png","latestHeldAdventCalendarYear":2026,"latestHeldWhitePaperYear":2026,"latestShowLinkTechFestaYear":2026,"qiitaTeamLandingPageRootUrl":"https://teams.qiita.com/"}
+      
+
+      {}
+      
+
+      {}
+      
+
+      {"imageUrl":"//cdn.qiita.com/assets/public/image-qiitan_for_login_modal_glimpse-c148ec9e4debf1f4b880deec194b6fc8.png","githubAuthUrl":"https://oauth.qiita.com/auth/github?callback_action=login_or_signup\u0026realm=qiita\u0026redirect_to=%2Ftags%2Fvector","googleAuthUrl":"https://oauth.qiita.com/auth/google?callback_action=login_or_signup\u0026realm=qiita\u0026redirect_to=%2Ftags%2Fvector","twitterAuthUrl":"https://oauth.qiita.com/auth/twitter?callback_action=login_or_signup\u0026realm=qiita\u0026redirect_to=%2Ftags%2Fvector"}
+      
+{"snackbar":{"type":"","body":"","isActive":false}}比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn more比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn more比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn more比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn more比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn more比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn more

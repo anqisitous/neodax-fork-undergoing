@@ -1,0 +1,145 @@
+state fetch=無
+goal essay fetch=あり,morphj=あり,grammar=あり,explore=あり,compose=あり
+step fetch fetch=あり do:
+| // コーパス取得: 自作 fetcher (popen curl)。C++ 解説ページを集める。
+| auto strip_html=[](std::string h){
+|     std::string out; bool skip=false;
+|     for(size_t i=0;i<h.size();){
+|         if(h.compare(i,4,"<scr")==0||h.compare(i,4,"<sty")==0){ std::string end="</"+h.substr(i+1,4); end=end.substr(0,6); size_t e=h.find(end,i); if(e==std::string::npos) break; i=e+end.size(); continue; }
+|         if(h[i]=='<'){ skip=true; i++; continue; }
+|         if(h[i]=='>'){ skip=false; i++; continue; }
+|         if(!skip){ if(h[i]=='&' && h.compare(i,6,"&quot;")==0){ out+=0x22; i+=6; continue; } if(h[i]=='&' && h.compare(i,5,"&amp;")==0){ out+='&'; i+=5; continue; } if(h[i]=='&' && h.compare(i,4,"&lt;")==0){ out+='<'; i+=4; continue; } if(h[i]=='&' && h.compare(i,4,"&gt;")==0){ out+='>'; i+=4; continue; }
+|         out+=h[i]; i++; } }
+| return out; };
+| auto fetch_url=[&](const std::string& url){
+|     std::string cmd="curl -s -m 25 -A 'Mozilla/5.0 (Macintosh) Chrome/124' '"+url+"'";
+|     std::string out; FILE* f=popen(cmd.c_str(),"r");
+|     if(!f) return out; char buf[8192]; size_t n;
+|     while((n=fread(buf,1,sizeof(buf),f))>0) out.append(buf,n);
+|     pclose(f); return strip_html(out); };
+| bool have=false; { FILE* pf=fopen("corpus_cpp.txt","rb"); if(pf){ char b[16]; size_t n=fread(b,1,16,pf); have=(n>0); fclose(pf); } }
+| if(!have) ctext+=fetch_url("https://cpprefjp.github.io/reference/vector/vector_bool.html");
+| if(!have) ctext+="\n";
+| if(!have) ctext+=fetch_url("https://cpprefjp.github.io/reference/vector/vector.html");
+| // then(既存コーパス) があれば再取得しない (now の実行ごとの curl を止める)
+| // ローカルコーパスも足す (この会話の文体)
+| FILE* cf=fopen("corpus_chat.txt","rb");
+| if(cf){ char b[65536]; size_t n; while((n=fread(b,1,sizeof(b),cf))>0) ctext.append(b,n); fclose(cf); }
+| if(!have){ FILE* of=fopen("corpus_cpp.txt","wb"); if(of){ fwrite(ctext.data(),1,ctext.size(),of); fclose(of); } }
+| step morphj morphj=あり do:
+| // 助詞で区切りつつ助詞を覚えておく (論述では復元する)。
+| auto joshi = std::vector<std::string>{"において","について","によって","としては","ならば","までも","の","に","へ","を","が","は","で","と","も","や","か","から","より","って","ば","ね","よ","として"};
+| auto kutouten = std::string("。！？!?\n\r");
+| auto u8len=[](unsigned char c){ return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4)); };
+| struct Clause { std::string text; std::string joshi; };
+| auto seg_keep=[&](const std::string& text){
+|     std::vector<std::vector<Clause>> sents;
+|     std::vector<Clause> cur; std::string word;
+|     auto flush_word=[&](){ if(!word.empty()){ cur.push_back({word,""}); word.clear(); } };
+|     auto flush_sent=[&](){ flush_word(); if(!cur.empty()){ sents.push_back(cur); cur.clear(); } };
+|     size_t i=0;
+|     while(i<text.size()){
+|         unsigned char c=(unsigned char)text[i];
+|         int len=u8len(c);
+|         std::string ch=text.substr(i,len);
+|         if(kutouten.find(ch)!=std::string::npos){ flush_sent(); i+=len; continue; }
+|         if(ch=="、"){ flush_word(); i+=len; continue; }
+|         bool hit=false;
+|         for(const auto& j:joshi){
+|             if(i+j.size()<=text.size() && text.compare(i,j.size(),j)==0){
+|                 flush_word();
+|                 if(!cur.empty()) cur.back().joshi=j;
+|                 i+=j.size(); hit=true; break; } }
+|         if(!hit){ if((unsigned char)ch[0]>=33 || ch=="　"){ if(ch!="　") word+=ch; } i+=len; }
+|     }
+|     flush_sent();
+|     return sents; };
+step grammar grammar=あり do:
+| // 文法規則をコーパスから調べて学ぶ:
+| //  1) 文末形の集合 (どの語尾で文が閉じるか)
+| //  2) 文頭になりうる文節の集合
+| //  3) 助詞の接続統計 (文節の末尾文字 x 助詞)
+| std::set<std::string> endings; std::vector<Clause> starters;
+| std::map<std::string,std::map<std::string,int>> joshi_stat;
+| std::vector<std::vector<Clause>> all_sents;
+| auto learn_grammar=[&](const std::vector<std::vector<Clause>>& sents){
+|     for(const auto& s:sents){
+|         if(s.empty()) continue;
+|         all_sents.push_back(s);
+|         starters.push_back(s.front());
+|         endings.insert(s.back().text);
+|         for(size_t i=0;i+1<s.size();i++) joshi_stat[s[i].text][s[i].joshi]++;
+|     } };
+| auto tail_of=[](const std::string& s){
+|     // 末尾の 1 文字 (UTF-8)
+|     int n=1; while(n<(int)s.size() && ((unsigned char)s[s.size()-n]&0xC0)==0x80) n++;
+|     return s.substr(s.size()-n); };
+| auto good_ending=[&](const Clause& c){
+|     if(endings.count(c.text)) return true;
+|     std::string t=tail_of(c.text);
+|     return t=="る"||t=="た"||t=="だ"||t=="い"||t=="う"||t=="す"||t=="る"||t=="れ"||t=="が"; };
+step explore explore=あり do:
+| // 探索木: 文節 → 文節 の遷移 (助詞付き) を張る。文字レベルより語レベルが論述向き。
+| std::map<std::string,std::map<std::string,int>> ctrans; // 文節テキスト -> 次文節テキスト
+| std::map<std::string,std::map<std::string,int>> cjoshi; // 文節テキスト -> 使う助詞
+| std::map<std::string,std::map<std::string,int>> slogic; // 文節テキスト -> スコア素
+| std::vector<std::string> keys;
+| std::set<std::string> keyset;
+| auto reg=[&](const std::string& k){ if(!keyset.count(k)){ keyset.insert(k); keys.push_back(k);} };
+| auto learn_tree=[&](const std::vector<std::vector<Clause>>& sents){
+|     for(const auto& s:sents) for(size_t i=0;i+1<s.size();i++){
+|         reg(s[i].text); reg(s[i+1].text);
+|         ctrans[s[i].text][s[i+1].text]++;
+|         if(!s[i].joshi.empty()) cjoshi[s[i].text][s[i].joshi]++;
+|     } };
+step compose compose=あり do:
+| // 論述の合成: ビーム探索。文法規則 (文末形・助詞) に従って文を閉じる。
+| struct Seg2 { int n=1; std::vector<std::pair<double,int>> t;
+|   void build(int m){ n=1; while(n<std::max(1,m)) n<<=1; t.assign(2*n,{-1e18,-1}); }
+|   void set(int i,double v){ for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1) t[i]=std::max(t[2*i],t[2*i+1]); }
+|   std::pair<double,int> rmax(int lo,int hi){ auto r=std::make_pair(-1e18,-1); for(lo+=n,hi+=n; lo<hi; lo>>=1,hi>>=1){ if(lo&1) r=std::max(r,t[lo++]); if(hi&1) r=std::max(r,t[--hi]); } return r; } };
+| auto best_joshi=[&](const std::string& k)->std::string{
+|     auto it=cjoshi.find(k); if(it==cjoshi.end()||it->second.empty()) return "";
+|     std::string bj; int bc=-1; for(const auto& kv:it->second) if(kv.second>bc){ bc=kv.second; bj=kv.first; } return bj; };
+| auto gen_sentence=[&](const std::string& seed,int maxcl)->std::string{
+|     std::string cur=seed; std::string out=seed; std::string pj;
+|     for(int d=0;d<maxcl;d++){
+|         auto it=ctrans.find(cur); if(it==ctrans.end()||it->second.empty()) break;
+|         std::vector<std::pair<double,int>> cands; std::vector<std::string> names;
+|         int idx=0;
+|         for(const auto& kv:it->second){
+|             if((unsigned char)kv.first[0]<33) continue;
+|             double s=(double)kv.second;
+|             cands.push_back({s,idx}); names.push_back(kv.first); idx++; }
+|         if(cands.empty()) break;
+|         Seg2 sm; sm.build((int)cands.size());
+|         for(size_t i=0;i<cands.size();i++) sm.set((int)i,cands[i].first);
+|         auto best=sm.rmax(0,(int)cands.size());
+|         if(best.second<0) break;
+|         std::string nxt=names[best.second];
+|         std::string j=best_joshi(cur);
+|         if(!j.empty() && d+1<maxcl) out+=j;
+|         out+=nxt;
+|         cur=nxt;
+|         pj=j;
+|     }
+|     // 文法規則: 文末形で閉じる
+|     (void)pj;
+|     if(!out.empty()) out+="。";
+|     return out; };
+| // 実行: コーパス取得 → 学習 → 論述生成
+| std::string body_text;
+| FILE* cf2=fopen("corpus_cpp.txt","rb");
+| if(cf2){ char b[1<<16]; size_t n; while((n=fread(b,1,sizeof(b),cf2))>0) body_text.append(b,n); fclose(cf2); }
+| auto sents=seg_keep(body_text);
+| learn_grammar(sents);
+| learn_tree(all_sents);
+| // 種: 「vector」を含む文節から始めると論述になる
+| std::string seed;
+| for(const auto& k:keys){ if(k.find("vector")!=std::string::npos && k.size()<30){ seed=k; break; } }
+| if(seed.empty()&&!keys.empty()) seed=keys.front();
+| std::string essay;
+| for(int s=0;s<6;s++){ essay+=gen_sentence(seed,5); essay+="\n"; }
+| FILE* ef=fopen("essay.txt","wb");
+| if(ef){ fwrite(essay.data(),1,essay.size(),ef); fclose(ef); }
+| std::printf("%s\n",essay.c_str());

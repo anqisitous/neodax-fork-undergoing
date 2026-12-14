@@ -1,0 +1,185 @@
+state morph=無
+goal kotoba morph=あり,logic=あり,segtree=あり,explore=あり,vocab=あり,demo=あり
+step morph morph=あり do:
+| // 助詞で意味を区切る。助詞は捨て、文節は内容語の列になる。
+| auto joshi = std::vector<std::string>{"において","について","によって","としても","ならば","からは","までも","の","に","へ","を","が","は","で","と","も","や","か","から","より","って","ば","ね","よ"};
+| auto kutouten = std::string("、。！？!?\n\r");
+| auto u8len = [](unsigned char c){ return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4)); };
+| auto seg_text = [&](const std::string& text){
+|     std::vector<std::vector<std::string>> segs;
+|     std::vector<std::string> cur; std::string word;
+|     auto flush_word=[&]{ if(!word.empty()){ cur.push_back(word); word.clear(); } };
+|     auto flush_clause=[&]{ flush_word(); if(!cur.empty()){ segs.push_back(cur); cur.clear(); } };
+|     size_t i=0;
+|     while(i<text.size()){
+|         unsigned char c=(unsigned char)text[i];
+|         int len=u8len(c);
+|         std::string ch=text.substr(i,len);
+|         if(kutouten.find(ch)!=std::string::npos){ flush_clause(); i+=len; continue; }
+|         bool hit=false;
+|         for(const auto& j:joshi){
+|             if(i+j.size()<=text.size() && text.compare(i,j.size(),j)==0){ flush_clause(); i+=j.size(); hit=true; break; }
+|         }
+|         if(!hit){ word+=ch; i+=len; }
+|     }
+|     flush_clause();
+|     return segs;
+| };
+step logic logic=あり do:
+| // 蓋然的論理回路。ニューラルなし。ゲートは引数を持ち状況で場合分け、合成は noisy-OR。
+| struct Logic {
+|     std::map<std::string,std::map<std::string,int>> pc; // role -> char -> count
+|     std::map<std::string,int> tot;
+|     static int u8len(unsigned char c){ return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4)); }
+|     void learn(const std::vector<std::string>& clause){
+|         std::string all; for(const auto& w:clause) all+=w;
+|         if(all.empty()) return;
+|         for(size_t i=0;i<all.size();){
+|             int len=u8len((unsigned char)all[i]);
+|             std::string ch=all.substr(i,len);
+|             tot[ch]++;
+|             if(i==0) pc["head"][ch]++;
+|             else if(i+len>=all.size()) pc["tail"][ch]++;
+|             else pc["mid"][ch]++;
+|             i+=len;
+|         }
+|     }
+|     static double noisy_or(const std::vector<double>& es){ double p=1; for(double e:es) p*=(1.0-e); return 1.0-p; }
+|     double gate(const std::string& ch,const std::string& role,bool clause_head,bool at_end) const {
+|         int t=std::max(1, tot.count(ch)?tot.at(ch):0
+|             + (pc.at("head").count(ch)?pc.at("head").at(ch):0)
+|             + (pc.at("mid").count(ch)?pc.at("mid").at(ch):0)
+|             + (pc.at("tail").count(ch)?pc.at("tail").at(ch):0));
+|         auto get=[&](const std::string& r)->int{ auto it=pc.find(r); if(it==pc.end()) return 0; auto it2=it->second.find(ch); return it2==it->second.end()?0:it2->second; };
+|         std::vector<double> ev={ (double)get(role)/(double)t };
+|         if(role=="head"&&clause_head) ev.push_back(0.5*(double)get("head")/(double)t);
+|         if(role=="tail"&&at_end)      ev.push_back(0.5*(double)get("tail")/(double)t);
+|         if(role=="mid"&&!clause_head&&!at_end) ev.push_back(0.3*(double)get("mid")/(double)t);
+|         return std::min(1.0, noisy_or(ev));
+|     }
+|     // 文字から要件を策定する: どの役割のゲートが開くか
+|     std::map<std::string,double> requirements(const std::string& ch,bool clause_head,bool at_end) const {
+|         std::map<std::string,double> m;
+|         for(const char* r:{"head","mid","tail"}) m[r]=gate(ch,r,clause_head,at_end);
+|         return m;
+|     }
+|     // 語の適合度: 各文字の最良ゲートの幾何平均 (蓋然的 AND)
+|     double score(const std::string& word,bool clause_head) const {
+|         if(word.empty()) return 0.05;
+|         double p=1.0;
+|         for(size_t i=0;i<word.size();){
+|             int len=u8len((unsigned char)word[i]);
+|             std::string ch=word.substr(i,len);
+|             bool at_end=(i+len>=word.size());
+|             double best=0.0;
+|             for(const char* r:{"head","mid","tail"}) best=std::max(best,gate(ch,r,clause_head&&i==0,at_end));
+|             p*=std::max(best,0.05);
+|             i+=len;
+|         }
+|         return std::pow(p,1.0/(double)word.size());
+|     }
+| };
+| Logic L;
+| // 活用の自己学習: 共通語幹ペアから語尾候補を束ねる
+| auto learn_conj=[&](const std::vector<std::string>& clauses){
+|     std::map<std::string,std::set<std::string>> conj;
+|     for(size_t i=0;i<clauses.size();i++) for(size_t j=i+1;j<clauses.size();j++){
+|         const std::string& a=clauses[i]; const std::string& b=clauses[j];
+|         size_t k=std::min(a.size(),b.size()), s=0;
+|         while(s<k && s<a.size() && s<b.size() && a[s]==b[s]) s++;
+|         if(s>=3 && s<a.size() && s<b.size()){ conj[a.substr(0,s)].insert(a.substr(s)); conj[a.substr(0,s)].insert(b.substr(s)); }
+|     }
+|     return conj;
+| };
+| std::map<std::string,std::set<std::string>> conj_table;
+step segtree segtree=あり do:
+| // 区間 max セグメント木。候補スコアの区間最大を O(log n) で引く。
+| struct SegMax {
+|     int n=1; std::vector<std::pair<double,int>> t;
+|     void build(int m){ n=1; while(n<std::max(1,m)) n<<=1; t.assign(2*n,{-1e18,-1}); }
+|     void set(int i,double v){ for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1) t[i]=std::max(t[2*i],t[2*i+1]); }
+|     std::pair<double,int> rmax(int lo,int hi) const { auto res=std::make_pair(-1e18,-1); for(lo+=n,hi+=n; lo<hi; lo>>=1,hi>>=1){ if(lo&1) res=std::max(res,t[lo++]); if(hi&1) res=std::max(res,t[--hi]); } return res; }
+| };
+step explore explore=あり do:
+| // 探索木: 文字遷移の木をコーパスから作り、ビーム探索で文を書く。
+| std::map<std::string,std::map<std::string,int>> trans;
+| std::vector<std::string> clause_list;
+| auto learn_tree=[&](const std::vector<std::vector<std::string>>& segs){
+|     for(const auto& clause:segs){
+|         std::string all; for(const auto& w:clause) all+=w;
+|         if(all.empty()) continue;
+|         clause_list.push_back(all);
+|         for(size_t i=0;i+1<all.size();){
+|             int l1=u8len((unsigned char)all[i]);
+|             std::string a=all.substr(i,l1);
+|             std::string b=all.substr(i+l1,u8len((unsigned char)all[i+l1]));
+|             if((unsigned char)b[0]>=33) trans[a][b]++;
+|             i+=l1;
+|         }
+|     }
+| };
+| // 生成: 各深さで候補をセグ木に入れ、区間 max で最良ビームを選ぶ
+| auto generate=[&](const std::string& seed,int depth)->std::string{
+|     std::string out=seed, cur=seed; if(cur.empty()||!trans.count(cur)) cur=trans.empty()?std::string():trans.begin()->first;
+|     for(int d=0;d<depth;d++){
+|         auto it=trans.find(cur);
+|         if(it==trans.end()||it->second.empty()) break;
+|         std::vector<std::pair<double,int>> cands; std::vector<std::string> names;
+|         int idx=0;
+|         for(const auto& kv:it->second){ if((unsigned char)kv.first[0]<33) continue;
+|             double s=(double)kv.second * std::max(0.05, L.score(kv.first,false));
+|             cands.push_back({s,idx}); names.push_back(kv.first); idx++;
+|         }
+|         SegMax sm; sm.build((int)cands.size());
+|         for(int i=0;i<(int)cands.size();i++) sm.set(i,cands[i].first);
+|         auto best=sm.rmax(0,(int)cands.size());
+|         if(best.second<0) break;
+|         cur=names[best.second];
+|         out+=cur;
+|     }
+|     return out;
+| };
+step vocab vocab=あり do:
+| // URL 語彙: 上限 100、重複は古い方を忘れ、絡みすぎ (LFU) も忘れる。
+| struct UrlMem {
+|     enum : size_t { CAP=100 };
+|     std::vector<std::pair<std::string,int>> urls; // url, 使用回数
+|     void forget_stale(){
+|         while(urls.size()>CAP){
+|             auto it=std::min_element(urls.begin(),urls.end(),[](auto&a,auto&b){return a.second<b.second;});
+|             urls.erase(it);
+|         }
+|     }
+|     void add(const std::string& url){
+|         for(auto& p:urls) if(p.first==url){ p.first=url; urls.erase(urls.begin()+(&p-&urls[0])); break; }
+|         urls.push_back({url,0});
+|         forget_stale();
+|     }
+|     std::string fetch(const std::string& url){
+|         for(auto& p:urls) if(p.first==url) p.second++;
+|         std::string cmd="curl -s -m 20 -A 'Mozilla/5.0 (Macintosh) Chrome/124' '"+url+"' | head -c 200000";
+|         std::string out; FILE* f=popen(cmd.c_str(),"r");
+|         if(!f) return "";
+|         char buf[4096]; size_t n;
+|         while((n=fread(buf,1,sizeof(buf),f))>0) out.append(buf,n);
+|         pclose(f);
+|         return out;
+|     }
+| };
+| UrlMem mem;
+step demo demo=あり do:
+| // コーパスを食べて学習し、1 文を書く。
+| std::string corpus;
+| FILE* cf=fopen("corpus_chat.txt","rb");
+| if(cf){ char buf[65536]; size_t n; while((n=fread(buf,1,sizeof(buf),cf))>0) corpus.append(buf,n); fclose(cf); }
+| if(corpus.empty()) corpus="[自分 読んだ 言語 中枢]に[探索機を渡し][文章を書けるようにする。]";
+| auto segs=seg_text(corpus);
+| int learned=0; bool head=true;
+| for(const auto& clause:segs){ if(head){ L.learn(clause); learn_tree({clause}); learned++; head=false; } else { L.learn(clause); learn_tree({clause}); } head=!head; }
+| conj_table=learn_conj(clause_list);
+| std::string gen=generate("",24);
+| std::printf("文節数=%d 生成=%s\n",learned,gen.c_str());
+| for(const auto& kv:conj_table){ std::printf("語幹=%s 語尾=",kv.first.c_str()); for(const auto& t:kv.second) std::printf("%s ",t.c_str()); std::printf("\n"); break; }
+| auto req=L.requirements("読",true,false);
+| std::printf("要件(読) head=%.3f mid=%.3f tail=%.3f\n",req["head"],req["mid"],req["tail"]);
+| mem.add("https://ja.wikipedia.org/wiki/日本語");
