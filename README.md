@@ -280,6 +280,7 @@ node js/server/server.js
 | [CICD_GUIDE.md](CICD_GUIDE.md) | GitHub Actions workflows explained |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Contribution guidelines |
 | [scripts/git-auth.sh](scripts/git-auth.sh) | GitHub authentication and push flow (account + PAT) |
+| [scripts/github.sh](scripts/github.sh) | `add` → `commit` → `push` in one command (`bash scripts/github.sh "message"`) |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards |
 | [SECURITY.md](SECURITY.md) | Vulnerability reporting |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
