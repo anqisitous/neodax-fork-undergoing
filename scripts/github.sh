@@ -4,16 +4,13 @@
 #
 # github.sh を自身でcommit & push する
 #
-#   bash scripts/github.sh [MSG] [FILE...]   add/commit/push
-#     - 引数の個数が奇数: 第 1 引数がメッセージ、残りはパス (そのパスだけ add)
-#     - 引数の個数が偶数: メッセージ「提出」で全引数をパスとして add
-#       (省略なら add -A)
-#     - 例外: 個数が奇数で第 1 引数が clone のときはメッセージなしで
-#       全引数をパスとして扱う
-#     例: bash scripts/github.sh                      全部 / メッセージ「提出」
-#         bash scripts/github.sh "修正"               全部 / メッセージ付き
-#         bash scripts/github.sh "修正" a.sh b.sh     その 2 ファイルだけ
-#         bash scripts/github.sh a.sh b.sh            その 2 ファイルだけ
+#   bash scripts/github.sh [clone] [MSG] [FILE...]   add/commit/push
+#     - 先頭が clone なら clone モード (github.sh clone URL [名前])
+#     - そうでなければ第 1 引数がメッセージ (省略時「提出」)、残りはパス
+#       (パス省略なら add -A)。パスだけの指定はできない
+#     例: bash scripts/github.sh                          全部 / 「提出」
+#         bash scripts/github.sh "修正"                   全部 / メッセージ付き
+#         bash scripts/github.sh 提出 a.sh b.sh           その 2 ファイルだけ
 #   bash scripts/github.sh clone URL [名前]  URL を clone (名前=アカウント名)
 #
 #   clone は第 3 引数のアカウント名を使う:
@@ -76,15 +73,9 @@ fi
 # ---- commit / push (呼び出した場所のリポジトリを対象にする) ----
 git rev-parse --show-toplevel >/dev/null || { echo "git リポジトリの外です" >&2; exit 1; }
 
-# 奇数個: 第 1 引数がメッセージ。ただし第 1 引数が clone なら例外的に
-# メッセージなし (「提出」) で全引数をパスとして扱う。
-# 偶数個: メッセージなし (「提出」) で全引数をパスとして扱う。
-if [ $(( $# % 2 )) -eq 1 ] && [ "${1:-}" != clone ]; then
-    msg=$1
-    shift
-else
-    msg=提出
-fi
+# 第 1 引数がメッセージ (省略時「提出」)、残りはパス
+msg=${1:-提出}
+if [ $# -gt 0 ]; then shift; fi
 paths=("$@")
 ensure_credential "$(git remote get-url origin 2>/dev/null || echo '')"
 
