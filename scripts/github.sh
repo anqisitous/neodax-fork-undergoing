@@ -4,7 +4,10 @@
 #
 # github.sh を自身でcommit & push する
 #
-#   bash scripts/github.sh [MSG]          呼び出した場所のリポジトリを add/commit/push
+#   bash scripts/github.sh [MSG] [FILE...] 呼び出し場所のリポジトリを add/commit/push
+#     - FILE を省略すると git add -A (リポジトリ全体)
+#     - FILE を指定するとそのパスだけを add する (削除済みファイルも OK)
+#       例: bash scripts/github.sh "修正" scripts/github.sh
 #   bash scripts/github.sh clone URL [名前] URL を clone (名前=アカウント名)
 #
 #   clone は第 3 引数のアカウント名を使う:
@@ -68,9 +71,16 @@ fi
 git rev-parse --show-toplevel >/dev/null || { echo "git リポジトリの外です" >&2; exit 1; }
 
 msg=$cmd
+shift
+paths=("$@")
 ensure_credential "$(git remote get-url origin 2>/dev/null || echo '')"
-echo "==> git add -A"
-git add -A
+
+echo "==> git add"
+if [ ${#paths[@]} -gt 0 ]; then
+    git add -- "${paths[@]}"
+else
+    git add -A
+fi
 
 if git diff --cached --quiet; then
     echo "==> ステージされた変更なし: commit / push を省略します"
