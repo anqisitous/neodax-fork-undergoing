@@ -5,11 +5,13 @@
 # github.sh を自身でcommit & push する
 #
 #   bash scripts/github.sh [MSG]          呼び出した場所のリポジトリを add/commit/push
-#   bash scripts/github.sh clone URL [先] URL を clone (先は省略でカレントに作る)
+#   bash scripts/github.sh clone URL [名前] URL を clone (名前=アカウント名)
 #
-#   URL に https://github.com/<org>/<repo>.git を渡すと、キーチェーンの
-#   資格情報からユーザー名を探して https://<user>@github.com/... に
-#   埋め込む (アカウントを URL で固定する。未登録なら聞かれる)。
+#   clone は第 3 引数のアカウント名を使う:
+#     - URL を https://<名前>@github.com/... にして push/pull の認証を固定
+#     - キーチェーンにその名前の資格情報が無ければ PAT を確認入力して保存
+#     - clone 後、そのリポジトリのコミット作者 (user.name/user.email) を
+#       その名前に設定する (email は <名前>@users.noreply.github.com)
 #
 set -euo pipefail
 
@@ -37,19 +39,25 @@ ensure_credential() {
 cmd=${1:-提出}
 
 if [ "$cmd" = clone ]; then
-    [ $# -ge 2 ] || { echo "使い方: github.sh clone <URL> [先]" >&2; exit 1; }
-    url=$2 dir=${3:-}
-    ensure_credential "$url"
-    # URL のホストに対応するキーチェーンのユーザー名を取って埋め込む
-    host=$(printf '%s' "$url" | sed -n 's#.*//\([^/]*\)github.com.*#github.com#p')
-    user=$(printf 'protocol=https\nhost=%s\n\n' "${host:-github.com}" \
-        | git credential fill 2>/dev/null | sed -n 's/^username=//p' | head -1)
+    [ $# -ge 2 ] || { echo "使い方: github.sh clone <URL> [名前]" >&2; exit 1; }
+    url=$2 name=${3:-}
+    # 第 3 引数のアカウント名で認証を固定する (URL に埋め込む)
     case $url in
         https://github.com/*)
-            [ -n "$user" ] && url="https://$user@${url#https://}" ;;
+            [ -n "$name" ] && url="https://$name@${url#https://}" ;;
     esac
+    ensure_credential "$url"
     echo "==> git clone $url"
-    if [ -n "$dir" ]; then git clone "$url" "$dir"; else git clone "$url"; fi
+    if [ -n "$name" ]; then
+        dir=${url##*/}
+        git clone "$url" "${dir%.git}"
+        # clone したリポジトリのコミット作者をそのアカウントにする
+        git -C "${dir%.git}" config user.name "$name"
+        git -C "${dir%.git}" config user.email "$name@users.noreply.github.com"
+        echo "==> コミット作者を $name に設定しました"
+    else
+        git clone "$url"
+    fi
     echo "==> 完了"
     exit 0
 fi
