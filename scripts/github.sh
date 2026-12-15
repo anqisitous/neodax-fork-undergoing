@@ -6,8 +6,10 @@
 #
 #   bash scripts/github.sh [MSG] [FILE...]   add/commit/push
 #     - 引数の個数が奇数: 第 1 引数がメッセージ、残りはパス (そのパスだけ add)
-#     - 引数の個数が偶数 (第 1 引数が clone 以外): メッセージ「提出」で
-#       全引数をパスとして add (省略なら add -A)
+#     - 引数の個数が偶数: メッセージ「提出」で全引数をパスとして add
+#       (省略なら add -A)
+#     - 例外: 個数が奇数で第 1 引数が clone のときはメッセージなしで
+#       全引数をパスとして扱う
 #     例: bash scripts/github.sh                      全部 / メッセージ「提出」
 #         bash scripts/github.sh "修正"               全部 / メッセージ付き
 #         bash scripts/github.sh "修正" a.sh b.sh     その 2 ファイルだけ
@@ -74,8 +76,10 @@ fi
 # ---- commit / push (呼び出した場所のリポジトリを対象にする) ----
 git rev-parse --show-toplevel >/dev/null || { echo "git リポジトリの外です" >&2; exit 1; }
 
-# 奇数個: 第 1 引数がメッセージ。偶数個: メッセージなし (既定の「提出」)
-if [ $(( $# % 2 )) -eq 1 ]; then
+# 奇数個: 第 1 引数がメッセージ。ただし第 1 引数が clone なら例外的に
+# メッセージなし (「提出」) で全引数をパスとして扱う。
+# 偶数個: メッセージなし (「提出」) で全引数をパスとして扱う。
+if [ $(( $# % 2 )) -eq 1 ] && [ "${1:-}" != clone ]; then
     msg=$1
     shift
 else
