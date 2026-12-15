@@ -4,12 +4,15 @@
 #
 # github.sh を自身でcommit & push する
 #
-#   bash scripts/github.sh [MSG]            呼び出し場所のリポジトリを add/commit/push
-#     - 引数なしはメッセージ「提出」。メッセージを書くときは第 1 引数に置く
-#       例: bash scripts/github.sh
-#           bash scripts/github.sh "修正"
-#   bash scripts/github.sh URL [名前]        URL を clone (名前=アカウント名)
-#     - 引数の個数で場合分けする: 0〜1 個は commit/push、2〜3 個は clone
+#   bash scripts/github.sh [MSG] [FILE...]   add/commit/push
+#     - 引数の個数が奇数: 第 1 引数がメッセージ、残りはパス (そのパスだけ add)
+#     - 引数の個数が偶数 (第 1 引数が clone 以外): メッセージ「提出」で
+#       全引数をパスとして add (省略なら add -A)
+#     例: bash scripts/github.sh                      全部 / メッセージ「提出」
+#         bash scripts/github.sh "修正"               全部 / メッセージ付き
+#         bash scripts/github.sh "修正" a.sh b.sh     その 2 ファイルだけ
+#         bash scripts/github.sh a.sh b.sh            その 2 ファイルだけ
+#   bash scripts/github.sh clone URL [名前]  URL を clone (名前=アカウント名)
 #
 #   clone は第 3 引数のアカウント名を使う:
 #     - URL を https://<名前>@github.com/... にして push/pull の認証を固定
@@ -40,12 +43,11 @@ ensure_credential() {
     echo "==> キーチェーンに保存しました (user=$user)"
 }
 
-msg=${1:-提出}
-
-if [ $# -ge 2 ]; then
-    # 2〜3 個は clone モード (URL [名前])
-    [ $# -le 3 ] || { echo "使い方: github.sh [MSG] / github.sh URL [名前]" >&2; exit 1; }
-    url=$1 name=${2:-}
+if [ "${1:-}" = clone ]; then
+    # clone モード (clone URL [名前])
+    [ $# -ge 2 ] || { echo "使い方: github.sh clone <URL> [名前]" >&2; exit 1; }
+    [ $# -le 3 ] || { echo "使い方: github.sh clone <URL> [名前]" >&2; exit 1; }
+    url=$2 name=${3:-}
     # 第 3 引数のアカウント名で認証を固定する (URL に埋め込む)。
     # 省略時は URL から決め打ちしない (オーナー≠自分の共同編集リポジトリでは
     # 自分のアカウントが必要なので、キーチェーンの既定資格情報に任せる)
@@ -72,10 +74,22 @@ fi
 # ---- commit / push (呼び出した場所のリポジトリを対象にする) ----
 git rev-parse --show-toplevel >/dev/null || { echo "git リポジトリの外です" >&2; exit 1; }
 
+# 奇数個: 第 1 引数がメッセージ。偶数個: メッセージなし (既定の「提出」)
+if [ $(( $# % 2 )) -eq 1 ]; then
+    msg=$1
+    shift
+else
+    msg=提出
+fi
+paths=("$@")
 ensure_credential "$(git remote get-url origin 2>/dev/null || echo '')"
 
-echo "==> git add -A"
-git add -A
+echo "==> git add"
+if [ ${#paths[@]} -gt 0 ]; then
+    git add -- "${paths[@]}"
+else
+    git add -A
+fi
 
 if git diff --cached --quiet; then
     echo "==> ステージされた変更なし: commit / push を省略します"
