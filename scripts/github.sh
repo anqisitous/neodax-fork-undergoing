@@ -46,6 +46,8 @@ ensure_credential() {
 }
 
 if [ "${1:-}" = clone ]; then
+    # clone の後が 1 個 (URL 書き忘れ) は使い方を出して止める
+    [ $# -ge 2 ] || { echo "使い方: github.sh clone <URL> [名前] / github.sh clone FILE... (3 個以上)" >&2; exit 1; }
     # clone の後が 2 個以下なら clone モード (URL [名前])、3 個以上はパス指定
     if [ $# -le 3 ]; then
         url=$2 name=${3:-}
@@ -83,9 +85,10 @@ git rev-parse --show-toplevel >/dev/null || { echo "git リポジトリの外で
 ensure_credential "$(git remote get-url origin 2>/dev/null || echo '')"
 
 echo "==> git add"
-# 存在しない・追跡されていないパスは飛ばす (git add で止まらないように)
+# 存在しない・追跡されていないパスは飛ばす (git add で止まらないように)。
+# 空配列は bash 3.2 + set -u で展開エラーになるので個数で分ける
 staged=()
-for p in "${paths[@]}"; do
+for p in ${paths[@]+"${paths[@]}"}; do
     if [ -e "$p" ] || git ls-files --error-unmatch -- "$p" >/dev/null 2>&1; then
         staged+=("$p")
     else
