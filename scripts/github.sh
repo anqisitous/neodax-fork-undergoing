@@ -5,12 +5,17 @@
 # github.sh を自身でcommit & push する
 #
 #   bash scripts/github.sh [clone] [MSG] [FILE...]   add/commit/push
-#     - 先頭が clone なら clone モード (github.sh clone URL [名前])
-#     - そうでなければ第 1 引数がメッセージ (省略時「提出」)、残りはパス
-#       (パス省略なら add -A)。パスだけの指定はできない
+#     - 先頭が clone のとき:
+#         clone URL                 clone モード (1 個だけ続くとき)
+#         clone FILE... (2 個以上)  メッセージ「提出」でそのパスだけ push
+#     - 先頭が clone 以外なら第 1 引数がメッセージ (省略時「提出」)、
+#       残りはパス (パス省略なら add -A)
 #     例: bash scripts/github.sh                          全部 / 「提出」
 #         bash scripts/github.sh "修正"                   全部 / メッセージ付き
 #         bash scripts/github.sh 提出 a.sh b.sh           その 2 ファイルだけ
+#         bash scripts/github.sh clone a.sh b.sh c.sh     その 3 ファイルだけ
+#   名前付き clone (アカウント指定) は URL に https://名前@github.com/... と
+#   埋め込む形で行う
 #   bash scripts/github.sh clone URL [名前]  URL を clone (名前=アカウント名)
 #
 #   clone は第 3 引数のアカウント名を使う:
@@ -43,40 +48,29 @@ ensure_credential() {
 }
 
 if [ "${1:-}" = clone ]; then
-    # clone モード (clone URL [名前])
-    [ $# -ge 2 ] || { echo "使い方: github.sh clone <URL> [名前]" >&2; exit 1; }
-    [ $# -le 3 ] || { echo "使い方: github.sh clone <URL> [名前]" >&2; exit 1; }
-    url=$2 name=${3:-}
-    # 第 3 引数のアカウント名で認証を固定する (URL に埋め込む)。
-    # 省略時は URL から決め打ちしない (オーナー≠自分の共同編集リポジトリでは
-    # 自分のアカウントが必要なので、キーチェーンの既定資格情報に任せる)
-    case $url in
-        https://github.com/*)
-            [ -n "$name" ] && url="https://$name@${url#https://}" ;;
-    esac
-    ensure_credential "$url"
-    echo "==> git clone $url"
-    if [ -n "$name" ]; then
+    # clone の後が 1 個だけなら clone モード、2 個以上ならパス指定 push
+    if [ $# -eq 2 ]; then
+        url=$2
+        # 認証はキーチェーンの既定資格情報に任せる (URL への埋め込みはしない)
+        ensure_credential "$url"
+        echo "==> git clone $url"
         dir=${url##*/}
         git clone "$url" "${dir%.git}"
-        # clone したリポジトリのコミット作者をそのアカウントにする
-        git -C "${dir%.git}" config user.name "$name"
-        git -C "${dir%.git}" config user.email "$name@users.noreply.github.com"
-        echo "==> コミット作者を $name に設定しました"
-    else
-        git clone "$url"
+        echo "==> 完了"
+        exit 0
     fi
-    echo "==> 完了"
-    exit 0
+    # パス指定 push: メッセージ「提出」で第 2 引数以降をパスにする
+    msg=提出
+    shift
+else
+    msg=${1:-提出}
+    if [ $# -gt 0 ]; then shift; fi
 fi
+paths=("$@")
 
 # ---- commit / push (呼び出した場所のリポジトリを対象にする) ----
 git rev-parse --show-toplevel >/dev/null || { echo "git リポジトリの外です" >&2; exit 1; }
 
-# 第 1 引数がメッセージ (省略時「提出」)、残りはパス
-msg=${1:-提出}
-if [ $# -gt 0 ]; then shift; fi
-paths=("$@")
 ensure_credential "$(git remote get-url origin 2>/dev/null || echo '')"
 
 echo "==> git add"
