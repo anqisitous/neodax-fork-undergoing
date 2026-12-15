@@ -6,16 +6,14 @@
 #
 #   bash scripts/github.sh [clone] [MSG] [FILE...]   add/commit/push
 #     - 先頭が clone のとき:
-#         clone URL                 clone モード (1 個だけ続くとき)
-#         clone FILE... (2 個以上)  メッセージ「提出」でそのパスだけ push
+#         clone URL [名前]              clone モード (2 個以下続くとき)
+#         clone FILE... (3 個以上)      メッセージ「提出」でそのパスだけ push
 #     - 先頭が clone 以外なら第 1 引数がメッセージ (省略時「提出」)、
 #       残りはパス (パス省略なら add -A)
 #     例: bash scripts/github.sh                          全部 / 「提出」
 #         bash scripts/github.sh "修正"                   全部 / メッセージ付き
 #         bash scripts/github.sh 提出 a.sh b.sh           その 2 ファイルだけ
 #         bash scripts/github.sh clone a.sh b.sh c.sh     その 3 ファイルだけ
-#   名前付き clone (アカウント指定) は URL に https://名前@github.com/... と
-#   埋め込む形で行う
 #   bash scripts/github.sh clone URL [名前]  URL を clone (名前=アカウント名)
 #
 #   clone は第 3 引数のアカウント名を使う:
@@ -48,14 +46,25 @@ ensure_credential() {
 }
 
 if [ "${1:-}" = clone ]; then
-    # clone の後が 1 個だけなら clone モード、2 個以上ならパス指定 push
-    if [ $# -eq 2 ]; then
-        url=$2
-        # 認証はキーチェーンの既定資格情報に任せる (URL への埋め込みはしない)
+    # clone の後が 2 個以下なら clone モード (URL [名前])、3 個以上はパス指定
+    if [ $# -le 3 ]; then
+        url=$2 name=${3:-}
+        # 名前があれば URL に埋め込んで認証を固定する。なければキーチェーンの
+        # 既定資格情報に任せる
+        case $url in
+            https://github.com/*)
+                [ -n "$name" ] && url="https://$name@${url#https://}" ;;
+        esac
         ensure_credential "$url"
         echo "==> git clone $url"
         dir=${url##*/}
         git clone "$url" "${dir%.git}"
+        if [ -n "$name" ]; then
+            # clone したリポジトリのコミット作者をそのアカウントにする
+            git -C "${dir%.git}" config user.name "$name"
+            git -C "${dir%.git}" config user.email "$name@users.noreply.github.com"
+            echo "==> コミット作者を $name に設定しました"
+        fi
         echo "==> 完了"
         exit 0
     fi
