@@ -89,8 +89,17 @@ paths=("$@")
 ensure_credential "$(git remote get-url origin 2>/dev/null || echo '')"
 
 echo "==> git add"
-if [ ${#paths[@]} -gt 0 ]; then
-    git add -- "${paths[@]}"
+# 存在しない・追跡されていないパスは飛ばす (git add で止まらないように)
+staged=()
+for p in "${paths[@]}"; do
+    if [ -e "$p" ] || git ls-files --error-unmatch -- "$p" >/dev/null 2>&1; then
+        staged+=("$p")
+    else
+        echo "==> スキップ: $p (存在しないか追跡されていません)"
+    fi
+done
+if [ ${#staged[@]} -gt 0 ]; then
+    git add -- "${staged[@]}"
 else
     git add -A
 fi
