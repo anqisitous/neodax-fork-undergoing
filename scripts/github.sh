@@ -41,7 +41,9 @@ cmd=${1:-提出}
 if [ "$cmd" = clone ]; then
     [ $# -ge 2 ] || { echo "使い方: github.sh clone <URL> [名前]" >&2; exit 1; }
     url=$2 name=${3:-}
-    # 第 3 引数のアカウント名で認証を固定する (URL に埋め込む)
+    # 第 3 引数のアカウント名で認証を固定する (URL に埋め込む)。
+    # 省略時は URL から決め打ちしない (オーナー≠自分の共同編集リポジトリでは
+    # 自分のアカウントが必要なので、キーチェーンの既定資格情報に任せる)
     case $url in
         https://github.com/*)
             [ -n "$name" ] && url="https://$name@${url#https://}" ;;
