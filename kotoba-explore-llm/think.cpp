@@ -93,6 +93,8 @@ int main(){
         // コーパスに存在する文節の集合
         string corpus;
         if(FILE* f=fopen("corpus_cpp.txt","rb")){ char b[1<<16]; size_t n; while((n=fread(b,1,sizeof(b),f))>0) corpus.append(b,n); fclose(f); }
+        // 文脈 (context.tsv: 語 \t 出典URL \t 文脈) があれば判定材料に足す
+        if(FILE* f=fopen("context.tsv","rb")){ char b[1<<16]; size_t n; while((n=fread(b,1,sizeof(b),f))>0) corpus.append(b,n); fclose(f); }
         std::ofstream log2("think_log.txt",std::ios::app);
         // 対応表 (kanji_map.tsv: かな TAB 漢字)
         std::map<string,string> k2k;

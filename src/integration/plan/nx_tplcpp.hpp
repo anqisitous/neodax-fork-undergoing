@@ -306,6 +306,11 @@ int nx_vibe_code(const nx_vibe_t *v, FILE *out);
    the1 を書き換えずに、入口だけを分けて足した。 */
 int nx_vibe_code_the2(const nx_vibe_t *v, FILE *out);
 
+/* ワークフロー (circuit) の入口。step を gate とみなし、依存で段 (level) を
+   求める。同じ段は並列 (std::async)、段と段は直列でつなぐ。C++ は最後に出す。
+   日本語の説明のまま gate の本体に残す (曖昧さは原文で)。 */
+int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out);
+
 /* 状態を 1 行ずつ並べた「机」を作る。引数はいま開いているもの。 */
 int nx_tplcpp_desk(const char *const *open, size_t n_open, const char *ns, FILE *out);
 

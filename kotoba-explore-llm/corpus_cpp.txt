@@ -3,10 +3,9 @@
 
 
 ビット配列 - Wikipedia
-(function(){var className="client-js vector-feature-language-in-header-enabled vector-feature-language-in-main-menu-disabled vector-feature-language-in-main-page-header-disabled vector-feature-page-tools-pinned-disabled vector-feature-toc-pinned-clientpref-1 vector-feature-main-menu-pinned-disabled vector-feature-limited-width-clientpref-1 vector-feature-limited-width-content-enabled vector-feature-custom-font-size-clientpref-1 vector-feature-appearance-pinned-clientpref-1 skin-theme-clientpref-day vector-sticky-header-enabled vector-toc-available skin-thumbsize-clientpref-standard skin-underline-clientpref-browser";var cookie=document.cookie.match(/(?:^|; )jawikimwclientpreferences=([^;]+)/);if(cookie){cookie[1].split('%2C').forEach(function(pref){className=className.replace(new RegExp('(^| )'+pref.replace(/-clientpref-\w+$|[^\w-]+/g,'')+'-clientpref-\\w+( |$)'),'$1'+pref+'$2');});}document.documentElement.className=className;}());RLCONF={"wgBreakFrames":false,"wgSeparatorTransformTable":["",""],"wgDigitTransformTable":["",""],"wgDefaultDateFormat":"ja","wgMonthNames":["","1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"],"wgRequestId":"57a19977-e070-42ac-81e5-56dc2d1333be","wgCanonicalNamespace":"","wgCanonicalSpecialPageName":false,"wgNamespaceNumber":0,"wgPageName":"ビット配列","wgTitle":"ビット配列","wgCurRevisionId":110744589,"wgRevisionId":110744589,"wgArticleId":5284584,"wgIsArticle":true,"wgIsRedirect":false,"wgAction":"view","wgUserName":null,"wgUserGroups":["*"],"wgCategories":["出典を必要とする記事/2010年12月","解消済み仮リンクを含む記事","出典テンプレートの呼び出しエラーがある記事/accessdate","Webarchiveテンプレートのウェイバックリンク","配列","ビットデータ構造"],"wgPageViewLanguage":"ja","wgPageContentLanguage":"ja","wgPageContentModel":"wikitext","wgRelevantPageName":"ビット配列","wgRelevantArticleId":5284584,"wgTempUserName":null,"wgIsProbablyEditable":true,"wgRelevantPageIsProbablyEditable":true,"wgRestrictionEdit":[],"wgRestrictionMove":[],"wgNoticeProject":"wikipedia","wgCiteReferencePreviewsActive":true,"wgConfirmEditCaptchaNeededForGenericEdit":"hcaptcha","wgConfirmEditForceShowCaptcha":false,"wgConfirmEditHCaptchaSiteKey":"5d0c670e-a5f4-4258-ad16-1f42792c9c62","wgMediaViewerOnClick":true,"wgMediaViewerEnabledByDefault":true,"wgMediaViewerDesktopVue":false,"wgPopupsFlags":0,"wgVisualEditor":{"pageLanguageCode":"ja","pageLanguageDir":"ltr","pageVariantFallbacks":"ja","editCheckSuggestionsAvailable":false},"wgWMESchemaEditAttemptStepOversample":false,"wgWMEPageLength":30000,"wgParsoidHtmlVersion":"2.8.0","parsermigration-parsoid":true,"wgTestKitchenUserExperiments":{"overrides":[],"enrolled":[],"assigned":[],"subject_ids":[]},"wgEditSubmitButtonLabelPublish":true,"wgVisualEditorPageIsDisambiguation":false,"wgULSPosition":"interlanguage","wgULSisCompactLinksEnabled":false,"wgULSContentLanguageSelectorEnabled":true,"wgULSLanguageSelectorV2Enabled":true,"wgWikibaseItemId":"Q1992074","wgCheckUserClientHintsHeadersJsApi":["brands","architecture","bitness","fullVersionList","mobile","model","platform","platformVersion"],"wgCheckUserClientHintsInEditRequest":true};
-RLSTATE={"ext.gadget.PDFLinkIcon":"ready","ext.gadget.RedirectColor":"ready","ext.globalCssJs.user.styles":"ready","site.styles":"ready","user.styles":"ready","ext.globalCssJs.user":"ready","user":"ready","user.options":"loading","ext.math.styles":"ready","ext.pygments":"ready","ext.cite.parsoid.styles":"ready","ext.cite.styles":"ready","ext.wikimediamessages.styles":"ready","skins.vector.search.codex.styles":"ready","skins.vector.styles":"ready","skins.vector.icons":"ready","jquery.makeCollapsible.styles":"ready","ext.visualEditor.desktopArticleTarget.noscript":"ready","ext.uls.interlanguage":"ready","wikibase.client.init":"ready","ext.readingLists.bookmark.icons":"ready","ext.readingLists.bookmark.styles":"ready"};RLPAGEMODULES=["ext.math.polyfills","ext.math.mathjax","ext.pygments.view","ext.cite.ux-enhancements","site","mediawiki.page.ready","jquery.makeCollapsible","mediawiki.toc","skins.vector.js","ext.centralNotice.geoIP","ext.centralNotice.startUp","ext.gadget.NormalizeCharWidth","ext.gadget.suppressEnterAtSummaryBox","ext.gadget.charinsert","ext.gadget.WikiMiniAtlas","ext.gadget.switcher","ext.gadget.protectionIndicator","ext.urlShortener.toolbar","ext.centralauth.centralautologin","ext.testKitchen","ext.wikimediaCustomizations.donorAccountCreation","mmv.bootstrap","ext.popups","ext.visualEditor.desktopArticleTarget.init","ext.echo.centralauth","ext.eventLogging","ext.wikimediaEvents","ext.navigationTiming","ext.uls.interface","ext.cx.eventlogging.campaigns","ext.cx.uls.quick.actions","wikibase.client.vector-2022","wikibase.databox.fromWikidata","ext.checkUser.clientHints","ext.quicksurveys.init","ext.readerExperiments/preferredSources","ext.readingLists.bookmark.anonymous"];
-(RLQ=window.RLQ||[]).push(function(){mw.loader.impl(function(){return["user.options@12s5i",function($,jQuery,require,module){mw.user.tokens.set({"patrolToken":"+\\","watchToken":"+\\","csrfToken":"+\\"});
-}];});});
+(function()());RLCONF=;
+RLSTATE=;RLPAGEMODULES=["ext.math.polyfills","ext.math.mathjax","ext.pygments.view","ext.cite.ux-enhancements","site","mediawiki.page.ready","jquery.makeCollapsible","mediawiki.toc","skins.vector.js","ext.centralNotice.geoIP","ext.centralNotice.startUp","ext.gadget.NormalizeCharWidth","ext.gadget.suppressEnterAtSummaryBox","ext.gadget.charinsert","ext.gadget.WikiMiniAtlas","ext.gadget.switcher","ext.gadget.protectionIndicator","ext.urlShortener.toolbar","ext.centralauth.centralautologin","ext.testKitchen","ext.wikimediaCustomizations.donorAccountCreation","mmv.bootstrap","ext.popups","ext.visualEditor.desktopArticleTarget.init","ext.echo.centralauth","ext.eventLogging","ext.wikimediaEvents","ext.navigationTiming","ext.uls.interface","ext.cx.eventlogging.campaigns","ext.cx.uls.quick.actions","wikibase.client.vector-2022","wikibase.databox.fromWikidata","ext.checkUser.clientHints","ext.quicksurveys.init","ext.readerExperiments/preferredSources","ext.readingLists.bookmark.anonymous"];
+(RLQ=window.RLQ||[]).push(function());
 
 
 
@@ -826,47 +825,7 @@ import (
 // bitsetSizeは2^32ビット（512 MiB）に必要なバイト数
 const bitsetSize = 1 << 29
 
-func main() {
-	file, err := os.Open("ip_addresses")
-	if err != nil {
-		fmt.Println("Error opening file:", err)
-		return
-	}
-	defer file.Close()
-
-	bitset := [bitsetSize]byte{}
-
-	// より大きなバッファを持つバッファ付きスキャナーを使用
-	scanner := bufio.NewScanner(file)
-	const maxBuffer = 64 * 1024 // 64 KBバッファ
-	buf := make([]byte, 0, maxBuffer)
-	scanner.Buffer(buf, maxBuffer)
-
-	// 各行を処理
-	for scanner.Scan() {
-		line := scanner.Bytes()
-
-		// バイト列からIPv4アドレスを手動でパース
-		ip := parseIPv4(line)
-		// ビットをセット
-		byteIndex := ip  3 // 8で割る
-		bitIndex := ip & 7   // ビット位置 0-7
-		bitset[byteIndex] |= 1 << bitIndex
-	}
-
-	// スキャンエラーのチェック
-	if err := scanner.Err(); err != nil {
-		fmt.Println("Error reading file:", err)
-		return
-	}
-
-	var count uint64
-	for i := 0; i < bitsetSize; i++ {
-		count += uint64(bits.OnesCount8(bitset[i]))
-	}
-
-	fmt.Println("Number of unique IPv4 addresses:", count)
-}
+func main() 
 
 func parseIPv4(line []byte) (ip uint32) {
 	i := 0
@@ -959,7 +918,7 @@ Common Lispは多次元ビット配列を提供する。1次元のbit-vector実�
 
 脚注[編集]
 {{cite web|url=http://www.sgi.com/tech/stl/bitset.html|title=SGI.com Tech Archive Resources now retired|date=2 January 2018|publisher=[[Silicon Graphics|SGI]]}}</ref\n<ref name=\"boost\"{{cite web|url=http://www.boost.org/libs/dynamic_bitset/dynamic_bitset.html|title=dynamic_bitset<Block, Allocator - 1.66.0|website=www.boost.org}}</ref"}},"i":0}}]}'
-↑ Copilowish, Irving (December 1948). “Matrix development of the calculus of relations”. Journal of Symbolic Logic 13 (4):  193–203. .mw-parser-output cite.citation{font-style:inherit;word-wrap:break-word}.mw-parser-output .citation q{quotes:"“""”""‘""’"}.mw-parser-output .citation.cs-ja1 q,.mw-parser-output .citation.cs-ja2 q{quotes:"「""」""『""』"}.mw-parser-output .id-lock-free.id-lock-free a{background:url("//upload.wikimedia.org/wikipedia/commons/6/65/Lock-green.svg")right 0.1em center/9px no-repeat;padding-right:1em}.mw-parser-output .id-lock-limited.id-lock-limited a,.mw-parser-output .id-lock-registration.id-lock-registration a{background:url("//upload.wikimedia.org/wikipedia/commons/d/d6/Lock-gray-alt-2.svg")right 0.1em center/9px no-repeat;padding-right:1em}.mw-parser-output .id-lock-subscription.id-lock-subscription a{background:url("//upload.wikimedia.org/wikipedia/commons/a/aa/Lock-red-alt-2.svg")right 0.1em center/9px no-repeat;padding-right:1em}.mw-parser-output .cs1-ws-icon.cs1-ws-icon a{background:url("//upload.wikimedia.org/wikipedia/commons/4/4c/Wikisource-logo.svg")right 0.1em center/auto 1em no-repeat;padding-right:1em}.mw-parser-output .cs1-code{color:inherit;background:inherit;border:none;padding:inherit}.mw-parser-output .cs1-hidden-error{display:none;color:var(--color-error,#bf3c2c)}.mw-parser-output .cs1-visible-error{color:var(--color-error,#bf3c2c)}.mw-parser-output .cs1-maint{display:none;color:var(--color-success,#177860);margin-left:0.3em}.mw-parser-output .cs1-kern-left{padding-left:0.2em}.mw-parser-output .cs1-kern-right{padding-right:0.2em}.mw-parser-output .citation .mw-selflink{font-weight:inherit}@media screen{.mw-parser-output .cs1-format{font-size:95%}}JSTOR 2267134. 
+↑ Copilowish, Irving (December 1948). “Matrix development of the calculus of relations”. Journal of Symbolic Logic 13 (4):  193–203. .mw-parser-output cite.citation{font-style:inherit;word-wrap:break-word}.mw-parser-output .citation q{quotes:"“""”""‘""’"}.mw-parser-output .citation.cs-ja1 q,.mw-parser-output .citation.cs-ja2 q{quotes:"「""」""『""』"}.mw-parser-output .id-lock-free.id-lock-free a.mw-parser-output .id-lock-limited.id-lock-limited a,.mw-parser-output .id-lock-registration.id-lock-registration a.mw-parser-output .id-lock-subscription.id-lock-subscription a.mw-parser-output .cs1-ws-icon.cs1-ws-icon a.mw-parser-output .cs1-code{color:inherit;background:inherit;border:none;padding:inherit}.mw-parser-output .cs1-hidden-error{display:none;color:var(--color-error,#bf3c2c)}.mw-parser-output .cs1-visible-error{color:var(--color-error,#bf3c2c)}.mw-parser-output .cs1-maint{display:none;color:var(--color-success,#177860);margin-left:0.3em}.mw-parser-output .cs1-kern-left{padding-left:0.2em}.mw-parser-output .cs1-kern-right{padding-right:0.2em}.mw-parser-output .citation .mw-selflink{font-weight:inherit}@media screen{.mw-parser-output .cs1-format{font-size:95%}}JSTOR 2267134. 
 ↑ “SGI.com Tech Archive Resources now retired”.   SGI (2018年1月2日). Template:Cite webの呼び出しエラー：引数 accessdate は必須です。
 ↑ “dynamic_bitset<Block, Allocator - 1.66.0”. www.boost.org. Template:Cite webの呼び出しエラー：引数 accessdate は必須です。
 ↑ “.NET mscorlib source code”. github.com/microsoft (2021年10月15日). 2026年8月23日閲覧。
@@ -1254,8 +1213,8 @@ Beap(英)
 		
 	
 
-(RLQ=window.RLQ||[]).push(function(){mw.config.set({"wgHostname":"mw-web.codfw.next-55685cb6cb-8vs2w","wgBackendResponseTime":125,"wgPageParseReport":{"limitreport":{"cputime":"0.771","walltime":"0.958","ppvisitednodes":{"value":5059,"limit":1000000},"revisionsize":{"value":28878,"limit":2097152},"postexpandincludesize":{"value":76070,"limit":2097152},"templateargumentsize":{"value":8853,"limit":2097152},"expansiondepth":{"value":22,"limit":100},"expensivefunctioncount":{"value":15,"limit":500},"unstrip-depth":{"value":0,"limit":20},"unstrip-size":{"value":4649,"limit":5000000},"entityaccesscount":{"value":0,"limit":500},"timingprofile":["100.00%  615.428      1 -total"," 12.30%   75.705      1 Template:出典の明記"," 11.55%   71.056     14 Template:Cite_web","  9.38%   57.717      1 Template:Ambox","  8.28%   50.970      1 Template:Cite_journal","  7.73%   47.596      1 Template:Citation/core","  6.11%   37.599      1 Template:Citation/identifier","  5.54%   34.070      1 Template:Find_sources_mainspace","  4.76%   29.309     14 Template:仮リンク","  3.53%   21.752      5 Template:Citation/showdate"]},"scribunto":{"limitreport-timeusage":{"value":"0.085","limit":"10.000"},"limitreport-memusage":{"value":5426659,"limit":52428800}},"cachereport":{"origin":"mw-web.codfw.main-66f7f55bb5-brrzj","timestamp":"20261202213855","ttl":2514073,"transientcontent":true,"expiry-source":"モジュール:Citation/Show_date (os.date(%Y))"}}});});
-{"@context":"https:\/\/schema.org","@type":"Article","name":"\u30d3\u30c3\u30c8\u914d\u5217","url":"https:\/\/ja.wikipedia.org\/wiki\/%E3%83%93%E3%83%83%E3%83%88%E9%85%8D%E5%88%97","sameAs":"http:\/\/www.wikidata.org\/entity\/Q1992074","mainEntity":"http:\/\/www.wikidata.org\/entity\/Q1992074","author":{"@type":"Organization","name":"\u30a6\u30a3\u30ad\u30e1\u30c7\u30a3\u30a2\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u3078\u306e\u8ca2\u732e\u8005"},"publisher":{"@type":"Organization","name":"\u30a6\u30a3\u30ad\u30e1\u30c7\u30a3\u30a2\u8ca1\u56e3","logo":{"@type":"ImageObject","url":"https:\/\/www.wikimedia.org\/static\/images\/wmf-hor-googpub.png"}},"datePublished":"2026-08-23T03:25:34Z","dateModified":"2026-08-23T03:49:53Z"}
+(RLQ=window.RLQ||[]).push(function());
+
 
 
 
@@ -1263,10 +1222,9 @@ Beap(英)
 
 
 キャッシュメモリ - Wikipedia
-(function(){var className="client-js vector-feature-language-in-header-enabled vector-feature-language-in-main-menu-disabled vector-feature-language-in-main-page-header-disabled vector-feature-page-tools-pinned-disabled vector-feature-toc-pinned-clientpref-1 vector-feature-main-menu-pinned-disabled vector-feature-limited-width-clientpref-1 vector-feature-limited-width-content-enabled vector-feature-custom-font-size-clientpref-1 vector-feature-appearance-pinned-clientpref-1 skin-theme-clientpref-day vector-sticky-header-enabled vector-toc-available skin-thumbsize-clientpref-standard skin-underline-clientpref-browser";var cookie=document.cookie.match(/(?:^|; )jawikimwclientpreferences=([^;]+)/);if(cookie){cookie[1].split('%2C').forEach(function(pref){className=className.replace(new RegExp('(^| )'+pref.replace(/-clientpref-\w+$|[^\w-]+/g,'')+'-clientpref-\\w+( |$)'),'$1'+pref+'$2');});}document.documentElement.className=className;}());RLCONF={"wgBreakFrames":false,"wgSeparatorTransformTable":["",""],"wgDigitTransformTable":["",""],"wgDefaultDateFormat":"ja","wgMonthNames":["","1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"],"wgRequestId":"892b4e75-979d-4ef0-8015-83f72cd7f8e3","wgCanonicalNamespace":"","wgCanonicalSpecialPageName":false,"wgNamespaceNumber":0,"wgPageName":"キャッシュメモリ","wgTitle":"キャッシュメモリ","wgCurRevisionId":110379903,"wgRevisionId":110379903,"wgArticleId":3667,"wgIsArticle":true,"wgIsRedirect":false,"wgAction":"view","wgUserName":null,"wgUserGroups":["*"],"wgCategories":["出典を必要とする記事/2025年3月","参照方法","キャッシュ","CPU"],"wgPageViewLanguage":"ja","wgPageContentLanguage":"ja","wgPageContentModel":"wikitext","wgRelevantPageName":"キャッシュメモリ","wgRelevantArticleId":3667,"wgTempUserName":null,"wgIsProbablyEditable":true,"wgRelevantPageIsProbablyEditable":true,"wgRestrictionEdit":[],"wgRestrictionMove":[],"wgNoticeProject":"wikipedia","wgCiteReferencePreviewsActive":true,"wgConfirmEditCaptchaNeededForGenericEdit":"hcaptcha","wgConfirmEditForceShowCaptcha":false,"wgConfirmEditHCaptchaSiteKey":"5d0c670e-a5f4-4258-ad16-1f42792c9c62","wgMediaViewerOnClick":true,"wgMediaViewerEnabledByDefault":true,"wgMediaViewerDesktopVue":false,"wgPopupsFlags":0,"wgVisualEditor":{"pageLanguageCode":"ja","pageLanguageDir":"ltr","pageVariantFallbacks":"ja","editCheckSuggestionsAvailable":false},"wgWMESchemaEditAttemptStepOversample":false,"wgWMEPageLength":30000,"wgParsoidHtmlVersion":"2.8.0","parsermigration-parsoid":true,"wgTestKitchenUserExperiments":{"overrides":[],"enrolled":[],"assigned":[],"subject_ids":[]},"wgEditSubmitButtonLabelPublish":true,"wgVisualEditorPageIsDisambiguation":false,"wgULSPosition":"interlanguage","wgULSisCompactLinksEnabled":false,"wgULSContentLanguageSelectorEnabled":true,"wgULSLanguageSelectorV2Enabled":true,"wgWikibaseItemId":"Q352090","wgCheckUserClientHintsHeadersJsApi":["brands","architecture","bitness","fullVersionList","mobile","model","platform","platformVersion"],"wgCheckUserClientHintsInEditRequest":true};
-RLSTATE={"ext.gadget.PDFLinkIcon":"ready","ext.gadget.RedirectColor":"ready","ext.globalCssJs.user.styles":"ready","site.styles":"ready","user.styles":"ready","ext.globalCssJs.user":"ready","user":"ready","user.options":"loading","ext.cite.parsoid.styles":"ready","ext.cite.styles":"ready","ext.wikimediamessages.styles":"ready","skins.vector.search.codex.styles":"ready","skins.vector.styles":"ready","skins.vector.icons":"ready","jquery.makeCollapsible.styles":"ready","ext.visualEditor.desktopArticleTarget.noscript":"ready","ext.uls.interlanguage":"ready","wikibase.client.init":"ready","ext.readingLists.bookmark.icons":"ready","ext.readingLists.bookmark.styles":"ready"};RLPAGEMODULES=["ext.cite.ux-enhancements","mediawiki.page.media","site","mediawiki.page.ready","jquery.makeCollapsible","mediawiki.toc","skins.vector.js","ext.centralNotice.geoIP","ext.centralNotice.startUp","ext.gadget.NormalizeCharWidth","ext.gadget.suppressEnterAtSummaryBox","ext.gadget.charinsert","ext.gadget.WikiMiniAtlas","ext.gadget.switcher","ext.gadget.protectionIndicator","ext.urlShortener.toolbar","ext.centralauth.centralautologin","ext.testKitchen","ext.wikimediaCustomizations.donorAccountCreation","mmv.bootstrap","ext.popups","ext.visualEditor.desktopArticleTarget.init","ext.echo.centralauth","ext.eventLogging","ext.wikimediaEvents","ext.navigationTiming","ext.uls.interface","ext.cx.eventlogging.campaigns","ext.cx.uls.quick.actions","wikibase.client.vector-2022","wikibase.databox.fromWikidata","ext.checkUser.clientHints","ext.quicksurveys.init","ext.readerExperiments/preferredSources","ext.readingLists.bookmark.anonymous"];
-(RLQ=window.RLQ||[]).push(function(){mw.loader.impl(function(){return["user.options@12s5i",function($,jQuery,require,module){mw.user.tokens.set({"patrolToken":"+\\","watchToken":"+\\","csrfToken":"+\\"});
-}];});});
+(function()());RLCONF=;
+RLSTATE=;RLPAGEMODULES=["ext.cite.ux-enhancements","mediawiki.page.media","site","mediawiki.page.ready","jquery.makeCollapsible","mediawiki.toc","skins.vector.js","ext.centralNotice.geoIP","ext.centralNotice.startUp","ext.gadget.NormalizeCharWidth","ext.gadget.suppressEnterAtSummaryBox","ext.gadget.charinsert","ext.gadget.WikiMiniAtlas","ext.gadget.switcher","ext.gadget.protectionIndicator","ext.urlShortener.toolbar","ext.centralauth.centralautologin","ext.testKitchen","ext.wikimediaCustomizations.donorAccountCreation","mmv.bootstrap","ext.popups","ext.visualEditor.desktopArticleTarget.init","ext.echo.centralauth","ext.eventLogging","ext.wikimediaEvents","ext.navigationTiming","ext.uls.interface","ext.cx.eventlogging.campaigns","ext.cx.uls.quick.actions","wikibase.client.vector-2022","wikibase.databox.fromWikidata","ext.checkUser.clientHints","ext.quicksurveys.init","ext.readerExperiments/preferredSources","ext.readingLists.bookmark.anonymous"];
+(RLQ=window.RLQ||[]).push(function());
 
 
 
@@ -2063,7 +2021,7 @@ Solaris 2.4カーネルにて採用されたスラブアロケーション（英
 ↑ "it requires memory bandwidth ... ≈ 20× more than it provides" 田浦. (2016). What You Must Know about Memory, Caches, and Shared Memory. 並列分散プログラミング, 東京大学.
 ↑ "multi level caches ... recent processors have multiple levels of caches" 田浦. (2018). What You Must Know about Memory, Caches, and Shared Memory. 並列分散プログラミング, 東京大学.
 ↑ "multiple levels of caches (L1, L2, . . . )" 田浦. (2018). What You Must Know about Memory, Caches, and Shared Memory. 並列分散プログラミング, 東京大学.
-↑ .mw-parser-output cite.citation{font-style:inherit;word-wrap:break-word}.mw-parser-output .citation q{quotes:"“""”""‘""’"}.mw-parser-output .citation.cs-ja1 q,.mw-parser-output .citation.cs-ja2 q{quotes:"「""」""『""』"}.mw-parser-output .id-lock-free.id-lock-free a{background:url("//upload.wikimedia.org/wikipedia/commons/6/65/Lock-green.svg")right 0.1em center/9px no-repeat;padding-right:1em}.mw-parser-output .id-lock-limited.id-lock-limited a,.mw-parser-output .id-lock-registration.id-lock-registration a{background:url("//upload.wikimedia.org/wikipedia/commons/d/d6/Lock-gray-alt-2.svg")right 0.1em center/9px no-repeat;padding-right:1em}.mw-parser-output .id-lock-subscription.id-lock-subscription a{background:url("//upload.wikimedia.org/wikipedia/commons/a/aa/Lock-red-alt-2.svg")right 0.1em center/9px no-repeat;padding-right:1em}.mw-parser-output .cs1-ws-icon.cs1-ws-icon a{background:url("//upload.wikimedia.org/wikipedia/commons/4/4c/Wikisource-logo.svg")right 0.1em center/auto 1em no-repeat;padding-right:1em}.mw-parser-output .cs1-code{color:inherit;background:inherit;border:none;padding:inherit}.mw-parser-output .cs1-hidden-error{display:none;color:var(--color-error,#bf3c2c)}.mw-parser-output .cs1-visible-error{color:var(--color-error,#bf3c2c)}.mw-parser-output .cs1-maint{display:none;color:var(--color-success,#177860);margin-left:0.3em}.mw-parser-output .cs1-kern-left{padding-left:0.2em}.mw-parser-output .cs1-kern-right{padding-right:0.2em}.mw-parser-output .citation .mw-selflink{font-weight:inherit}@media screen{.mw-parser-output .cs1-format{font-size:95%}}Bonwick, Jeff (1994年6月6日). “The Slab Allocator: An Object-Caching Kernel”. USENIX Summer 1994 Technical Conference. USENIX.
+↑ .mw-parser-output cite.citation{font-style:inherit;word-wrap:break-word}.mw-parser-output .citation q{quotes:"“""”""‘""’"}.mw-parser-output .citation.cs-ja1 q,.mw-parser-output .citation.cs-ja2 q{quotes:"「""」""『""』"}.mw-parser-output .id-lock-free.id-lock-free a.mw-parser-output .id-lock-limited.id-lock-limited a,.mw-parser-output .id-lock-registration.id-lock-registration a.mw-parser-output .id-lock-subscription.id-lock-subscription a.mw-parser-output .cs1-ws-icon.cs1-ws-icon a.mw-parser-output .cs1-code{color:inherit;background:inherit;border:none;padding:inherit}.mw-parser-output .cs1-hidden-error{display:none;color:var(--color-error,#bf3c2c)}.mw-parser-output .cs1-visible-error{color:var(--color-error,#bf3c2c)}.mw-parser-output .cs1-maint{display:none;color:var(--color-success,#177860);margin-left:0.3em}.mw-parser-output .cs1-kern-left{padding-left:0.2em}.mw-parser-output .cs1-kern-right{padding-right:0.2em}.mw-parser-output .citation .mw-selflink{font-weight:inherit}@media screen{.mw-parser-output .cs1-format{font-size:95%}}Bonwick, Jeff (1994年6月6日). “The Slab Allocator: An Object-Caching Kernel”. USENIX Summer 1994 Technical Conference. USENIX.
 ↑ Torvalds, Linus. “arch/x86/kernel/vmlinux.lds.S at master”. GitHub. 2024年5月26日閲覧。 Linux カーネル、x86のリンカスクリプト。セクション.data..read_mostlyが該当、マクロREAD_MOSTLY_DATA()を用いて間接的に定義。
 ↑ The FreeBSD Project. “sys/conf/ldscript.amd64 at main”. GitHub. 2024年5月26日閲覧。 FreeBSD カーネル、amd64のリンカスクリプト。セクション.data.read_mostlyが該当。
 
@@ -2308,8 +2266,8 @@ Clock gating(英語版)
 		
 	
 
-(RLQ=window.RLQ||[]).push(function(){mw.config.set({"wgHostname":"mw-web.codfw.main-8647466c85-fdngh","wgBackendResponseTime":189,"wgPageParseReport":{"limitreport":{"cputime":"0.360","walltime":"0.452","ppvisitednodes":{"value":5356,"limit":1000000},"revisionsize":{"value":27604,"limit":2097152},"postexpandincludesize":{"value":89332,"limit":2097152},"templateargumentsize":{"value":7955,"limit":2097152},"expansiondepth":{"value":22,"limit":100},"expensivefunctioncount":{"value":6,"limit":500},"unstrip-depth":{"value":0,"limit":20},"unstrip-size":{"value":13313,"limit":5000000},"entityaccesscount":{"value":0,"limit":500},"timingprofile":["100.00%  338.111      1 -total"," 22.61%   76.440      1 Template:出典の明記"," 21.05%   71.181      5 Template:Cite_book"," 19.84%   67.082      5 Template:Citation/core-ja-jp"," 19.38%   65.539      2 Template:Ambox"," 10.68%   36.114      1 Template:Cite_conference","  8.57%   28.993      1 Template:Find_sources_mainspace","  6.89%   23.307      4 Template:Citation/identifier","  4.08%   13.792      5 Template:Citation/showdateEN","  3.67%   12.397      2 Template:DMC"]},"scribunto":{"limitreport-timeusage":{"value":"0.082","limit":"10.000"},"limitreport-memusage":{"value":6643994,"limit":52428800}},"cachereport":{"origin":"mw-web.codfw.main-66d8588d7-vxkw5","timestamp":"20261123123012","ttl":2592000,"transientcontent":false,"expiry-source":"モジュール:Citation/CS1 (os.date(%Y))"}}});});
-{"@context":"https:\/\/schema.org","@type":"Article","name":"\u30ad\u30e3\u30c3\u30b7\u30e5\u30e1\u30e2\u30ea","url":"https:\/\/ja.wikipedia.org\/wiki\/%E3%82%AD%E3%83%A3%E3%83%83%E3%82%B7%E3%83%A5%E3%83%A1%E3%83%A2%E3%83%AA","sameAs":"http:\/\/www.wikidata.org\/entity\/Q352090","mainEntity":"http:\/\/www.wikidata.org\/entity\/Q352090","author":{"@type":"Organization","name":"\u30a6\u30a3\u30ad\u30e1\u30c7\u30a3\u30a2\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u3078\u306e\u8ca2\u732e\u8005"},"publisher":{"@type":"Organization","name":"\u30a6\u30a3\u30ad\u30e1\u30c7\u30a3\u30a2\u8ca1\u56e3","logo":{"@type":"ImageObject","url":"https:\/\/www.wikimedia.org\/static\/images\/wmf-hor-googpub.png"}},"datePublished":"2003-03-08T09:23:03Z","dateModified":"2026-07-23T10:17:15Z","headline":"\u30b3\u30f3\u30d4\u30e5\u30fc\u30bf\u306e\u51e6\u7406\u88c5\u7f6e\u3068\u8a18\u61b6\u88c5\u7f6e\u306e\u6027\u80fd\u5dee\u3092\u57cb\u3081\u308b\u305f\u3081\u306b\u7528\u3044\u308b\u9ad8\u901f\u5c0f\u5bb9\u91cf\u30e1\u30e2\u30ea"}
+(RLQ=window.RLQ||[]).push(function());
+
 
 
 
@@ -2512,917 +2470,7 @@ Clock gating(英語版)
       が更新
     
     
-    (function () {
-      // 最終更新日時を閲覧者のローカルタイムゾーンで表示し直す (issue #53 の正規化)。
-      // JS が無効な環境ではサーバ生成の JST 表記がそのまま残る。
-      function pad(n) { return (n 
-  
-  
-    
-    .contributors .contributor-icon {
-      display: inline-block; width: 20px; height: 20px; line-height: 20px; border-radius: 50%;
-      box-shadow: 0 0 0 1px #1f232826; vertical-align: middle; margin-left: 3px;
-      text-align: center; color: #999; background: #eee;
-    }
-    .contributors .contributors-more {
-      display: inline-block; min-width: 20px; height: 20px; line-height: 20px; padding: 0 5px; border: 0; border-radius: 10px;
-      box-shadow: 0 0 0 1px #1f232826; vertical-align: middle; margin-left: 3px;
-      font-size: 11px; color: #555; background: #eee; cursor: pointer;
-    }
-    /* kunai の CSS では .edit-button .text-right が inline-flex になり、アイコンが縮んで
-       1 行に詰め込まれてしまうので、.text-right は使わずに幅いっぱいのブロックとして表示する */
-    .contributors { text-align: right; align-self: stretch; }
-    .contributors.is-collapsed { white-space: nowrap; overflow: hidden; }
-    
-    
-      
-        
-          
-        
-      
-        
-          
-        
-      
-        
-          
-        
-      
-        
-          
-        
-      
-        
-          
-        
-      
-        
-          
-        
-      
-        
-          
-        
-      
-      
-    
-    
-    (function () {
-      // 編集者アイコンを画面幅に収まる人数だけ (最終編集日時が新しい順に) 1 行で表示し、
-      // 収まらない分は「+N」にまとめる。「+N」を押すと全員を表示する。
-      // JS が無効な環境では全員を折り返して表示する。
-      var rows = document.querySelectorAll('.contributors');
-      var row = rows[rows.length - 1];
-      var items = row.querySelectorAll('.contributor');
-      var more = row.querySelector('.contributors-more');
-      var expanded = false;
-
-      // 先頭から count 人を表示し、残りを「+N」にまとめたときに 1 行に収まるか
-      function fits(count) {
-        for (var i = 0; i 
-  
-
-        
-          
-            履歴
-          
-          
-            編集
-          
-        
-      
-    
-    
-      
-        
-  class template<vector>std::vector
-namespace std {
-  template <class T, class Allocator = allocator<T>>
-  class vector;
-
-  namespace pmr {
-    template <class T>
-      using vector = std::vector<T, polymorphic_allocator<T>>;  // C++17から
-  }
-}
-
-
-vectorはシーケンスコンテナの一種で、各要素は線形に、順序を保ったまま格納される。
-vectorコンテナは可変長配列として実装される。通常の(new []で確保した)配列と同じように、vectorの各要素は連続して配置されるため、イテレータだけでなく添字による要素のランダムアクセスも高速である。
-配列と違い、ストレージはvector自体が管理するため、自動的に領域の拡張が行われる。
-vectorは次の点で優れている。
-
-各要素への添字アクセス(定数時間)
-全要素の両方向の走査(線形時間)
-末尾への要素の追加・削除(償却定数時間)
-
-これらの挙動は配列と同じパフォーマンス特性を示し、加えてストレージサイズの変更が非常に簡単である。ただし、vectorは実際の要素数より少し余分にメモリを確保する(これは拡張に備え、パフォーマンス特性を満足するための仕様である)。
-他の標準シーケンスコンテナと比べ、vectorは要素アクセスと(末尾に対する)追加・削除において一般的に最高の性能を誇る。末尾以外に対する挿入・削除はdequeやlistに劣り、イテレータや要素への参照の安定性(無効になる操作の数)ではlistに劣る。
-内部的には、vectorは(他のすべてのコンテナと同じように)サイズ用のメンバ変数を持ち、格納されている要素数を管理している。しかしvectorの場合は、さらに確保済みのメモリサイズを管理するキャパシティ用のメンバ変数を持ち、これは常にsize()と同じか大きい値となる。確保済みの領域の余計な部分は、要素数の増加に備えて確保しているものである。この動作のおかげで、要素を追加するたびにメモリを再確保する必要が無くなり、単に確保済みの領域を初期化するだけでよくなる(再確保は要素数の対数の頻度で発生する)。
-領域の再確保が発生すると、全ての要素が新しい領域にコピーされるため非常にコストがかかる。このため、最終的な要素数が大きくなると解っている場合はあらかじめreserve()メンバ関数でキャパシティを増加させておくことが望ましい。
-各テンプレートパラメータの意味は次の通りである。
-
-T: 格納される要素の型、C++17以降は不完全型をサポートしている
-Allocator: メモリ確保に使用されるアロケータの型。デフォルトでは標準のallocatorクラスが使用される。
-
-リファレンス中では、これらの名前をテンプレートパラメータとして扱う。
-概念・前提知識
-
-コンテナとは
-
-メンバ関数
-構築・破棄
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-(constructor)
-コンストラクタ
-
-
-
-(destructor)
-デストラクタ
-
-
-
-operator=
-代入演算子
-
-
-
-
-イテレータ
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-begin
-先頭の要素を指すイテレータを取得する
-
-
-
-end
-末尾の次を指すイテレータを取得する
-
-
-
-cbegin
-先頭の要素を指す読み取り専用イテレータを取得する
-C++11
-
-
-cend
-末尾の次を指す読み取り専用イテレータを取得する
-C++11
-
-
-rbegin
-末尾を指す逆イテレータを取得する
-
-
-
-rend
-先頭の前を指す逆イテレータを取得する
-
-
-
-crbegin
-末尾を指す読み取り専用逆イテレータを取得する
-C++11
-
-
-crend
-先頭の前を指す読み取り専用逆イテレータを取得する
-C++11
-
-
-
-領域
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-size
-要素数を取得する
-
-
-
-max_size
-格納可能な最大の要素数を取得する
-
-
-
-resize
-要素数を変更する
-
-
-
-capacity
-メモリを再確保せずに格納できる最大の要素数を取得する
-
-
-
-empty
-コンテナが空かどうかを判定する
-
-
-
-reserve
-capacityを変更する
-
-
-
-shrink_to_fit
-capacityをsizeまで縮小する
-C++11
-
-
-
-要素アクセス
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-operator[]
-要素アクセス
-
-
-
-at
-要素アクセス
-
-
-
-data
-配列の先頭へのポインタを取得する
-
-
-
-front
-先頭要素への参照を取得する
-
-
-
-back
-末尾要素への参照を取得する
-
-
-
-
-コンテナの変更
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-assign
-コンテナの再代入
-
-
-
-assign_range
-Rangeの要素を再代入
-C++23
-
-
-push_back
-末尾へ要素追加
-
-
-
-emplace_back
-末尾へ直接構築
-C++11
-
-
-append_range
-Rangeの要素を末尾へ追加
-C++23
-
-
-pop_back
-末尾から要素削除
-
-
-
-insert
-要素の挿入
-
-
-
-emplace
-要素の直接構築による挿入
-C++11
-
-
-insert_range
-Rangeの要素を挿入
-C++23
-
-
-erase
-要素の削除
-
-
-
-swap
-コンテナの交換
-
-
-
-clear
-全要素削除
-
-
-
-
-アロケータ
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-get_allocator
-アロケータオブジェクトの取得
-
-
-
-
-メンバ型
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-reference
-T&
-
-
-
-const_reference
-const T&
-
-
-
-iterator
-ランダムアクセスイテレータ
-
-
-
-const_iterator
-読み取り専用ランダムアクセスイテレータ
-
-
-
-size_type
-符号なし整数型 (通常はsize_t)
-
-
-
-difference_type
-符号付き整数型 (通常はptrdiff_t)
-
-
-
-value_type
-要素型 T
-
-
-
-allocator_type
-アロケータの型 Allocator
-
-
-
-pointer
-Allocator::pointer
-
-
-
-const_pointer
-Allocator::const_pointer
-
-
-
-reverse_iterator
-reverse_iterator<iterator>
-
-
-
-const_reverse_iterator
-reverse_iterator<const_iterator>
-
-
-
-
-非メンバ関数
-比較演算子
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-operator==
-等値比較
-
-
-
-operator!=
-非等値比較
-
-
-
-operator<=>
-三方比較
-C++20
-
-
-operator<
-左辺が右辺より小さいかの判定を行う
-
-
-
-operator<=
-左辺が右辺以下かの判定を行う
-
-
-
-operator>
-左辺が右辺より大きいかの判定を行う
-
-
-
-operator>=
-左辺が右辺以上かの判定を行う
-
-
-
-
-入れ替え
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-swap
-2つのvectorオブジェクトを入れ替える
-
-
-
-
-要素削除
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-erase
-指定した値をもつ要素とその分の領域を、コンテナから削除する
-C++20
-
-
-erase_if
-指定した条件に合致する要素とその分の領域を、コンテナから削除する
-C++20
-
-
-
-推論補助
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-(deduction_guide)
-クラステンプレートの推論補助
-C++17
-
-
-
-vector<bool>特殊化
-vectorはbool型に対して特殊化されている。
-この特殊化はメモリ領域を最小化するために提供されていて、各要素は1bitの領域のみを必要とする。
-vector<bool>::referenceはboolへの参照ではなく、領域内の1bitを指す型であり、以下のようなインタフェースである (noexceptはC++11から、constexprはC++20から付加される)。
-C++23にはvector<bool>::iteratorが出力イテレータとなるために、vector<bool>::referenceがconst修飾を持つboolからの代入演算子が追加され、indirectly_writable<vector<bool>::iterator, bool>がモデルを満たすようになった。
-C++26では、ADLで見つかる非メンバswap関数が追加され、bitset<N>::referenceとインタフェースが統一された。これにあわせて、従来のstaticメンバ関数版のswapは非推奨となった。
-class vector<bool>::reference {
-  friend class vector;
-  constexpr reference();                                       // コンストラクタは非公開
-public:
-  constexpr reference(const reference&) = default;             // コピーコンストラクタ（C++17）
-  constexpr ~reference();
-  constexpr operator bool() const noexcept;                    // boolへの暗黙変換
-  constexpr reference& operator=(const bool x) noexcept;       // boolからの代入
-  constexpr reference& operator=(const reference& x) noexcept; // vector<bool>のビットからの代入
-  constexpr const reference& operator=(bool x) const noexcept; // *thisがconst時のboolからの代入（C++23）
-  constexpr void flip() noexcept;                              // ビットの反転
-
-  friend constexpr void swap(reference x, reference y) noexcept; // 2つのビットの交換（C++26）
-  friend constexpr void swap(reference x, bool& y) noexcept;     // ビットとboolの交換（C++26）
-  friend constexpr void swap(bool& x, reference y) noexcept;     // boolとビットの交換（C++26）
-
-  static constexpr void swap(reference x, reference y) noexcept; // ビットの交換（C++26から非推奨）
-};
-
-
-ハッシュサポート
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-template <class T> struct hash;
-hashクラスの先行宣言
-C++11
-
-
-template <class Allocator> struct hash<vector<bool, Allocator>>;
-hashクラスのvector<bool>に対する特殊化
-C++11
-
-
-
-文字列フォーマットサポート
-
-
-
-名前
-説明
-対応バージョン
-
-
-
-
-template <class T, class charT> requires is-vector-bool-reference<T> struct formatter<T, charT>;
-vector<bool>::referenceをboolとして出力するためのformatterの特殊化
-C++23
-
-
-
-例
-基本的な使い方 (C++11)
-#include <iostream>
-#include <cassert>
-#include <vector>
-
-int main()
-{
-  // int型を要素とする可変長配列の変数を定義し、
-  // 初期状態の要素を設定
-  std::vector<int> v = {1, 99, 4};
-
-  v[1] = 3;                    // 1番目の要素を参照し、書き換える
-  v.push_back(5);              // 末尾に値5を追加
-  v.insert(v.begin() + 1, 2);  // 1番目に値2を挿入
-
-  int* p = v.data();           // 内部表現のポインタを取得
-  std::size_t size = v.size(); // 要素数を取得
-  assert(p[0] == 1);
-  assert(size == 5u);
-
-  // 各要素に対して操作を行う
-  for (int x : v) {
-    std::cout << x << std::endl;
-  }
-}
-
-
-出力
-1
-2
-3
-4
-5
-
-不完全型を要素にする例 (C++17)
-不完全型を要素型に出来るようになった事で、階層構造や多分木などの再帰的データ構造を実装することが容易になる。
-他にも、listとforward_listが不完全型をサポートしている。
-#include <iostream>
-#include <vector>
-#include <string>
-#include <utility>
-
-//簡易なディレクトリ構造表現クラス
-class directory {
-
-  //不完全型（クラス定義内ではそのクラス自身は不完全）を要素型に指定
-  std::vector<directory> m_subdir{};
-  std::string m_name{};
-
-public:
-
-  directory(const char* name) : m_name{name}
-  {}
-
-  //サブディレクトリ追加
-  template<typename Dir>
-  void add(Dir&& dir) {
-    m_subdir.emplace_back(std::forward<Dir>(dir));
-  }
-
-  //ディレクトリ名取得
-  auto get() const -> const std::string& {
-    return m_name;
-  }
-
-  auto begin() const {
-    return m_subdir.begin();
-  }
-
-  auto end() const {
-    return m_subdir.end();
-  }
-};
-
-//ルートより下のディレクトリについて整形して出力
-void recursive_out(const directory& dir, unsigned int depth) {
-
-  if (1 < depth) std::cout << "| ";
-  for (auto i = depth; 2 < i; --i) {
-    std::cout << " ";
-  }
-  if (2 < depth) std::cout << " ";
-
-  std::cout << "|-" << dir.get() << std::endl;
-
-  for (auto& subdir : dir) {
-    recursive_out(subdir, depth + 1);
-  }
-}
-
-//ディレクトリ構造を出力する
-void out_directorytree(const directory& dir) {
-  std::cout << dir.get() << std::endl;
-
-  for (auto& subdir : dir) {
-    recursive_out(subdir, 1);
-  }
-}
-
-int main() {
-  directory dir{"root"};
-  dir.add("sub1");
-
-  directory sub2{"sub2"};
-  sub2.add("sub2.1");
-
-  directory sub22{"sub2.2"};
-  sub22.add("sub2.2.1");
-
-  sub2.add(std::move(sub22));
-
-  dir.add(std::move(sub2));
-  dir.add("sub3");
-
-  out_directorytree(dir);
-}
-
-
-出力
-root
-|-sub1
-|-sub2
-| |-sub2.1
-| |-sub2.2
-|   |-sub2.2.1
-|-sub3
-
-vector<bool>の基本操作
-#include <iostream>
-#include <vector>
-#include <algorithm>
-
-int main()
-{
-  std::vector<bool> v(8, false);
-  v[5] = true; // ビットを立てる
-  v[7].flip(); // ビット反転(1だったら0、0だったら1にする)
-
-//bool& x = v[3]; // エラー！プロキシオブジェクトのため、bool&には変換できない
-  bool x = v[3]; // OK : コピーはできる
-  std::cout << "v[3] : " << x << std::endl;
-
-  // イテレータ操作は可能
-  std::for_each(v.begin(), v.end(), [](bool x) {
-    std::cout << x << std::endl;
-  });
-}
-
-
-出力
-v[3] : 0
-0
-0
-0
-0
-0
-1
-0
-1
-
-vector<bool>の要素は参照するとプロキシオブジェクトのコピーが返ってくるため、RandomAccessIteratorの要件を満たさない。
-ただし、C++20以降のランダムアクセスイテレータの定義であるrandom_access_iteratorのモデルは満たす。
-定数式内でvectorを使用する (C++20)
-#include <cassert>
-#include <vector>
-
-constexpr bool f()
-{
-  std::vector<int> v = {1, 2, 3};
-  v.push_back(4);
-
-  auto* p = v.data();
-  assert(p);
-
-  int sum = 0;
-  for (auto x : v) {
-    sum += x;
-  }
-  return sum != 0;
-}
-
-int main()
-{
-  static_assert(f());
-}
-
-
-出力
-
-参照
-
-vectorのメモリ効率について
-２倍だけじゃない - Derive Your Dreams
-それでも２倍だ - Derive Your Dreams
-
-
-LWG Issue 69. Must elements of a vector be contiguous?
-C++03から、vectorの要素のメモリが連続していることが保証された。
-
-
-N1211 - vector<bool>: More Problems, Better Solutions
-ビット配列に関しては、bitset(ビットを格納する固定長コンテナ)も参照。
-可変長のビット配列の実装としては、Boost C++ Librariesのdynamic_bitsetがある。
-N2669 Thread-Safety in the Standard Library (Rev 2)
-N4510 Minimal incomplete type support for standard containers, revision 4
-P2286R8 Formatting Ranges
-C++23から、Range・コンテナ、pair、tupleのフォーマット出力、および文字・文字列のデバッグ指定 ("?") が追加された
-
-
-P3612R1 Harmonize proxy-reference operations (LWG 3638 and 4187)
-C++26で、vector<bool>::referenceにADLで見つかる非メンバswap関数が追加され、従来のstaticメンバ関数版swapが非推奨となった
-
-
-LWG Issue 814. vector<bool>::swap(reference, reference) not defined
-C++11で、vector<bool>::reference同士を交換する静的メンバ関数swap()の効果が規定された。宣言のみで意味が規定されていなかった
-
-
-
-
-      
-    
-  
-  
-  
-    
-    
-  
-
-
-            
-        
-
-  
-    
-      本サイトの情報は、
-        クリエイティブ・コモンズ 表示 4.0 国際 ライセンス(CC BY)
-      の下に提供されています。
-    
-  
-
-    
-
-vectorとは？開発に役立つ使い方、トレンド記事やtips - Qiitavar bsttag = window.bsttag || {cmd: []};
-bsttag.failSafeTimeout = 3000;
-bsttag.launchAuction = function (slots) {
-  var hbm = {};
-  bsttag.cmd.push(function(cmd) {
-    hbm = cmd.requestBids({adUnits: slots});
-  });
-
-  setTimeout(function () {
-    if (hbm.isRequestSent) {
-      return;
-    }
-    hbm.isRequestSent = true;
-    googletag.cmd.push(function() {
-      googletag.pubads().refresh(slots);
-    });
-  }, bsttag.failSafeTimeout);
-};
-.style-52v6j8{background-color:var(--color-surface);border-radius:8px;padding:24px;position:relative;}.style-11z6oie{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;gap:16px;}.style-cpo30z{object-fit:contain;border-radius:4px;display:block;height:72px;width:72px;}.style-axw7ok{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;gap:8px;}.style-1hbr2pn{font-size:var(--font-size-subhead-2);font-weight:600;line-height:1.4;text-align:center;}.style-94wns3{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;border-radius:50%;color:var(--color-mediumEmphasis);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;padding:12px;}.style-94wns3:active{background-color:var(--color-surfaceVariant);-webkit-text-decoration:none;text-decoration:none;}@media (hover: hover) and (pointer: fine){.style-94wns3:hover{background-color:var(--color-surfaceVariant);-webkit-text-decoration:none;text-decoration:none;}}.style-rjcaxs{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;aspect-ratio:1/1;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:20px;height:1em;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;overflow:hidden;width:1em;}.style-13icpqj{display:grid;grid-template-columns:1fr 1fr;margin-top:16px;}.style-2dh75h{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;border-right:1px solid var(--color-divider);}.style-djk6ka{font-size:var(--font-size-body-2);}.style-kwe8qo{font-size:var(--font-size-body-3);color:var(--color-mediumEmphasis);}.style-1efvhw7{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;}.style-1o5lzy0{display:grid;gap:8px;margin-top:24px;}.style-ju8d64{border-radius:8px;cursor:pointer;display:inline-block;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:var(--font-size-body-2);font-weight:600;line-height:var(--line-height-body);min-height:34px;min-width:106px;text-align:center;-webkit-transition:.1s ease-out;transition:.1s ease-out;transition-property:background-color,border-color;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;white-space:nowrap;background-color:var(--color-surface);border:1px solid var(--color-grayBorder);color:var(--color-grayText);padding:3px 15px;}.style-1uvkrf3{font-size:var(--font-size-body-2);line-height:1.5;margin-top:16px;}.style-wrtfhz{background-color:var(--color-surface);padding:8px 0 24px;border-radius:8px;}.style-1haizvu{padding:8px 16px;}.style-8p3m9n{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;gap:8px;font-weight:600;}.style-o2lplv{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;aspect-ratio:1/1;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:24px;height:1em;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;overflow:hidden;width:1em;}.style-ffv4sv{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex-wrap:wrap;-webkit-flex-wrap:wrap;-ms-flex-wrap:wrap;flex-wrap:wrap;padding:0 16px;}.style-3m4w8d{color:var(--color-highEmphasis);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;font-size:var(--font-size-body-2);font-weight:600;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;padding:8px 16px;position:relative;}.style-3m4w8d:hover{color:var(--color-highEmphasis);-webkit-text-decoration:none;text-decoration:none;}.style-3m4w8d::after{content:"";background-color:var(--color-greenContainer);border-radius:4px 4px 0 0;bottom:0;height:4px;position:absolute;width:100%;}.style-3narmt{color:var(--color-mediumEmphasis);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;font-size:var(--font-size-body-2);font-weight:600;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;padding:8px 16px;position:relative;}.style-3narmt:hover{color:var(--color-highEmphasis);-webkit-text-decoration:none;text-decoration:none;}.style-3narmt::after{content:none;background-color:var(--color-greenContainer);border-radius:4px 4px 0 0;bottom:0;height:4px;position:absolute;width:100%;}.style-f6bwar{height:250px;text-align:center;width:100%;}.style-jbmn6l{background-color:var(--color-surface);border:6px solid var(--color-redBorder);border-radius:8px;margin-top:32px;overflow:hidden;padding:16px;position:relative;}.style-1k4txvr{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;font-weight:600;gap:8px;}.style-1t9pz9x{width:20px;height:20px;}.style-x8486t{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;gap:16px;margin-top:16px;}.style-vz9h9n{color:var(--color-mediumEmphasis);font-size:var(--font-size-body-2);font-weight:600;line-height:var(--line-height-body-dense);}.style-j4oxor{border-radius:8px;box-sizing:border-box;display:inline-block;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:14px;font-weight:600;line-height:1.8;min-height:34px;min-width:64px;opacity:1;pointer-events:auto;text-align:center;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;white-space:nowrap;-webkit-transition:.1s ease-out;transition:.1s ease-out;transition-property:background-color,border-color;background-color:var(--color-surface);border:1px solid var(--color-redBorder);color:var(--color-redText);padding:3px 15px;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;gap:4px;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;z-index:3;}.style-j4oxor:hover{-webkit-text-decoration:none;text-decoration:none;}.style-j4oxor:active{background-color:var(--color-background);}@media (hover: hover) and (pointer: fine){.style-j4oxor:hover{background-color:var(--color-background);}}.style-n4nbw7{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;aspect-ratio:1/1;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:16px;height:1em;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;overflow:hidden;width:1em;}.style-1y74y0n{bottom:-6px;height:72px;pointer-events:none;position:absolute;right:-6px;width:70px;z-index:2;}.style-sb87n8{bottom:0;fill:var(--color-surfaceVariant);overflow:hidden;position:absolute;height:72px;right:0;z-index:-1;}.style-nzotjl{margin-top:32px;}@media (max-width: 1199px){.style-nzotjl{background-color:var(--color-surface);border-radius:8px;margin-top:24px;padding:16px;}}.style-1c8ux76{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex-wrap:wrap;-webkit-flex-wrap:wrap;-ms-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;}.style-1472fqt{font-size:var(--font-size-body-2);line-height:var(--line-height-body-dense);}.style-k008qs{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;}.style-aqm3ri{background:none;border:none;border-radius:4px;color:var(--color-highEmphasis);cursor:pointer;font-size:var(--font-size-body-3);line-height:var(--line-height-body);padding:0 4px;font-weight:600;color:var(--color-highEmphasis);}@media (hover: hover) and (pointer: fine){.style-aqm3ri:hover{background-color:var(--color-surfaceVariant);}}.style-1hlnyn6{background:none;border:none;border-radius:4px;color:var(--color-highEmphasis);cursor:pointer;font-size:var(--font-size-body-3);line-height:var(--line-height-body);padding:0 4px;}@media (hover: hover) and (pointer: fine){.style-1hlnyn6:hover{background-color:var(--color-surfaceVariant);}}.style-19midj6{padding:16px;}.style-e4g0vd{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;padding:16px 0;}.style-e4g0vd+.style-e4g0vd{border-top:1px solid var(--color-divider);}.style-19q31e{width:32px;height:32px;border-radius:4px;background-color:var(--color-surfaceVariant);margin-right:8px;}.style-hpyit0{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex:1;-webkit-flex-grow:1;-ms-flex-positive:1;flex-grow:1;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;gap:8px;}.style-9vn21z{width:100%;height:12px;background-color:var(--color-surfaceVariant);-webkit-animation-duration:2s;animation-duration:2s;-webkit-animation-fill-mode:forwards;animation-fill-mode:forwards;-webkit-animation-iteration-count:infinite;animation-iteration-count:infinite;-webkit-animation-name:animation-1jrxqlo;animation-name:animation-1jrxqlo;-webkit-animation-timing-function:linear;animation-timing-function:linear;background-image:linear-gradient(to right, var(--color-surfaceVariant) 8%, var(--color-surface) 18%, var(--color-surfaceVariant) 33%);}@media (max-width: 769px){.style-9vn21z{-webkit-animation-name:animation-fgx2rn;animation-name:animation-fgx2rn;}}@-webkit-keyframes animation-fgx2rn{0%{background-position-x:-320px;}100%{background-position-x:320px;}}@keyframes animation-fgx2rn{0%{background-position-x:-320px;}100%{background-position-x:320px;}}@-webkit-keyframes animation-1jrxqlo{0%{background-position-x:-500px;}100%{background-position-x:500px;}}@keyframes animation-1jrxqlo{0%{background-position-x:-500px;}100%{background-position-x:500px;}}.style-11qvx4u{margin-top:16px;}@media (max-width: 1199px){.style-11qvx4u{padding:16px;background-color:var(--color-surface);border-radius:8px;}}.style-1c8ux76{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex-wrap:wrap;-webkit-flex-wrap:wrap;-ms-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;}.style-1472fqt{font-size:var(--font-size-body-2);line-height:var(--line-height-body-dense);}.style-1i27l4i{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;gap:8px;}.style-aqm3ri{background:none;border:none;border-radius:4px;color:var(--color-highEmphasis);cursor:pointer;font-size:var(--font-size-body-3);line-height:var(--line-height-body);padding:0 4px;font-weight:600;color:var(--color-highEmphasis);}@media (hover: hover) and (pointer: fine){.style-aqm3ri:hover{background-color:var(--color-surfaceVariant);}}.style-1hlnyn6{background:none;border:none;border-radius:4px;color:var(--color-highEmphasis);cursor:pointer;font-size:var(--font-size-body-3);line-height:var(--line-height-body);padding:0 4px;}@media (hover: hover) and (pointer: fine){.style-1hlnyn6:hover{background-color:var(--color-surfaceVariant);}}.style-z2n5u4{margin-top:4px;list-style:none;}.style-1736035{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;font-size:var(--font-size-body-2);font-weight:600;list-style:none;max-width:1656px;overflow-x:auto;padding:0 32px;width:100%;scrollbar-width:thin;scrollbar-color:var(--scrollbar-color-scrollbarThumb) transparent;}.style-1736035::-webkit-scrollbar{height:8px;}.style-1736035::-webkit-scrollbar-track{background:transparent;}.style-1736035::-webkit-scrollbar-thumb{background:var(--scrollbar-color-scrollbarThumb);border-radius:4px;}@media (max-width: 769px){.style-1736035{padding:0 16px;}}.style-1cnt4b8{background-color:var(--color-surface);}.style-ymuwam{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;margin:auto;max-width:1656px;padding:8px 32px 0;width:100%;}@media (max-width: 769px){.style-ymuwam{padding:8px 16px 0;}}.style-fv3lde{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;}.style-1etvg7j{background-color:var(--color-qiitaGreen);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;padding:6px 10px;border-radius:4px;}.style-1etvg7j svg{fill:var(--color-gray0);height:18px;}.style-1dodnso{padding:4px 12px 0;}.style-c2uxn6{width:30px;height:30px;}.style-1afofdy{-webkit-transform:scale(0,0);-moz-transform:scale(0,0);-ms-transform:scale(0,0);transform:scale(0,0);position:absolute;}.style-68a7fl{margin-right:12px;position:relative;width:320px;}@media (max-width: 991px){.style-68a7fl{display:none;}}.style-1sbfzza{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;aspect-ratio:1/1;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:16px;height:1em;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;overflow:hidden;width:1em;color:var(--color-mediumEmphasis);left:8px;position:absolute;top:50%;-webkit-transform:translateY(-50%);-moz-transform:translateY(-50%);-ms-transform:translateY(-50%);transform:translateY(-50%);}.style-1gmi769{background-color:var(--color-surfaceVariant);border:none;border-radius:8px;color:var(--color-highEmphasis);font-size:var(--font-size-body-1);line-height:var(--line-height-body);padding:4px 8px 4px 32px;width:100%;}.style-1gmi769::-webkit-input-placeholder{color:var(--color-disabled);}.style-1gmi769::-moz-placeholder{color:var(--color-disabled);}.style-1gmi769:-ms-input-placeholder{color:var(--color-disabled);}.style-1gmi769::placeholder{color:var(--color-disabled);}.style-1gmi769::-webkit-search-cancel-button{-webkit-appearance:none;}.style-17ja8a3{display:none;}@media (max-width: 991px){.style-17ja8a3{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;background-color:inherit;color:var(--color-mediumEmphasis);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;font-size:var(--font-size-body-1);-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;padding:10px;}}.style-17ja8a3:active{color:var(--color-highEmphasis);}@media (hover: hover) and (pointer: fine){.style-17ja8a3:hover{color:var(--color-highEmphasis);}}.style-o2lplv{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;aspect-ratio:1/1;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:24px;height:1em;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;overflow:hidden;width:1em;}.style-1sn73cs{border-radius:8px;box-sizing:border-box;display:inline-block;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:14px;font-weight:600;line-height:1.8;min-height:34px;min-width:64px;opacity:1;pointer-events:auto;text-align:center;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;white-space:nowrap;-webkit-transition:.1s ease-out;transition:.1s ease-out;transition-property:background-color,border-color;background-color:var(--color-surface);border:1px solid var(--color-greenBorder);color:var(--color-greenText);padding:3px 15px;margin-left:4px;}.style-1sn73cs:hover{-webkit-text-decoration:none;text-decoration:none;}.style-1sn73cs:active{background-color:var(--color-background);}@media (hover: hover) and (pointer: fine){.style-1sn73cs:hover{background-color:var(--color-background);}}.style-1r635es{border-radius:8px;box-sizing:border-box;display:inline-block;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:14px;font-weight:600;line-height:1.8;min-height:34px;min-width:64px;opacity:1;pointer-events:auto;text-align:center;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;white-space:nowrap;-webkit-transition:.1s ease-out;transition:.1s ease-out;transition-property:background-color,border-color;background-color:var(--color-greenContainer);color:var(--color-onContainerText);padding:4px 16px;margin-left:8px;}.style-1r635es:hover{-webkit-text-decoration:none;text-decoration:none;}.style-1r635es:active{background-color:var(--color-greenContainerDim);}@media (hover: hover) and (pointer: fine){.style-1r635es:hover{background-color:var(--color-greenContainerDim);}}.style-o5vjsc{display:none;margin:8px auto 0;width:calc(100vw - 32px);position:relative;}.style-1l4w6pd{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;}.style-yqetlk{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;color:var(--color-mediumEmphasis);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;gap:2px;position:relative;white-space:nowrap;padding:4px 12px;margin:4px 0;}.style-yqetlk:hover{background-color:var(--color-surfaceVariant);border-radius:4px;color:var(--color-highEmphasis);-webkit-text-decoration:none;text-decoration:none;}.style-3o0h5k{width:16px;height:16px;}.style-hj8bu0{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;aspect-ratio:1/1;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;font-size:16px;height:1em;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;overflow:hidden;width:1em;margin-left:4px;}.style-1geho0x{color:var(--color-gray0);background-color:var(--color-gray90);display:grid;grid-template-columns:minmax(0, 1592px);-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;margin-top:64px;padding:48px 32px;width:100%;}@media (max-width: 991px){.style-1geho0x{padding-inline:16px;}}.style-1vesoht{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;}@media (max-width: 1199px){.style-1vesoht{-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;}}.style-1xygyrj{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;margin-right:48px;}.style-j7qwjs{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;}.style-1g0k1wk{fill:var(--color-gray0);}.style-754ift{font-size:var(--font-size-body-2);margin-top:16px;}.style-zsz8fb{display:block;margin-top:16px;}.style-1efditc{border-radius:8px;display:block;}.style-120vwzo{font-size:var(--font-size-body-3);}@media (max-width: 1199px){.style-120vwzo{margin-top:24px;}}.style-15fzge{margin-left:4px;}.style-16bbk6m{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-flex-wrap:wrap;-webkit-flex-wrap:wrap;-ms-flex-wrap:wrap;flex-wrap:wrap;gap:48px;}@media (max-width: 1199px){.style-16bbk6m{gap:32px;margin-top:48px;}}@media (max-width: 769px){.style-16bbk6m{gap:24px;}}@media (max-width: 479px){.style-16bbk6m{-webkit-box-pack:justify;-webkit-justify-content:space-between;justify-content:space-between;}}.style-u4ybgy{width:160px;}.style-35ezg3{font-weight:600;}.style-1fhgjcy{margin-top:4px;}.style-ah54os{-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;color:var(--color-gray0);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;font-size:var(--font-size-body-2);padding-top:4px;padding-bottom:4px;}.style-ox3ag9{height:14px;fill:currentColor;width:14px;}Go to Qiita Advent Calendar TopsearchsearchSearchLoginSignupsearchTrendAdvent CalendarStock ListQuestionOfficial EventQiita Zineopen_in_newOrganizationQiita Careersopen_in_newAI x Dev x Teamopen_in_new
-      {"isHideGlobalNavigation":false}
-      
-
-      {"isShowTfaDownloadAlert":null}
-      
-{"railsEnv":"production","inMailer":false,"i18nLocale":"en","i18nDefaultLocale":"en","rorVersion":"13.4.0","rorPro":false,"href":"https://qiita.com/tags/vector","location":"/tags/vector","scheme":"https","host":"qiita.com","port":null,"pathname":"/tags/vector","search":null,"httpAcceptLanguage":null,"settings":{"analyticsTrackingId":"G-KEVS5DBRVN","tagManagerId":"GTM-W9W5TX4","assetsMap":{},"csrfToken":"4e6ghdrRLbUsUm1mwFLRCdNQ7NnKrCn89F-Ww90VIsxc6M8FT7GuPm00cy7iZtwcw4R-jPd3VXGBLCn3iu9FyQ","locale":"en","pushOne":{"accessToken":"4bc4bb057a0601d388a7b9e499ca2307e9eb4fc172804e310c59e511d7cac356","dialogImageUrl":"//cdn.qiita.com/assets/public/push_notification/image-qiitan-572179a3bbde375850422ea48b2b6272.png"},"textlint":{"workerUrl":"//cdn.qiita.com/assets/public/textlint-worker-d3b6d599aec37430f94f512b0d55faa1.min.js"},"datetimeParam":null},"additionalParams":{"query_parameters":{},"path_parameters":{"controller":"public/tags","action":"show","id":"vector"},"request_id":"aef7fc29-09d9-4f80-88b8-7444c39e064a","user_id":null},"realms":[{"humanName":"Qiita","isCurrentRealm":true,"isQiita":true,"isQiitaTeam":false,"loggedInUser":null,"teamId":null,"url":"https://qiita.com/"}],"adventCalendar":{"currentMonth":12,"isAdventCalendarBeingHeld":true,"isCalendarCreatable":true,"isLatestHeldYear":true,"isOverallCalendarRegisteringPeriod":true,"isPostingPeriodStarted":true,"isPreRegistering":false,"isRankingBeingHeld":true,"latestHeldYear":2026,"notificationDropdownBanner":{"imageUrl":"//cdn.qiita.com/assets/public/banner-qiita_advent_calendar-0dd61d1a70c0d192edd7d0bf1d8964b5.png","alt":"Qiita Advent Calendar"},"publicAccessDate":"2026-10-30T00:00:00+09:00","year":2026,"years":[2026,2025,2024,2023,2022,2021,2020,2019,2018,2017,2016,2015,2014,2013,2012,2011]},"currentUser":null,"enabledFeatures":["OrganizationArticleReviewReviewer","TechFesta2026","TechFesta2026Award","QiitaConference2026Autumn","YearlySummary2025","OrganizationInvitationLink","QiitaSlideLimitedSharing","QiitaSlideViewer","FindyTeamCampaignPage"],"isLoggedIn":false,"qiitaConference":{"isQiitaConferenceBeingHeld":false,"isQiitaConferencePublished":true,"isQiitaConferenceStarted":true,"isQiitaConferenceEnded":true,"isQiitaConferenceRegistrationPeriod":false,"isQiitaConferenceRegistrationEnded":true,"isQiitaConferencePromotionStarted":true,"isQiitaConferenceBannerDefaultPeriod":false,"isQiitaConferenceBannerTomorrowPeriod":false,"isQiitaConferenceBannerTodayPeriod":false,"isQiitaConferenceBannerDay1EndPeriod":false,"isQiitaConferenceBannerDay2EndPeriod":false,"isQiitaConferenceAfterEventRegistrationPeriod":false},"qiitaTechFesta":{"isTechFesta2026BeingHeld":false,"isTechFesta2026ShowingLink":false,"isTechFesta2026Closed":true,"isTechFesta2026BeforeStartPostingCampaign":false,"isTechFesta2026PostingCampaignBeingHeld":false,"isTechFesta2026PostingCampaignClosed":true,"isTechFesta2026ViewerTeamParticipating":false,"isPostedDuringTechFesta2026":false,"isTechFesta2026SpeakerApplicationClosed":true,"isTechFesta2026SpeakerDisplayPeriod":true,"isTechFesta2026RankingBeingHeld":false,"isTechFesta2026RankingCalculationPeriod":false,"isTechFesta2026OnlyTechDayPromotionPeriod":false,"isTechFesta2026FormSubmissionClosed":true,"isTechFesta2026HeaderIconShowingLink":false},"recaptchaSiteKey":"6LdDE6gpAAAAANCGOJu9_xiI5Z-txJxHCz8uBP8Y","errorIconPath":"//cdn.qiita.com/assets/icons/large/missing-profile-image-828ed5829a93fbb35746a6c0f7c8107e.png","serverSide":false}
-vectorrss_feed124posts6followersFollow ArticlesFollow QuestionsLogin and follow tags to see the latest information.
-      {"tag":{"encryptedId":"IlRhZy0yNDQ5MiI=--8394e6c438eb08b532a5968afbf44621f10b839ddfffb74bb4d08ab8da025bf0","isFollowableByViewer":true,"isFollowedByViewer":false,"isMutedByViewer":false,"isMuteableByViewer":false,"isSubscribableAnswerableByViewer":true,"isSubscribedAnswerableByViewer":false,"largeIconUrl":"https://qiita-tag-images.imgix.net/https%3A%2F%2Fcdn.qiita.com%2Fassets%2Fpublic%2Ficon-missing_tag-63d8678a29c9158bc7ccea1c4c8e7114.png?ixlib=rb-4.1.1\u0026auto=compress%2Cformat\u0026lossless=0\u0026w=128\u0026h=128\u0026s=2482c1cc52931f5067e06be05bc37a61","name":"vector","urlName":"vector","itemsCount":124,"followersCount":6,"popularAdventCalendars":[],"trendArticles":{"edges":[]}},"isCreatableTagIconEditRequest":false}
-      
-descriptionContents related to vectorArticlesQuestionsStock Lists
-      {"tag":{"id":24492,"name":"vector","createdAt":"2014-08-31T06:37:03.000+09:00","updatedAt":"2014-08-31T06:37:03.000+09:00","iconFileName":null,"iconContentType":null,"iconFileSize":null,"iconUpdatedAt":null,"urlName":"vector","followersCount":6,"teamId":0,"itemsCount":124,"parentId":null,"body":null,"rawBody":null,"bodyRendererVersion":0},"initialPage":0,"per":20,"type":"articles"}
-      
-
-      {"tag":{"id":24492,"name":"vector","createdAt":"2014-08-31T06:37:03.000+09:00","updatedAt":"2014-08-31T06:37:03.000+09:00","iconFileName":null,"iconContentType":null,"iconFileSize":null,"iconUpdatedAt":null,"urlName":"vector","followersCount":6,"teamId":0,"itemsCount":124,"parentId":null,"body":null,"rawBody":null,"bodyRendererVersion":0}}
-      
-Advent Calendar 2026Create a calendar related to vector and post articles!Create a calendarcalendar_today
-      {"adventCalendars":[],"tag":{"id":24492,"name":"vector","createdAt":"2014-08-31T06:37:03.000+09:00","updatedAt":"2014-08-31T06:37:03.000+09:00","iconFileName":null,"iconContentType":null,"iconFileSize":null,"iconUpdatedAt":null,"urlName":"vector","followersCount":6,"teamId":0,"itemsCount":124,"parentId":null,"body":null,"rawBody":null,"bodyRendererVersion":0}}
-      
-User RankingsWeeklyMonthlyYearly
-      {"tag":{"id":24492,"name":"vector","createdAt":"2014-08-31T06:37:03.000+09:00","updatedAt":"2014-08-31T06:37:03.000+09:00","iconFileName":null,"iconContentType":null,"iconFileSize":null,"iconUpdatedAt":null,"urlName":"vector","followersCount":6,"teamId":0,"itemsCount":124,"parentId":null,"body":null,"rawBody":null,"bodyRendererVersion":0}}
-      
-Organizations RankingMonthlyAll
-      {"tagOrganizationRanking":{"edges":[]},"tag":{"id":24492,"name":"vector","createdAt":"2014-08-31T06:37:03.000+09:00","updatedAt":"2014-08-31T06:37:03.000+09:00","iconFileName":null,"iconContentType":null,"iconFileSize":null,"iconUpdatedAt":null,"urlName":"vector","followersCount":6,"teamId":0,"itemsCount":124,"parentId":null,"body":null,"rawBody":null,"bodyRendererVersion":0}}
-      
-How developers code is here.© 2011-2026Qiita Inc.Guide & HelpAboutTermsPrivacyGuidelineMedia KitFeedback/RequestsHelpAdvertisementContentsRelease NoteOfficial EventAdvent CalendarQiita Tech FestaQiita AwardEngineer White PaperAPIOfficial Accounts@Qiita@qiita_milestone@qiitapoiFacebookYouTubePodcastOur serviceQiita TeamQiita ZineOfficial ShopCompanyAbout UsCareersQiita BlogNews Release
-      {"currentYear":2026,"pathInfo":"/tags/vector","adventCalendarBannerUrl":"//cdn.qiita.com/assets/public/banner-qiita_advent_calendar-0dd61d1a70c0d192edd7d0bf1d8964b5.png","latestHeldAdventCalendarYear":2026,"latestHeldWhitePaperYear":2026,"latestShowLinkTechFestaYear":2026,"qiitaTeamLandingPageRootUrl":"https://teams.qiita.com/"}
-      
-
-      {}
-      
-
-      {}
-      
-
-      {"imageUrl":"//cdn.qiita.com/assets/public/image-qiitan_for_login_modal_glimpse-c148ec9e4debf1f4b880deec194b6fc8.png","githubAuthUrl":"https://oauth.qiita.com/auth/github?callback_action=login_or_signup\u0026realm=qiita\u0026redirect_to=%2Ftags%2Fvector","googleAuthUrl":"https://oauth.qiita.com/auth/google?callback_action=login_or_signup\u0026realm=qiita\u0026redirect_to=%2Ftags%2Fvector","twitterAuthUrl":"https://oauth.qiita.com/auth/twitter?callback_action=login_or_signup\u0026realm=qiita\u0026redirect_to=%2Ftags%2Fvector"}
-      
-{"snackbar":{"type":"","body":"","isActive":false}}比較フォルダの新旧
+    (function () 比較フォルダの新旧
 Thought for 31s
 調べました。まず質問への答えから。
 既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
@@ -3752,4 +2800,953 @@ Dec 12, 4:48pm
 Dec 12, 4:55pm
 This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
 Report an issue   Sign in
-Vibe can make mistakes. Check answers.  Learn more
+Vibe can make mistakes. Check answers.  Learn more比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn more比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn more比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。

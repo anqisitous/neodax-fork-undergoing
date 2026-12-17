@@ -3427,6 +3427,7 @@ static int nx_gui_exec(const char *line, char **out) {
     return rc;
 }
 
+
 @interface NxGuiController : NSObject <NSApplicationDelegate, NSTableViewDataSource,
                                       NSTableViewDelegate>
 @property (nonatomic, strong) NSWindow *window;
@@ -3443,6 +3444,7 @@ static int nx_gui_exec(const char *line, char **out) {
 @property (nonatomic, strong) id emulator;   /* 別フレーム。混ぜない */
 #endif
 @property (nonatomic, strong) id appPanel;
+@property (nonatomic, assign) BOOL approvalMode;      /* YES = argField はブラウザパス入力 */
 @end
 
 @implementation NxGuiController
@@ -3522,6 +3524,7 @@ static int nx_gui_exec(const char *line, char **out) {
     [cv addSubview:self.status];
 
     [self.window makeKeyAndOrderFront:nil];
+    [self refreshApproval];
 }
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tv { return (NSInteger)kNxCmdCount; }
@@ -3563,6 +3566,7 @@ static int nx_gui_exec(const char *line, char **out) {
 }
 
 - (void)runSelected:(id)sender {
+    if (self.approvalMode) { [self commitApproval:self.argField.stringValue]; return; }
     NSInteger row = self.table.selectedRow;
     if (row < 0 || row >= kNxCmdCount) {
         self.output.string = @"コマンドが選ばれていません。";
@@ -3588,8 +3592,57 @@ static int nx_gui_exec(const char *line, char **out) {
     [self.output scrollRangeToVisible:NSMakeRange([self.output.string length], 0)];
 }
 
+/* approval.tsv (<host>\t<日本語のメリット>) が pending か。ノード図も出す。 */
+static bool nx_approval_pending(void) {
+    FILE *f = fopen("approval.tsv", "rb");
+    if (!f) return false;
+    fclose(f);
+    return true;
+}
+
+/* 承認: ブラウザの app パスを browser_path.tsv に書く (GUI は書くだけ) */
+- (void)commitApproval:(NSString *)path {
+    FILE *f = fopen("browser_path.tsv", "ab");
+    if (f) { fprintf(f, "%s\n", path.UTF8String); fclose(f); }
+    NSString *p = [NSString stringWithFormat:@"%s/approval.tsv", getcwd(0,0)];
+    rename(p.UTF8String, [p stringByAppendingString:@".done"].UTF8String);
+    self.approvalMode = NO;
+    self.argField.placeholderString = @"引数 (選ぶと入ります。編集可)";
+    self.status.stringValue = @"承認済: browser_path.tsv に書いた (read_cookie が cookie.tsv に落とす)";
+    [self refreshApproval];
+}
+
+/* approval.tsv が pending なら、状態と出力に日本語で出す (ノード図も出す) */
+- (void)refreshApproval {
+    if (!nx_approval_pending()) return;
+    NSData *d = [NSData dataWithContentsOfFile:
+        [NSString stringWithFormat:@"%s/approval.tsv", getcwd(0,0)]];
+    NSString *body = [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding];
+    self.status.stringValue = @"承認待ち: ノード図の「承認」をクリック (2 回で実行)";
+    self.output.string = [NSString stringWithFormat:
+        @"[承認待ち] ログイン必須サイト\n%@\nブラウザの app パスを渡すと cookie だけ読む。ページは minigoogle が取る。\n", body];
+}
+
+/* ノード図の承認実行: argField がブラウザパスの入力欄に変わる */
+- (void)approvalRun:(NSNotification *)n {
+    self.approvalMode = YES;
+    self.argField.placeholderString = @"ブラウザの app パス (例: /Applications/Brave Browser.app)";
+    self.argField.stringValue = @"";
+    [self.window makeKeyAndOrderFront:nil];
+    [self.window makeFirstResponder:self.argField];
+    self.status.stringValue = @"承認: ブラウザの app パスを入力して Enter";
+}
+- (void)approvalCancel:(NSNotification *)n {
+    self.approvalMode = NO;
+    self.argField.placeholderString = @"引数 (選ぶと入ります。編集可)";
+}
 - (void)applicationDidFinishLaunching:(NSNotification *)n {
     [self buildWindow];
+    NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+    [nc addObserver:self selector:@selector(approvalRun:)
+               name:@"NxApprovalRun" object:nil];
+    [nc addObserver:self selector:@selector(approvalCancel:)
+               name:@"NxApprovalCancel" object:nil];
 
 #if !NX_REVIEWER
     /* AE エミュレータは neodax パネルとは別フレームに置く。混ぜない。 */
@@ -3889,6 +3942,10 @@ static NSPoint nx_node_pos(int i, NSRect b) {
 @end
 
 /* annulus / line / point のノード表示。点=node、線=edge、環=SCC。 */
+static const int NxApprovalNode = -2;   /* approval ノード (実在ノードと衝突しない) */
+static NSPoint nx_approval_node_pos(NSRect b) {
+    return NSMakePoint(b.origin.x + b.size.width - 34, b.origin.y + 26);
+}
 @interface NxNodeView : NSView
 @property (nonatomic) int selected;
 @property (nonatomic, weak) NxEmulatorView *emu;
@@ -3936,6 +3993,24 @@ static NSPoint nx_node_pos(int i, NSRect b) {
         [[NSBezierPath bezierPathWithOvalInRect:r] fill];
     }
 
+    /* approval ノード: approval.tsv があるときだけ出る。選択 → もう 1 クリックで実行 */
+    if (nx_approval_pending()) {
+        NSPoint ap = nx_approval_node_pos(self.bounds);
+        NSRect r = NSMakeRect(ap.x - 7, ap.y - 7, 14, 14);
+        NSBezierPath *p = [NSBezierPath bezierPathWithRect:r];
+        if (self.selected == NxApprovalNode) {
+            [[NSColor colorWithCalibratedRed:0.95 green:0.45 blue:0.15 alpha:1] setFill];
+            p.lineWidth = 2.5;
+        } else {
+            [[NSColor colorWithCalibratedRed:0.95 green:0.45 blue:0.15 alpha:0.55] setFill];
+            p.lineWidth = 1.5;
+        }
+        [p fill]; [p stroke];
+        [@"承認" drawAtPoint:NSMakePoint(ap.x + 9, ap.y - 6) withAttributes:
+            @{NSForegroundColorAttributeName: [NSColor lightGrayColor],
+              NSFontAttributeName: [NSFont systemFontOfSize:10]}];
+    }
+
     [@"annulus / line / point  (点をクリック)" drawAtPoint:NSMakePoint(8, 8)
         withAttributes:@{NSForegroundColorAttributeName: [NSColor lightGrayColor],
                          NSFontAttributeName: [NSFont systemFontOfSize:10]}];
@@ -3943,6 +4018,29 @@ static NSPoint nx_node_pos(int i, NSRect b) {
 
 - (void)mouseDown:(NSEvent *)e {
     NSPoint p = [self convertPoint:e.locationInWindow fromView:nil];
+    /* approval ノード: 1 回目で選択、2 回目で実行 (通知で入力欄を出す) */
+    if (nx_approval_pending()) {
+        NSPoint ap = nx_approval_node_pos(self.bounds);
+        if (fabs(ap.x-p.x) <= 9 && fabs(ap.y-p.y) <= 9) {
+            if (self.selected == NxApprovalNode) {
+                [[NSNotificationCenter defaultCenter]
+                    postNotificationName:@"NxApprovalRun" object:nil];
+            } else {
+                self.selected = NxApprovalNode;
+                if (self.emu.report) self.emu.report.stringValue =
+                    @"承認: もう 1 クリックで実行 (ブラウザの app パスを入力する)。空白クリック / Shift で戻る";
+            }
+            [self setNeedsDisplay:YES];
+            return;
+        }
+        if (self.selected == NxApprovalNode) {   /* 空白クリック = 戻る */
+            self.selected = -1;
+            [[NSNotificationCenter defaultCenter]
+                postNotificationName:@"NxApprovalCancel" object:nil];
+            [self setNeedsDisplay:YES];
+            return;
+        }
+    }
     int best = -1;
     double bestd = 14 * 14;
     for (int i = 0; i < kNxNodeCount; i++) {
@@ -3955,6 +4053,20 @@ static NSPoint nx_node_pos(int i, NSRect b) {
         [self.emu setRelatedNode:best];
         [self setNeedsDisplay:YES];
     }
+}
+- (BOOL)acceptsFirstResponder { return YES; }
+- (void)keyDown:(NSEvent *)e {
+    /* Shift 単押しで戻る (選択を解く) */
+    if ((e.modifierFlags & NSEventModifierFlagShift) &&
+        [e.charactersIgnoringModifiers isEqualToString:@""] ) {
+        self.selected = -1;
+        if (nx_approval_pending())
+            [[NSNotificationCenter defaultCenter]
+                postNotificationName:@"NxApprovalCancel" object:nil];
+        [self setNeedsDisplay:YES];
+        return;
+    }
+    [super keyDown:e];
 }
 @end
 

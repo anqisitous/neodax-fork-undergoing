@@ -1,0 +1,21 @@
+# Gmail 新着ビューア — 要件 (spec / the1 流の文法)
+# the1: makes を前置、複数はカンマ区切り (スペースなし)、requires は書かない
+#       (探索が並びを見つける。requires という語を step 行に書くと値に飲まれる)
+
+state obs=none
+state ui=hidden
+state deleted=no
+
+# 既存資産
+file gmail-watcher/main.mm         Cocoa GUI
+file gmail-watcher/gmail_scrape.mm osascript 観測層
+file gmail-watcher/Makefile        ビルド
+file gmail-watcher/README.md       セットアップ
+
+goal done refresh=onfocus,verified=splice
+goal show_unread obs=safaridom,ui=shown
+goal delete_one deleted=trash
+
+step scrape_dom obs=safaridom do: Safari の Gmail タブの未読行を DOM で読む
+step show_list ui=shown do: 差出人・件名・先頭行つきで一覧表示
+step delete_trash deleted=trash do: DOM で削除操作を起こし Trash へ移動

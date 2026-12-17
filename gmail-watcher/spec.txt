@@ -1,0 +1,30 @@
+# Gmail 新着ビューア — 要件 (spec)
+# Gmail API / IMAP 不使用。Safari の Gmail タブを DOM 観測する。
+# 認証情報は扱わない・平文保存しない。
+# 文法は the2 流に統一: step は requires: / do: / k=v はカンマ区切り (スペースなし)。
+
+state obs=none
+state ui=hidden
+state deleted=no
+state refresh=none
+state verified=no
+
+# 既存資産 (案で消さない。使う側ごとに対応で結ぶ)
+file gmail-watcher/main.mm         Cocoa GUI。windowDidBecomeKey で更新、行ごとの削除ボタン
+file gmail-watcher/gmail_scrape.mm osascript 経由の DOM 観測・削除層
+file gmail-watcher/Makefile        clang++ -framework Cocoa。make 一発
+file gmail-watcher/README.md       セットアップと制限事項
+
+# 目的 (the2 は最初の goal を判定に使う。資産だけでは届かないキーを先頭に置く)
+goal done refresh=onfocus,verified=splice
+goal show_unread obs=safaridom,ui=shown
+goal delete_one deleted=trash
+
+# 既存資産が満たす段
+step scrape_dom do: obs=safaridom
+step show_list requires: scrape_dom do: ui=shown
+step delete_trash requires: scrape_dom do: deleted=trash
+
+# 資産だけでは届かないキー (案が埋める):
+#   refresh=onfocus  — フォーカス (クリック含む) で再観測して一覧を更新する段
+#   verified=splice  — 検査 Node を 1 つ書いて splice の木に入れ、観測→判定する段

@@ -1,0 +1,1543 @@
+// webfetch.cpp — 「調べたい語 → 取得した文脈」をデータとして落とす取得器。
+//
+// 役割: queries.tsv (1 行 = 1 語, 任意で 2 列目に URL) を読み、
+//       web から文脈を取って context.tsv に書く。**解釈はしない**。
+//       文脈をどう使うかは既存の解釈器 (essay.cpp / think.cpp) が読む。
+//
+// データの形 (1 行 4 列, TAB 区切り):
+//   語 \t 出典URL \t 文脈 \t 選択理由
+//   (文脈中の改行は "\n" という 2 文字にエスケープ。選択理由は
+//    なぜそのページが選ばれたかの内訳 — 後から検査できるように)
+//
+// v4 — ミニ検索エンジン (Google と同じ原理の縮小版):
+//   1. クロール: シード (直接 URL, または OpenSearch API で引いた
+//      エントリページ) から、同じホストのリンクを深さ 1 でたどる。
+//      走査は最大 6 ページ (robots 配慮。onion 等の隠蔽系は扱わない)。
+//   2. 転置索引: 各ページをトークン化 (ASCII 語 + 日本語 2 グラム) し、
+//      語 → ページ → 出現数 の表を作る。**index.tsv にデータとして残る**。
+//      リンクの張り合わせは **links.tsv** に残る。
+//   3. ランキング: BM25 風 (TF-IDF: 語がそのページに多く出る × 珍しい語で
+//      ヒットしたほど強い) + 被リンク数 (PageRank の最低限の代用)。
+//      最上位ページの本文が文脈になる。選択理由に内訳を残す。
+//
+// 取得の実装: 自前のブラウザ部品 browser.mm (Foundation の NSURLSession)。
+// **curl は使わない** (dig だけ子プロセス)。ネットに繋がらないときは
+// context.tsv を書かず、既存動作は壊さない。
+//
+// 使い方: make webfetch && ./webfetch
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <future>
+#include <mutex>
+#include <map>
+#include <set>
+#include <string>
+#include <thread>
+#include <vector>
+#include "logfmt.hpp"
+#include "chain.hpp"
+#include "hexio.hpp"
+
+using std::string;
+using std::vector;
+
+// 追記系のファイル (context/chains/frontier/log/索引) を守る鍵は 1 本。
+// 読み専のもの (read_urls の表) は守らない (競わない)。
+static std::mutex io_mu;
+
+static string strip_html(string h){
+    string out; bool skip=false;
+    for(size_t i=0;i<h.size();){
+        // ナビゲーション等の構造ブロックは中身ごと捨てる (サイト固有の
+        // 文字列には依存しない。HTML の構造タグだけで判定する)
+        if(h.compare(i,5,"<nav ")==0||h.compare(i,5,"<nav>")==0
+           ||h.compare(i,8,"<header ")==0||h.compare(i,8,"<header>")==0
+           ||h.compare(i,8,"<footer ")==0||h.compare(i,8,"<footer>")==0
+           ||h.compare(i,4,"<scr")==0||h.compare(i,4,"<sty")==0){
+            // タグ名を取り (英数字のみ)、対応する閉じタグまでまとめて捨てる
+            size_t n=i+1;
+            while(n<h.size()&&(isalnum((unsigned char)h[n]))) n++;
+            string tag=h.substr(i+1,n-i-1);
+            size_t e=h.find("</"+tag,i);
+            if(e==string::npos) break;
+            i=e+tag.size()+3; continue;
+        }
+        if(h[i]=='<'){ skip=true; i++; continue; }
+        if(h[i]=='>'){ skip=false; i++; continue; }
+        if(!skip){
+            if(h.compare(i,6,"&quot;")==0){ out+='"'; i+=6; continue; }
+            if(h.compare(i,5,"&amp;")==0){ out+='&'; i+=5; continue; }
+            if(h.compare(i,4,"&lt;")==0){ out+='<'; i+=4; continue; }
+            if(h.compare(i,4,"&gt;")==0){ out+='>'; i+=4; continue; }
+            out+=h[i];
+        }
+        i++;
+    }
+    return out;
+}
+
+// 実質文字の数え方 (品質しきい値の共通部品):
+//   日本語などマルチバイト 1 字 = 1、ASCII の英数字 = 1。記号・空白は 0。
+static int substantive(const string& s){
+    int n=0;
+    for(size_t i=0;i<s.size();){
+        unsigned char c=(unsigned char)s[i];
+        int len=(c<0x80)?1:((c&0xE0)==0xC0?2:((c&0xF0)==0xE0?3:4));
+        if(c<0x80){ if((c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')) n++; }
+        else n++;
+        i+=(size_t)len;
+    }
+    return n;
+}
+
+// 品質しきい値: 実質文字 80 未満、または異なり文字 20 未満 (雛形・同じ語の
+// 繰り返し) は文脈として落とす。
+static bool context_ok(const string& s,int* subst_out,int* distinct_out){
+    int subst=0;
+    bool seen[256]={false};
+    int distinct=0;
+    for(size_t i=0;i<s.size();){
+        unsigned char c=(unsigned char)s[i];
+        int len=(c<0x80)?1:((c&0xE0)==0xC0?2:((c&0xF0)==0xE0?3:4));
+        if(!seen[c]){seen[c]=true;distinct++;}
+        if(c<0x80){
+            if((c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')) subst++;
+        }else subst++;
+        i+=(size_t)len;
+    }
+    if(subst_out) *subst_out=subst;
+    if(distinct_out) *distinct_out=distinct;
+    return subst>=80&&distinct>=20;
+}
+
+// HTML ソース向けの boilerplate 剥き (v2 から): 改行ごとに分け、実質文字が
+// 20 未満の行 (nav 装飾・見出しの断片・空行) を捨てる。DOM 解釈ではなく
+// 行単位のデータフィルタで、サイト構造には依存しない。
+static string strip_boilerplate(string h){
+    string text=strip_html(h);
+    string out;
+    size_t p=0;
+    while(p<text.size()){
+        size_t e=text.find('\n',p); if(e==string::npos) e=text.size();
+        string line=text.substr(p,e-p); p=e+1;
+        string t; bool sp=false;
+        for(char c:line){
+            if(c==' '||c=='\t'||c=='\r'){ sp=true; continue; }
+            if(sp&&t.size()) t+=' ';
+            sp=false; t+=c;
+        }
+        if(substantive(t)<20) continue;
+        // JS や JSON の断片の行は本文ではない (nav と同じく捨てる)
+        if(t.find("function(")!=string::npos||t.find("window.")!=string::npos
+           ||t.find("});")!=string::npos) continue;
+        // JSON/JS 設定行 (RLSTATE={...} など): かなを 1 字も含まず { を
+        // 含む行は散文ではない。日本語 corpus 前提のデータフィルタ
+        { int kana=0;
+          for(size_t i=0;i<t.size();){
+              int l=(unsigned char)t[i]<0x80?1:((t[i]&0x20)?3:2);
+              if(l==3&&t.compare(i,3,"ぁ")>=0&&t.compare(i,3,"ん")<=0) kana++;
+              i+=(size_t)l; }
+          if(kana==0&&t.find('{')!=string::npos) continue; }
+        out+=t+"\n";
+    }
+    return out;
+}
+
+// ---- 文脈エンジンのログ ----
+// 書き込みの整形 (単位・文末・4 列の形) は logfmt.hpp の log_fact が担う。
+// **うまくいったことは書かない**。必要な情報が手に入らなかったとき
+// (取得失敗・語が本文になし・検索源が壊れている) だけがログになる。
+// 読むのは logscan (ログ分析エンジン)。findings が次の queries.tsv に
+// 繋がる。
+
+// 子プロセスを 1 回実行して出力を取る (DNS の dig だけが通る経路)。
+static string exec(const string& cmd){
+    string out; FILE* f=popen(cmd.c_str(),"r");
+    if(!f) return out;
+    char buf[8192]; size_t n;
+    while((n=fread(buf,1,sizeof(buf),f))>0) out.append(buf,n);
+    pclose(f);
+    return out;
+}
+
+// ---- 自前のブラウザ取得部品 (browser.mm) ----
+// Safari / WebKit は使わない。Foundation の NSURLSession を直接叩く
+// HTTP クライアントで、ブラウザと同じ UA / Accept / Accept-Language で
+// 話し、リダイレクトの最終到達先と回数を返す。
+extern "C" char* nb_fetch(const char* url, char* effective, size_t effsz,
+                          int* nredir, size_t* outlen);
+extern "C" char* nb_fetch_cookie(const char* url, const char* cookie,
+                                 char* effective, size_t effsz,
+                                 int* nredir, size_t* outlen);
+
+// cookie.tsv (<host>\t<cookie>) を 1 回読む。ログインが必要なサイトだけ
+// Cookie を付ける (minigoogle が Brave のセッションをそのまま使う形)。
+// このファイルが無ければ今までどおり素で取る — 経路は増えない。
+static std::map<string,string> g_cookies;
+static bool g_cookies_loaded=false;
+static const string cookie_for(const string& url){
+    if(!g_cookies_loaded){
+        g_cookies_loaded=true;
+        FILE* f=fopen("cookie.tsv","rb");
+        if(f){ char l[16384];
+            while(fgets(l,sizeof(l),f)){
+                string s(l);
+                while(!s.empty()&&(s.back()=='\n'||s.back()=='\r')) s.pop_back();
+                size_t t=s.find('\t'); if(t==string::npos) continue;
+                g_cookies[s.substr(0,t)]=s.substr(t+1);
+            } fclose(f); }
+    }
+    // host 部分だけ切り出して照合 (scheme は見ない)
+    size_t b=url.find("://"); string rest=(b==string::npos)?url:url.substr(b+3);
+    size_t e=rest.find('/'); string host=(e==string::npos)?rest:rest.substr(0,e);
+    auto it=g_cookies.find(host);
+    if(it!=g_cookies.end()) return it->second;
+    // 後方一致 (サブドメイン): codewars.com が www.codewars.com に効く形
+    for(const auto& kv:g_cookies)
+        if(host.size()>kv.first.size()&&
+           host.compare(host.size()-kv.first.size(),kv.first.size(),kv.first)==0&&
+           host[host.size()-kv.first.size()-1]=='.') return kv.second;
+    return "";
+}
+
+// URL を 1 枚取る (150KB 打ち切りは nb_fetch 側)。失敗は空文字。
+static string http_get(const string& url){
+    size_t n=0;
+    const string ck=cookie_for(url);
+    char* p=ck.empty()?nb_fetch(url.c_str(),nullptr,0,nullptr,&n)
+                      :nb_fetch_cookie(url.c_str(),ck.c_str(),nullptr,0,nullptr,&n);
+    if(!p) return "";
+    string out(p,n);
+    free(p);
+    return out;
+}
+
+// ---- 並列取得 ----
+// nb_fetch は 1 呼び出しごとに独立した NSURLSession を作る同期関数なので、
+// std::async (std::launch::async) で並べるだけ並列になる (Qiita「C++で簡単
+// 非同期処理」の future パターン)。**順番は保つ** (結果は引数の並びのまま)。
+// 同時数は cap (既定 4)。検索源でもクロールでも同じ 2 つの経路だけを使う。
+template<class F>
+static vector<string> parallel_fetch(const vector<string>& urls,F get,int cap=4);
+static string fetch_html_url(const string& url);   // 通信先の記録つき (前方宣言)
+
+// URL を取る。**ブラウザで直接開いたのと同じ設定**で話す (nb_fetch 内)。
+// 通信先の記録つき: 最終到達先と回数を redirects.tsv に残す。サーバーが
+// どこに導いたかが後から検査できる。
+static string fetch_html(const string& url,string* effective,int* nredir){
+    char eff[2048]; int nr=0; size_t n=0;
+    const string ck=cookie_for(url);
+    char* p=ck.empty()?nb_fetch(url.c_str(),eff,sizeof(eff),&nr,&n)
+                      :nb_fetch_cookie(url.c_str(),ck.c_str(),eff,sizeof(eff),&nr,&n);
+    FILE* rf=fopen("redirects.tsv","ab");
+    if(rf){ std::fprintf(rf,"%s\t%s\t%d\n",url.c_str(),p?eff:url.c_str(),nr);
+            fclose(rf); }
+    if(effective) *effective=p?eff:url;
+    if(nredir) *nredir=nr;
+    if(!p) return "";
+    string out(p,n);
+    free(p);
+    return out;
+}
+
+// トークン化 (転置索引の共通部品): ASCII の語 (小文字化) と、
+// 日本語 (かな/漢字などマルチバイト連なり) の 2 グラム。query と
+// ページ本文の両方に同じ関数を使う。
+static std::map<string,int> tokenize(const string& text){
+    std::map<string,int> tf;
+    string word;            // ASCII 語 (小文字化)
+    string mb;              // マルチバイトの連なり
+    auto flush_word=[&]{ if(!word.empty()){ tf[word]++; word.clear(); } };
+    auto flush_mb=[&]{
+        if(mb.empty()) return;
+        // 日本語の 2 グラム (1 字で終わる連なりは 1 グラム)
+        for(size_t i=0;i<mb.size();){
+            int l1=(unsigned char)mb[i]<0x80?1:((mb[i]&0x20)?3:2);
+            if(i+l1*2<=mb.size()){
+                int l2=(unsigned char)mb[i+l1]<0x80?1:((mb[i+l1]&0x20)?3:2);
+                tf[mb.substr(i,l1+l2)]++;
+                i+=(size_t)l1;
+            }else{ tf[mb.substr(i)]++; i+=(size_t)l1; }
+        }
+        mb.clear();
+    };
+    for(size_t i=0;i<text.size();){
+        unsigned char c=(unsigned char)text[i];
+        if((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'){ flush_mb(); word+=(char)(c>='A'&&c<='Z'?c+32:c); i++; }
+        else if(c>='A'&&c<='Z'){ flush_mb(); word+=(char)(c+32); i++; }
+        else if(c>=0x80){ flush_word(); int len=(c&0x20)?3:2; mb+=text.substr(i,(size_t)len); i+=(size_t)len; }
+        else { flush_word(); flush_mb(); i++; }
+    }
+    flush_word(); flush_mb();
+    return tf;
+}
+
+// JS が async で受け取る先の抽出 (v5): ページは fetch() や
+// XMLHttpRequest.open() で他のページ / API を非同期に受け取ることがある。
+// JS を実行しない代わりに、ソース中の通信先らしき文字列を静的に拾い、
+// **js_async.tsv (出元URL \t 通信先)** にデータとして保存する。
+// 同じホストの http(s) のものは戻り値として返し、クロール候補に足す。
+static string to_abs(const string& u,const string& base_url){
+    if(u.compare(0,4,"http")==0) return u;
+    if(!u.empty()&&u[0]=='/')
+        return base_url.substr(0,base_url.find('/',8))+u;
+    return "";
+}
+static vector<string> extract_async(const string& html,const string& base_url){
+    vector<string> out;
+    static std::set<string> logged;   // 同じ (出元, 通信先) は 1 回だけ記録
+    static const char* keys[]={"fetch(",".open(","url:","endpoint","action=\"","src=\""};
+    for(const char* k:keys){
+        size_t p=0;
+        while((p=html.find(k,p))!=string::npos){
+            p+=strlen(k);
+            // 直近の引用符で囲まれた文字列を拾う (40 文字以内に開始がある)
+            size_t q=html.find_first_of("\"'",p);
+            if(q==string::npos||q-p>40) continue;
+            char qc=html[q];
+            size_t e=q+1;
+            while(e<html.size()){
+                if(html[e]=='\\'){ e+=2; continue; }
+                if(html[e]==qc) break;
+                e++;
+            }
+            string s=html.substr(q+1,e-q-1);
+            p=e+1;
+            if(s.size()<4||s.size()>300) continue;
+            if(s.find(' ')!=string::npos) continue;
+            if(s.compare(0,4,"http")!=0&&s[0]!='/') continue;
+            if(s.find("w3.org")!=string::npos) continue;   // XML 名前空間を除く
+            string abs=to_abs(s,base_url);
+            if(abs.empty()) continue;
+            bool dup=false;
+            for(const auto& o:out) if(o==abs){ dup=true; break; }
+            if(!dup){
+                out.push_back(abs);
+                if(logged.insert(base_url+"\t"+abs).second){
+                    FILE* jf=fopen("js_async.tsv","ab");
+                    if(jf){ std::fprintf(jf,"%s\t%s\n",base_url.c_str(),abs.c_str()); fclose(jf); }
+                }
+            }
+        }
+    }
+    return out;
+}
+
+// ページ内のリンク抽出: href="..." を素取りし、絶対 URL に整える。
+// **外部リンクも返す** — 内部リンクを持たないページ (記事ページなど) でも、
+// リンク先を 1 ホップ先の候補にできる。クロールは深さ 1・最大 6 ページの
+// まま (robots 配慮は v4 から変えない)。
+static vector<string> extract_links(const string& html){
+    vector<string> out;
+    size_t p=0;
+    while((p=html.find("href=\"",p))!=string::npos){
+        p+=6;
+        size_t e=html.find('"',p);
+        if(e==string::npos) break;
+        string u=html.substr(p,e-p);
+        p=e+1;
+        if(u.compare(0,4,"http")!=0) continue;   // 相対・断片・mailto などはスキップ
+        if(u.find('#')!=string::npos) u=u.substr(0,u.find('#'));
+        out.push_back(u);
+        if(out.size()>=20) break;
+    }
+    return out;
+}
+
+// JSON の \uXXXX などを UTF-8 に戻す (opensearch の title はエスケープ
+// されたまま来るので、URL にも本文にも使う前に必ず通す)。
+static string json_unescape(const string& s){
+    string o;
+    for(size_t i=0;i<s.size();){
+        if(s[i]=='\\'&&i+1<s.size()){
+            char e=s[i+1];
+            if(e=='n'){ o+='\n'; i+=2; continue; }
+            if(e=='t'){ o+='\t'; i+=2; continue; }
+            if(e=='"'){ o+='"'; i+=2; continue; }
+            if(e=='\\'){ o+='\\'; i+=2; continue; }
+            if(e=='/'){ o+='/'; i+=2; continue; }
+            if(e=='u'&&i+5<s.size()){
+                unsigned cp=0; for(char h:s.substr(i+2,4)){
+                    cp<<=4;
+                    if(h>='0'&&h<='9') cp|=(unsigned)(h-'0');
+                    else if(h>='a'&&h<='f') cp|=(unsigned)(h-'a'+10);
+                    else if(h>='A'&&h<='F') cp|=(unsigned)(h-'A'+10);
+                }
+                if(cp<0x80) o+=(char)cp;
+                else if(cp<0x800){ o+=(char)(0xC0|(cp>>6)); o+=(char)(0x80|(cp&0x3F)); }
+                else { o+=(char)(0xE0|(cp>>12)); o+=(char)(0x80|((cp>>6)&0x3F)); o+=(char)(0x80|(cp&0x3F)); }
+                i+=6; continue;
+            }
+            o+=s[i]; i++; continue;
+        }
+        o+=s[i]; i++;
+    }
+    return o;
+}
+
+// ---- 検索源の能動的な追加 (データで足す) ----
+// search_sites.tsv: 1 行 = 名前 \t URLの形 (%s が語の位置) \t 判定。
+// 判定が空の行は probe_search が試しに打ち込んで判定する。検索源を
+// 増やすのは**この TSV に 1 行足すだけ**で、実行経路は増えない。
+struct SearchSite { string name, tmpl, verdict; };
+
+// 語を URL の形に当てはめる
+static string site_url(const string& tmpl,const string& term){
+    size_t p=tmpl.find("%s");
+    if(p==string::npos) return tmpl;
+    return tmpl.substr(0,p)+term+tmpl.substr(p+2);
+}
+
+// 1 サイトを試す: 語を打ち込んで応答が変わるかで「文字入力検索が
+// できるか」を機械的に判定する。ありそうもない語 (ノンス) と普通の語
+// で応答の大きさを比べ、違えば検索が効いている。
+static string probe_search(const SearchSite& s){
+    // 自前ブラウザ (browser.mm) で試す。語はそのまま当てる (URL に入る)
+    string a=http_get("https://"+site_url(s.tmpl,"日本"));
+    string b=http_get("https://"+site_url(s.tmpl,"zxqjkwvノンス"));
+    if(a.empty()) return "no:応答なし";
+    // 検索フォームの一般形: <input type=text|search>、<form>、
+    // button / submit (Enter 送信や CSS のボタンはどれもこの形に落ちる)
+    bool form=a.find("<form")!=string::npos
+        ||a.find("type=\"text\"")!=string::npos
+        ||a.find("type=\"search\"")!=string::npos
+        ||a.find("type=search")!=string::npos
+        ||a.find("submit")!=string::npos
+        ||a.find("<button")!=string::npos;
+    if(b.empty()||a!=b)
+        return string("ok:応答が語で変わる (")
+            +std::to_string(a.size())+" vs "+std::to_string(b.size())+")"
+            +(form?",フォームあり":",フォーム要素は見つからず(API型)");
+    return form?"no:フォームはあるが応答が語によらず同じ"
+               :"no:応答が語によらず同じ";
+}
+
+// ページ内の JS 検索の手がかり (api / search を含む URL) を**記録だけ**する。
+// 中身は取らない。js_search.tsv: 出元 \t 手がかり
+static void js_search_clues(const string& page,const string& src){
+    FILE* f=fopen("js_search.tsv","ab");
+    if(!f) return;
+    size_t sp=0;
+    for(int n=0;n<5;n++){
+        size_t p=page.find("api",sp);
+        if(p==string::npos) break;
+        size_t e=page.find('"',p); if(e==string::npos||e-p>200) { sp=p+3; continue; }
+        size_t b=page.rfind('"',p);
+        if(b!=string::npos&&b+1<p){
+            string u=page.substr(b+1,e-b-1);
+            if(u.size()<200&&u.size()>4){
+                std::fprintf(f,"%s\t%s\n",src.c_str(),u.c_str()); n++; }
+        }
+        sp=e;
+    }
+    fclose(f);
+}
+
+// 検索源の一覧を読み、判定のない行を試して TSV を更新する (--probe で再試行)
+// 語を URL の q= に当てるときのパーセントエンコード
+static string curl_escape(const string& s){
+    string o; char buf[8];
+    for(unsigned char c:s){
+        if((c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')
+           ||c=='-'||c=='_'||c=='.'||c=='~') o+=(char)c;
+        else { std::snprintf(buf,sizeof(buf),"%%%02X",c); o+=buf; }
+    }
+    return o;
+}
+// uddg= に入った結果 URL の復元
+static string url_unescape(const string& s){
+    string o;
+    for(size_t i=0;i<s.size();i++){
+        if(s[i]=='%'&&i+2<s.size()){
+            auto hx=[](char c)->int{
+                if(c>='0'&&c<='9') return c-'0';
+                if(c>='a'&&c<='f') return c-'a'+10;
+                if(c>='A'&&c<='F') return c-'A'+10;
+                return -1; };
+            int h=hx(s[i+1]),l=hx(s[i+2]);
+            if(h>=0&&l>=0){ o+=(char)((h<<4)|l); i+=2; continue; }
+        }
+        if(s[i]=='+') o+=' ';
+        else o+=s[i];
+    }
+    return o;
+}
+
+static vector<SearchSite> load_sites(bool reprobe){
+    vector<SearchSite> sites;
+    if(FILE* f=fopen("search_sites.tsv","rb")){
+        char line[4096];
+        while(fgets(line,sizeof(line),f)){
+            string l(line);
+            while(!l.empty()&&(l.back()=='\n'||l.back()=='\r')) l.pop_back();
+            if(l.empty()) continue;
+            size_t t1=l.find('\t'); if(t1==string::npos) continue;
+            SearchSite s; s.name=l.substr(0,t1);
+            size_t t2=l.find('\t',t1+1);
+            s.tmpl=(t2==string::npos)?l.substr(t1+1):l.substr(t1+1,t2-t1-1);
+            s.verdict=(t2==string::npos)?"":l.substr(t2+1);
+            sites.push_back(s);
+        }
+        fclose(f);
+    }
+    if(sites.empty()){   // 既定の 3 源 (データとして残るので消せる)
+        sites.push_back({"wikipedia","ja.wikipedia.org/w/api.php?action=opensearch&search=%s&limit=5&format=json",""});
+        sites.push_back({"ddg","html.duckduckgo.com/html/?q=%s",""});
+        sites.push_back({"bing","www.bing.com/search?format=rss&q=%s",""});
+    }
+    bool ch=false;
+    for(auto& s:sites){
+        if(reprobe||s.verdict.empty()){
+            // opensearch API 型は語を打ち込むフォームの判定と別軸なので
+            // probe せず ok とする (応答は常に JSON で形が同じになる)
+            if(!reprobe&&s.tmpl.find("opensearch")!=string::npos)
+                s.verdict="ok:opensearch API";
+            else s.verdict=probe_search(s);
+            ch=true;
+            std::printf("[検索源] %s → %s\n",s.name.c_str(),s.verdict.c_str());
+        }
+    }
+    if(ch){
+        FILE* f=fopen("search_sites.tsv","wb");
+        if(f){ for(const auto& s:sites)
+            std::fprintf(f,"%s\t%s\t%s\n",
+                s.name.c_str(),s.tmpl.c_str(),s.verdict.c_str());
+            fclose(f); }
+    }
+    return sites;
+}
+
+// Wikipedia のエントリページ (シード) を OpenSearch API で引く。
+// 検索エンジンではなく、語の前方一致で title を直接引く API。
+// なぜ選ばれたかは why に残す (context.tsv の選択理由列に入る)。
+static string wiki_seed(const string& term,string* why){
+    // 自前ブラウザ (browser.mm) で OpenSearch API を引く (curl はもう使わない)
+    string raw=http_get("https://ja.wikipedia.org/w/api.php"
+        "?action=opensearch&limit=5&format=json&search="
+        +curl_escape(term));
+    // opensearch の応答: ["語",["t1","t2",...],[...],[...]]
+    // 最初の文字列 (語のエコー) を読み飛ばし、次の配列 (title の並び) を素取り
+    vector<string> titles;
+    size_t p=raw.find("[\"");
+    if(p!=string::npos){
+        p+=1;
+        // 1 個目の文字列を飛ばす
+        if(p<raw.size()&&raw[p]=='"'){
+            size_t e=p+1;
+            while(e<raw.size()){
+                if(raw[e]=='\\'){ e+=2; continue; }
+                if(raw[e]=='"') break;
+                e++;
+            }
+            p=e+1;                               // 直後は ,  [ のはず
+        }
+        while(p<raw.size()&&raw[p]!=',') p++;    // 第 1 要素の残りをスキップ
+        while(p<raw.size()&&raw[p]!='[') p++;    // title 配列の開始 [
+        p++;
+        while(p<raw.size()&&titles.size()<6){
+            while(p<raw.size()&&(raw[p]==' '||raw[p]==',')) p++;
+            if(p>=raw.size()||raw[p]==']') break;
+            if(raw[p]!='"') break;
+            size_t e=p+1;
+            while(e<raw.size()){
+                if(raw[e]=='\\'){ e+=2; continue; }
+                if(raw[e]=='"') break;
+                e++;
+            }
+            titles.push_back(json_unescape(raw.substr(p+1,e-p-1)));
+            p=e+1;
+        }
+    }
+    if(titles.empty()){ if(why) *why="opensearch:候補0件"; return ""; }
+    // 語と共通文字が最も多い候補。語そのものと一致する候補は最優先
+    string best; int bestscore=-1;
+    for(const auto& t:titles){
+        int sc=0;
+        for(size_t i=0;i<term.size();){
+            unsigned char c=(unsigned char)term[i];
+            int len=(c<0x80)?1:((c&0xE0)==0xC0?2:((c&0xF0)==0xE0?3:4));
+            if(t.find(term.substr(i,(size_t)len))!=string::npos) sc++;
+            i+=(size_t)len;
+        }
+        if(t==term) sc+=100;
+        if(sc>bestscore){ bestscore=sc; best=t; }
+    }
+    if(best.empty()){ if(why) *why="opensearch:候補0件"; return ""; }
+    if(why) *why="opensearch:title="+best+",共通文字="+std::to_string(bestscore);
+    return "https://ja.wikipedia.org/wiki/"+best;
+}
+
+// 第 2 検索源: DuckDuckGo html 版。Wikipedia の候補が 0 件・失敗のときだけ
+// 使う (検索元を 1 つに依存しないため)。結果の URL を 1 つ取り、シードにする。
+// 取るのは**一般検索で見つかる公開ページの URL だけ** (robots 配慮は crawl 側)。
+// URL のパーセントエンコード (語を q= に当てる) と復元
+// ---- ミニ検索エンジンの 1 体 (語ごとに作る) ----
+struct Page {
+    string url, text;
+    std::map<string,int> tf;
+    int inbound=0;
+    vector<string> chains;   // 文ごとの鎖 (読む前の単語化。読むのは鎖で)
+};
+
+// 島対策 2 (低レベル): DNS 階層の名前からホストを列挙する。
+static vector<string> dns_walk(const string& seed_url,string* why);
+// frontier_back (クロール候補の追加) の前方宣言
+static void frontier_back(vector<string>& frontier,vector<Page>& pages,const string& l);
+// 残りの場所の保存 (frontier.tsv) とサイトタグ (site_tags.tsv) の前方宣言
+static vector<string> frontier_urls(const char* state);
+static void frontier_log(const string& url,const char* state,const string& term);
+static string site_host(const string& url);
+static std::map<string,std::set<string>> load_site_tags();
+static int tag_overlap(const std::map<string,std::set<string>>& tags,
+                       const string& host,const std::map<string,int>& qtf);
+// A レコードが引けた名前だけクロール候補にし、結果は dns_names.tsv に残す。
+// crawl でも直接 URL でも同じ経路を通す。
+static void dns_discover(const string& seed_url,vector<string>& frontier,
+                         vector<Page>& pages){
+    string dwhy;
+    // 所要の計測 (dns_walk と A レコード引きを分ける。遅いのが一番の問題なので)
+    auto dns_t0=std::chrono::steady_clock::now();
+    vector<string> dnames=dns_walk(seed_url,&dwhy);
+    long walk_ms=(long)std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now()-dns_t0).count();
+    auto a_t0=std::chrono::steady_clock::now();
+    FILE* df=fopen("dns_names.tsv","ab");
+    int dns_added=0;
+    for(const auto& nm:dnames){
+        if(dns_added>=4) break;
+        string ip=exec("dig +short +time=3 +tries=1 "+nm+" A");
+        size_t e=ip.find('\n'); if(e==string::npos) e=ip.size();
+        string first=ip.substr(0,e);
+        bool is_ip=!first.empty()&&first.find_first_not_of("0123456789.")==string::npos;
+        if(df) std::fprintf(df,"%s\t%s\t%s\n",nm.c_str(),
+            is_ip?first.c_str():"(Aなし)",dwhy.c_str());
+        if(!is_ip) continue;
+        frontier_back(frontier,pages,"https://"+nm+"/");
+        dns_added++;
+    }
+    if(df) fclose(df);
+    long a_ms=(long)std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now()-a_t0).count();
+    // 短いログ: DNS 段の所要 (打ち切りは dig 側の +time が担う)
+    std::fprintf(stderr,"[dns時間] %s dns_walk=%ldms A記録=%ldms (%s)\n",
+        seed_url.c_str(),walk_ms,a_ms,dwhy.c_str());
+    log_fact("webfetch","DNS の発見",
+        seed_url+" の DNS を調べるのに "+jp_ms(walk_ms)+"、A レコードの確認に "
+        +jp_ms(a_ms)+"掛かった");
+}
+
+// クロール: シードから深さ 1、最大 6 ページ。転置索引 (pages[].tf) と
+// リンク数 (inbound) を作る。Google の 1〜2 段に相当する部分。
+// frontier_back: 候補を 1 つ後ろに足す。既に走査したページへのリンクは
+// 被リンク (inbound) として数え、重複は足さない。
+static void frontier_back(vector<string>& frontier,vector<Page>& pages,const string& l){
+    for(auto& pg:pages) if(pg.url==l){ pg.inbound++; return; }
+    for(const auto& l2:frontier) if(l2==l) return;
+    if(frontier.size()+pages.size()<6) frontier.push_back(l);
+}
+
+// ---- DNS 階層からの低レベル発見 (リンクにも sitemap にもない名前) ----
+// 先行例は DNS プロトコル自体:
+//   1) AXFR (ゾーン転送): ゾーンの一次データを貰う正式手続き。
+//      拒否されるのが普通だが、許しているゾーンでは全ホスト名が取れる。
+//   2) NSEC ウォーキング: DNSSEC 署名ゾーンの NSEC レコードは
+//      「次に存在する名前」を持つので、それを順にたどるとゾーン内の
+//      全名を列挙できる (RFC 4034。NSEC3 ゾーンはハッシュで防ぐので効かない)。
+// 見つかった名前は dns_names.tsv に残し、A レコードが引けた名前だけを
+// クロール候補 (https://名前/) に足す。
+static vector<string> dns_walk(const string& seed_url,string* why){
+    // 同じゾーンを 1 回の実行で 2 度掘らない (語が変わってもゾーンは同じに
+    // なることが多い。dig の打ち切り待ちが一番の足かせなので結果は覚える)
+    static std::map<string,std::pair<vector<string>,string>> cache;
+    string host0=seed_url.substr(8,seed_url.find('/',8)-8);
+    size_t d10=host0.find('.');
+    size_t d20=(d10==string::npos)?string::npos:host0.find('.',d10+1);
+    string zone0=(d20==string::npos)?host0:host0.substr(d10+1);
+    auto hit=cache.find(zone0);
+    if(hit!=cache.end()){
+        if(why) *why=hit->second.second+" (覚えた結果)";
+        return hit->second.first;
+    }
+    vector<string> names;
+    // ゾーン: ホストから 1 ラベルだけ下げたもの (www.example.co.jp → example.co.jp)
+    string host=seed_url.substr(8,seed_url.find('/',8)-8);
+    size_t d1=host.find('.');
+    size_t d2=(d1==string::npos)?string::npos:host.find('.',d1+1);
+    string zone=(d2==string::npos)?host:host.substr(d1+1);
+    if(zone.find('.')==string::npos) return names;
+
+    // 1) AXFR を試す (拒否されやすいので、まず NS を引いて権威サーバーに当てる)
+    {
+        string ns=exec("dig +short +time=3 +tries=1 "+zone+" NS");
+        size_t e=ns.find('\n'); if(e==string::npos) e=ns.size();
+        string first_ns=ns.substr(0,e);
+        while(!first_ns.empty()&&(first_ns.back()=='.'||first_ns.back()=='\r')) first_ns.pop_back();
+        // **+short は付けない**: AXFR の完全形式は「名前 TTL IN 型 rdata」。
+        // +short だとオーナー名が省略されて名前の列挙にならない
+        string r = first_ns.empty()
+            ? exec("dig +time=5 +tries=1 "+zone+" AXFR")
+            : exec("dig +time=5 +tries=1 @"+first_ns+" "+zone+" AXFR");
+        std::set<string> uniq;
+        size_t p=0;
+        while(p<r.size()){
+            size_t e2=r.find('\n',p); if(e2==string::npos) e2=r.size();
+            string line=r.substr(p,e2-p); p=e2+1;
+            if(line.empty()||line[0]==';'||line[0]==' ') continue;   // ヘッダ・継続行
+            // dig 完全形式は列がタブ区切り。最初の空白類までが名前
+            size_t sp=line.find_first_of(" \t");
+            if(sp==string::npos) continue;
+            string nm=line.substr(0,sp);
+            while(!nm.empty()&&nm.back()=='.') nm.pop_back();
+            if(nm.empty()||nm.find(zone)==string::npos) continue;
+            if(uniq.insert(nm).second) names.push_back(nm);
+            if(names.size()>=16) break;
+        }
+    }
+    if(names.size()>1){
+        if(why) *why="dns:AXFR(ゾーン転送) "+std::to_string(names.size())+"名";
+        cache[zone0]={names,*why};
+        return names;
+    }
+
+    // 2) NSEC ウォーキング
+    names.clear();
+    string cur=zone;
+    std::set<string> seen;
+    for(int i=0;i<16;i++){
+        string r2=exec("dig +short +time=3 +tries=1 "+cur+" NSEC");
+        // +short の NSEC 応答: 「次の名前. A RRSIG NSEC ...」の 1 行目
+        size_t e=r2.find('\n'); if(e==string::npos) e=r2.size();
+        string line=r2.substr(0,e);
+        size_t sp=line.find(' ');
+        string nxt=(sp==string::npos)?line:line.substr(0,sp);
+        while(!nxt.empty()&&nxt.back()=='.') nxt.pop_back();
+        if(nxt.empty()||nxt.find(zone)==string::npos) break;
+        if(!seen.insert(nxt).second) break;      // 周回した
+        names.push_back(nxt);
+        cur=nxt;
+    }
+    if(why) *why=names.empty()
+        ?"dns:列挙できず (AXFR拒否, NSEC3または非署名)"
+        :"dns:NSECウォーキング "+std::to_string(names.size())+"名";
+    cache[zone0]={names,*why};
+    return names;
+}
+
+// sitemap の <loc> を素取りする (sitemap.xml / サイトマップ索引の両方)。
+// リンクで辿れない「島」のページは sitemap に自分で列挙されている —
+// これが Google 等の先行例 (sitemaps.org プロトコル) での島の見つけ方。
+static vector<string> sitemap_locs(const string& xml){
+    vector<string> out;
+    size_t p=0;
+    while((p=xml.find("<loc>",p))!=string::npos){
+        p+=5;
+        size_t e=xml.find("</loc>",p);
+        if(e==string::npos) break;
+        string u=xml.substr(p,e-p);
+        p=e;
+        if(u.compare(0,4,"http")==0) out.push_back(u);
+        if(out.size()>=12) break;
+    }
+    return out;
+}
+
+// 島対策: robots.txt の Sitemap: 行からサイトマップを取り、同じホストの
+// URL をクロール候補に足す。サイトマップ索引 (<sitemapindex>) なら
+// 子サイトマップを 1 段だけ展開する。上限は小さく保つ (robots 配慮)。
+static void add_sitemap_urls(const string& seed_url,vector<string>& frontier,
+                             const vector<Page>& pages){
+    string host=seed_url.substr(0,seed_url.find('/',8));
+    string robots=http_get(host+"/robots.txt");
+    int added=0;
+    size_t sp=0;
+    while(added<5&&(sp=robots.find("Sitemap:",sp))!=string::npos){
+        sp+=8;
+        while(sp<robots.size()&&robots[sp]==' ') sp++;
+        size_t e=robots.find('\n',sp); if(e==string::npos) e=robots.size();
+        string sm=robots.substr(sp,e-sp);
+        while(!sm.empty()&&(sm.back()=='\r'||sm.back()==' ')) sm.pop_back();
+        if(sm.empty()) continue;
+        string xml=http_get(sm);
+        if(xml.find("<sitemapindex")!=string::npos){
+            // 索引: 子サイトマップの 1 つ目だけ展開する
+            vector<string> subs=sitemap_locs(xml);
+            if(subs.empty()) continue;
+            xml=http_get(subs.front());
+        }
+        for(const auto& u:sitemap_locs(xml)){
+            if(added>=5) break;
+            if(u==seed_url) continue;
+            if(u.rfind(host,0)!=0) continue;      // 同じホストだけ
+            bool dup=false;
+            for(const auto& f:frontier) if(f==u){ dup=true; break; }
+            for(const auto& pg:pages) if(pg.url==u){ dup=true; break; }
+            if(!dup){ frontier.push_back(u); added++; }
+        }
+    }
+}
+
+// 複数ページの仕上げ (クロールが終わってから 1 回だけ):
+//   1. 同一内容のページ (URL の表記だけ違う: %-エンコードとデコード済み等)
+//      は 1 つに寄せる。これをしないと次の共通行判定で本文まで消える
+//   2. 複数ページに共通して現れる行は nav / boilerplate (サイト共通
+//      部品) なので捨てる。本文だけが残る (ページ固有の行だけを数える)
+static void finish_pages(vector<Page>& pages){
+    {
+        vector<Page> uniq;
+        for(const auto& pg:pages){
+            bool dup=false;
+            for(const auto& u:uniq) if(u.text==pg.text){ dup=true; break; }
+            if(!dup) uniq.push_back(pg);
+        }
+        pages=uniq;
+    }
+    std::map<string,int> lineseen;
+    for(auto& pg:pages){
+        // **読む前の単語化**: 本文の行 (文) を == 鎖に落としておく。
+        // 読む側は鎖同士を比べるだけで、全文を理解して待たない。
+        // 対偶 (同じ語の X と notX) が鎖の中で出た文だけ、後で ちゃんと読む
+        {
+            vector<string> chains; vector<string> deep;
+            size_t p=0;
+            while(p<pg.text.size()){
+                size_t e=pg.text.find('\n',p); if(e==string::npos) e=pg.text.size();
+                string l=pg.text.substr(p,e-p); p=e+1;
+                if(l.empty()) continue;
+                string c=chain_of(l);
+                if(c.empty()) continue;
+                chains.push_back(c);
+            }
+            string contra=chain_contrapositive(chains);
+            if(!contra.empty())
+                log_fact("webfetch","対偶",
+                    pg.url+" の鎖に同じ語の両面 (対偶: "+contra+") が出た。"
+                    "鎖だけでは決められないのでこのページだけ ちゃんと読む");
+            pg.chains=chains;
+        }
+        std::set<string> per;
+        size_t p=0;
+        while(p<pg.text.size()){
+            size_t e=pg.text.find('\n',p); if(e==string::npos) e=pg.text.size();
+            string l=pg.text.substr(p,e-p); p=e+1;
+            if(!l.empty()&&per.insert(l).second) lineseen[l]++;
+        }
+    }
+    for(auto& pg:pages){
+        string kept;
+        size_t p=0;
+        while(p<pg.text.size()){
+            size_t e=pg.text.find('\n',p); if(e==string::npos) e=pg.text.size();
+            string l=pg.text.substr(p,e-p); p=e+1;
+            if(lineseen[l]>=2) continue;
+            kept+=l+"\n";
+        }
+        pg.text=kept;
+        pg.tf=tokenize(pg.text);
+    }
+}
+
+// クロール: シードから深さ 1、最大 6 ページ。転置索引 (pages[].tf) と
+// リンク数 (inbound) を作る。Google の 1〜2 段に相当する部分。
+// **いいところだけ読む**: まずシード 1 枚だけ取って語が本文に載っていたら
+// そこで打ち切り — 島対策 (sitemap 取り・DNS 掘り) も残りのページも一切
+// やらない。載らなかったときだけ島対策を始め、語の載るページに当たった
+// 段階で残りは取らない (取ったぶんで順位づけする)。
+static vector<Page> crawl(const string& seed,const string& term,
+                          const std::set<string>& read_urls,bool scan,
+                          string seed_html=""){
+    vector<Page> pages;
+    std::set<string> seen=read_urls;   // 読み済みはどの語でも 2 度読まない
+    vector<string> frontier={seed};
+    // 前回打ち切った残りから読み進める (別の語の検索でも同じ。古いものが先)
+    for(const auto& u:frontier_urls("残"))
+        frontier_back(frontier,pages,u);
+    // 対偶の深読みが残っているページを先に読み直す (残 より先。決められ
+    // なかった判断を先に片付ける)
+    for(const auto& u:frontier_urls("深"))
+        frontier_back(frontier,pages,u);
+    // 島対策 (sitemap 取り・DNS 掘り) は**後回し**: シードに語が載らなかった
+    // ときだけ 1 回やる (島対策の通信は 3 通り以上あるので、不要ならゼロが速い)
+    bool probed=false;
+    auto probe=[&]{
+        if(probed) return;
+        probed=true;
+        // 島対策 1: リンクで辿れないページも sitemap 経由で候補に足す
+        add_sitemap_urls(seed,frontier,pages);
+        // 島対策 2 (低レベル): DNS 階層の名前からホストを列挙する
+        dns_discover(seed,frontier,pages);
+    };
+    // 打ち切ったときの残りを hex で足して保存する (読み済みは除く)
+    auto save_rest=[&]{
+        for(const auto& u:frontier)
+            if(!read_urls.count(u)) frontier_log(u,"残",term);
+    };
+    // **早い走査 (--scan)**: 島対策も残りのページも一切やらない (シード 1 枚)。
+    // フロントエンド部品 (リンク抽出・JS 手がかり・redirects.tsv 記録) も
+    // 飛ばす。文脈の理解は essay に任せ、ここは策定のための当たりだけ付ける
+    while(!frontier.empty()&&pages.size()<(scan?1:6)){
+        // **frontier を並列に読む**: 先頭 4 つを同時に取る (順番は保つ)。
+        // 1 枚ずつ順に待たないので、残り 6 ページも最大 2 往復で終わる
+        vector<string> batch;
+        while(batch.size()<(scan?1u:4u)&&!frontier.empty()){
+            string u=frontier.front(); frontier.erase(frontier.begin());
+            if(seen.count(u)) continue;
+            seen.insert(u);
+            batch.push_back(u);
+        }
+        if(batch.empty()) continue;
+        // 早い走査では軽い取得 (redirects.tsv への記録も飛ばす)。
+        // シードの HTML を既に持っている (直打ちで取った) なら取得しない
+        vector<string> htmls;
+        if(!seed_html.empty()){
+            htmls.assign(batch.size(),"");
+            htmls[0]=seed_html;
+            seed_html.clear();
+        }else htmls=scan?parallel_fetch(batch,http_get)
+                        :parallel_fetch(batch,fetch_html_url);
+        for(size_t bi=0;bi<batch.size();bi++){
+            const string& url=batch[bi];
+            const string& html=htmls[bi];
+            // 読んだことを 1 行足す (失敗も読んだ — 何度も取りに行かないため)
+            if(!read_urls.count(url)) frontier_log(url,"読",term);
+            if(html.size()<200) continue;
+            Page pg; pg.url=url;
+            pg.text=strip_boilerplate(html);
+            if(pg.text.empty()) continue;
+            pg.tf=tokenize(pg.text);
+            // リンク: 1 ホップ先の候補 (上限 20)。**内部リンクを先に**並べ、
+            // 外部リンクは内部が尽きたときの残り枠でたどる。ライセンス文書や
+            // SNS への誘導リンクに流されないための順番づけ。
+            vector<string> links=scan?vector<string>():extract_links(html);
+            if(!scan){
+                // JS の非同期通信先は **記録だけ** (js_async.tsv)。中身を取りに行く
+                // かどうかは別の判断として扱う (現時点では取らない)
+                extract_async(html,url);
+                // JS 検索の API 手がかりも **記録だけ** (js_search.tsv)
+                js_search_clues(html,url);
+            }
+            string host=url.substr(0,url.find('/',8));
+            vector<string> internal_links, external_links;
+            for(const auto& l:links){
+                if(l.rfind(host,0)==0) internal_links.push_back(l);
+                else external_links.push_back(l);
+            }
+            for(const auto& l:internal_links) frontier_back(frontier,pages,l);
+            for(const auto& l:external_links) frontier_back(frontier,pages,l);
+            // ヒット判定も鎖で: 検索語の鎖と文の鎖の重なり >= 4 で読めた
+            // (対偶が出たページは ちゃんと読む = 例外なく本文判定も通す)
+            bool hit=false;
+            {
+                string tc=chain_of(term);
+                int need=tc.empty()?0:(std::min)(4,(int)chain_split(tc).size());
+                int hits=0; string contra;
+                for(const auto& c:pg.chains){
+                    int ov=chain_overlap(tc,c);
+                    if(ov>hits) hits=ov;
+                }
+                if(hits<need){
+                    // 鎖で足りないとき、対偶があれば ちゃんと読む。ただし
+                    // 同巡では読まない (予算を掛けない)。**深状態**で次の巡に
+                    // 回す (frontier.tsv の状態=深。次の巡の最初に読み直す)
+                    contra=chain_contrapositive(pg.chains);
+                    if(contra.empty()) goto no_hit;
+                    frontier_log(pg.url,"深",term);
+                    log_fact("webfetch","対偶を次の巡に回す",
+                        term+" の鎖では足りないが対偶 ("+contra+") が出た。"
+                        "同巡では読まず、次の巡で全文を読み直す ("+pg.url+")");
+                }
+                hit=true;
+                no_hit:;
+            }
+            pages.push_back(pg);
+            // **いい所に当たった**: 語が本文に載るページを取ったら、残りの
+            // ページは読まない (読ませない)。残りの場所は hex で足して保存し、
+            // 次の巡 (別の語でも) そこから読み進める。シードで載ったときは
+            // 島対策もやらない
+            if(hit){ save_rest(); finish_pages(pages); return pages; }
+        }
+        probe();
+    }
+    save_rest();
+    finish_pages(pages);
+    return pages;
+}
+
+// ランキング: BM25 風。score = Σ (tf × IDF) + 2×被リンク + 5×サイトタグ。
+// IDF = log(総ページ数 / df)。珍しい語でヒットするほど重い (IDF 大)。
+// サイトタグ: そのホストが文脈を提供できた語 (site_tags.tsv) が、語と
+// トークンで重なるほど盛る — 実績のあるサイトが勝つ。
+static int rank_pages(const vector<Page>& pages,const string& term,
+                      const std::map<string,std::set<string>>& tags,
+                      const Page** best_out,string* why){
+    auto qtf=tokenize(term);
+    if(pages.empty()||qtf.empty()) return 0;
+    int N=(int)pages.size();
+    const Page* best=nullptr; double bestscore=-1;
+    int hit_terms=0;
+    for(const auto& kv:qtf){
+        int df=0;
+        for(const auto& pg:pages) if(pg.tf.count(kv.first)) df++;
+        if(df==0) continue;
+        hit_terms++;
+        double idf=std::log((double)N/(double)df)+1.0;
+        for(const auto& pg:pages){
+            auto it=pg.tf.find(kv.first);
+            if(it==pg.tf.end()) continue;
+            double tf=(double)it->second;
+            double score=std::min(tf*idf,40.0);          // 飽和 (BM25 の k1 風)
+            score+=2.0*pg.inbound;                        // 被リンク (PageRank 代用)
+            score+=5.0*tag_overlap(tags,site_host(pg.url),qtf);   // サイトの実績タグ
+            if(score>bestscore){ bestscore=score; best=&pg; }
+        }
+    }
+    if(best&&why){
+        int inbound=best->inbound;
+        int tg=tag_overlap(tags,site_host(best->url),qtf);
+        *why="minigoogle:語ヒット="+std::to_string(hit_terms)+"/"
+            +std::to_string((int)qtf.size())+",被リンク="+std::to_string(inbound)
+            +",サイトタグ="+std::to_string(tg)
+            +",走査="+std::to_string(N)+"ページ,score="+std::to_string((int)bestscore);
+    }
+    if(best) *best_out=best;
+    return hit_terms;
+}
+
+// TSV の 1 列に入るよう、TAB/改行/CR をエスケープする
+static string tsv_escape(const string& s){
+    string o;
+    for(char c:s){
+        if(c=='\n'){ o+="\\n"; continue; }
+        if(c=='\r'){ continue; }
+        if(c=='\t'){ o+="\\t"; continue; }
+        o+=c;
+    }
+    return o;
+}
+
+// ---- 残りの場所の保存 (データで足す) ----
+// frontier.tsv: 1 行 3 列: hex(url) \t 状態 \t 語
+//   状態=読 : 読んだ。**どの語の検索でも 2 度読まない** (巡防止)
+//   状態=残 : いい所に当たって打ち切ったとき、まだ読んでいない残り。
+//             次の巡 (別の語でも) ここから読み進める
+// URL は **hex で足す** (TAB・改行・空白を含む URL でも行が壊れない)
+// hex は hexio.hpp (共通部品。ここ 1 か所だけ)
+// 状態の行を 1 行足す (追加だけ。消さないので後から検査できる)
+static void frontier_log(const string& url,const char* state,const string& term){
+    std::lock_guard<std::mutex> lk(io_mu);
+    if(FILE* f=fopen("frontier.tsv","ab")){
+        std::fprintf(f,"%s\t%s\t%s\n",hex_encode(url).c_str(),state,term.c_str());
+        fclose(f);
+    }
+}
+// 状態の行を読む (状態で絞る)。hex の行は URL に戻す
+static vector<string> frontier_urls(const char* state){
+    vector<string> out;
+    if(FILE* f=fopen("frontier.tsv","rb")){
+        char line[8192];
+        while(fgets(line,sizeof(line),f)){
+            string l(line);
+            while(!l.empty()&&(l.back()=='\n'||l.back()=='\r')) l.pop_back();
+            size_t t1=l.find('\t'); if(t1==string::npos) continue;
+            size_t t2=l.find('\t',t1+1);
+            string st=(t2==string::npos)?l.substr(t1+1):l.substr(t1+1,t2-t1-1);
+            if(st!=state) continue;
+            string u=hex_decode(l.substr(0,t1));
+            if(!u.empty()) out.push_back(u);
+        }
+        fclose(f);
+    }
+    return out;
+}
+
+// ---- 並列取得 (本体。fetch_html の定義の後におく) ----
+template<class F>
+static vector<string> parallel_fetch(const vector<string>& urls,F get,int cap){
+    vector<string> out(urls.size());
+    for(size_t i=0;i<urls.size();i+=(size_t)cap){
+        vector<std::future<string>> fs;
+        for(size_t j=i;j<urls.size()&&j<i+(size_t)cap;j++)
+            fs.push_back(std::async(std::launch::async,get,urls[j]));
+        for(size_t j=0;j<fs.size();j++) out[i+j]=fs[j].get();
+    }
+    return out;
+}
+static string fetch_html_url(const string& url){   // 通信先の記録つき
+    return fetch_html(url,nullptr,nullptr);
+}
+
+// ---- 読むサイトのタグ (データで足す) ----
+// site_tags.tsv: 1 行 3 列: ホスト \t タグ種 \t 値
+//   タグ種=語 : そのサイトが文脈を提供できた語。**取れた実績がタグになる**
+// 順位づけのとき、語のトークンとタグの語が重なるホストのページを盛る。
+// 検索源をどこに依存するかをデータから決められる (タグが付いたサイトが
+// 実際に効いていた証拠。行は追加だけ、消しても実行経路は残る)
+static string site_host(const string& url){
+    if(url.compare(0,4,"http")!=0) return "";
+    return url.substr(0,url.find('/',8));
+}
+static std::map<string,std::set<string>> load_site_tags(){
+    std::map<string,std::set<string>> out;
+    if(FILE* f=fopen("site_tags.tsv","rb")){
+        char line[8192];
+        while(fgets(line,sizeof(line),f)){
+            string l(line);
+            while(!l.empty()&&(l.back()=='\n'||l.back()=='\r')) l.pop_back();
+            size_t t1=l.find('\t'); if(t1==string::npos) continue;
+            size_t t2=l.find('\t',t1+1); if(t2==string::npos) continue;
+            size_t t3=l.find('\t',t2+1); if(t3==string::npos) continue;
+            if(hex_maybe(l.substr(t2+1,t3-t2-1))!="語") continue;
+            out[hex_maybe(l.substr(0,t1))].insert(hex_maybe(l.substr(t3+1)));
+        }
+        fclose(f);
+    }
+    return out;
+}
+// サイトに語のタグを 1 行足す (同じ (ホスト, 語) は 1 回だけ)
+static void tag_site(std::map<string,std::set<string>>& tags,
+                     const string& host,const string& term){
+    std::lock_guard<std::mutex> lk(io_mu);
+    if(host.empty()||term.empty()) return;
+    auto& s=tags[host];
+    if(!s.insert(term).second) return;
+    if(FILE* f=fopen("site_tags.tsv","ab")){
+        std::fprintf(f,"%s\t%s\t%s\n",hex_encode(host).c_str(),
+            hex_encode("語").c_str(),hex_encode(term).c_str());
+        fclose(f);
+    }
+}
+// ホストのタグのうち、語とトークンが重なるものの数 (順位づけの盛り分け)
+static int tag_overlap(const std::map<string,std::set<string>>& tags,
+                       const string& host,const std::map<string,int>& qtf){
+    auto it=tags.find(host);
+    if(it==tags.end()) return 0;
+    int n=0;
+    for(const auto& t:it->second)
+        for(const auto& kv:tokenize(t))
+            if(qtf.count(kv.first)){ n++; break; }
+    return n;
+}
+
+// ---- reference サイトのリスト (データで足す) ----
+// reference_sites.tsv: 1 行 3 列: 名前 \t URLの形 (%s) \t タグ。
+// コード用に適した reference をまとめたもの (REFERENCE.md が読み物)。
+// 検索源に**追加で**入り、判定は ok 扱い (probe しない)。並列に走るので
+// 追加しても遅くならない。取れたときはホストに reference タグも付ける。
+static vector<SearchSite> load_reference_sites(
+        std::map<string,string>* ref_tag_by_host){
+    vector<SearchSite> out;
+    if(FILE* f=fopen("reference_sites.tsv","rb")){
+        char line[8192];
+        while(fgets(line,sizeof(line),f)){
+            string l(line);
+            while(!l.empty()&&(l.back()=='\n'||l.back()=='\r')) l.pop_back();
+            if(l.empty()||l[0]=='#') continue;
+            size_t t1=l.find('\t'); if(t1==string::npos) continue;
+            size_t t2=l.find('\t',t1+1); if(t2==string::npos) continue;
+            SearchSite s;
+            s.name=l.substr(0,t1);
+            s.tmpl=l.substr(t1+1,t2-t1-1);
+            s.verdict="ok:reference ("+l.substr(t2+1)+")";
+            out.push_back(s);
+            if(ref_tag_by_host){
+                // site: フィルタで狙う**本文のホスト**をタグの相手にする
+                // (検索は DDG 経路でも、クロールが辿り着く本文のホストには
+                // そのドメインのタグしか付かないようにする)
+                size_t sp=s.tmpl.find("site%3A");
+                if(sp!=string::npos){
+                    size_t b=sp+6,e=b;
+                    while(e<s.tmpl.size()&&s.tmpl[e]!='%'&&s.tmpl[e]!='+') e++;
+                    if(e>b) (*ref_tag_by_host)[s.tmpl.substr(b,e-b)]
+                                =l.substr(t2+1);
+                }
+            }
+        }
+        fclose(f);
+    }
+    return out;
+}
+// サイトに reference タグを 1 行足す (同じ (ホスト, タグ) は 1 回だけ)
+static void tag_site_ref(const string& host,const string& tag){
+    std::lock_guard<std::mutex> lk(io_mu);
+    if(host.empty()||tag.empty()) return;
+    // 読んで既に同じ行があれば足さない (行は追加だけ、消しても経路は残る)
+    if(FILE* f=fopen("site_tags.tsv","rb")){
+        char line[8192];
+        bool have=false;
+        while(fgets(line,sizeof(line),f)){
+            string l(line);
+            while(!l.empty()&&(l.back()=='\n'||l.back()=='\r')) l.pop_back();
+            size_t t1=l.find('\t'); size_t t2=t1==string::npos?string::npos:l.find('\t',t1+1);
+            if(t2==string::npos) continue;
+            if(hex_maybe(l.substr(0,t1))==host
+               &&hex_maybe(l.substr(t1+1,t2-t1-1))=="reference"
+               &&hex_maybe(l.substr(t2+1))==tag){ have=true; break; }
+        }
+        fclose(f);
+        if(have) return;
+    }
+    if(FILE* f=fopen("site_tags.tsv","ab")){
+        std::fprintf(f,"%s\t%s\t%s\n",hex_encode(host).c_str(),
+            hex_encode("reference").c_str(),hex_encode(tag).c_str());
+        fclose(f);
+    }
+}
+
+// ---- 鎖の永続化 (chains.tsv) と鎖へのタグ (chain_tags.tsv) ----
+// chains.tsv: 1 行 3 列: hex(語) \t hex(鎖) \t hex(出典URL)
+//   読む側 (essay/think) は全文でなくこの鎖を読む (読む前の単語化)
+// chain_tags.tsv: 1 行 3 列: hex(鎖) \t hex(タグ種) \t hex(値)
+//   タグ種=文 : 鎖の種類 (not を含む鎖は「否定」。対偶の深読み対象)
+//   タグ種=語 : その鎖の文脈を提供できた語 (取れた実績がタグ。語タグは
+//               文脈として採用したページの鎖にだけ付ける)
+static void chains_log(const string& term,const vector<Page>& pages,
+                       const string& best_url){
+    std::lock_guard<std::mutex> lk(io_mu);
+    FILE* cf=fopen("chains.tsv","ab");
+    FILE* tf2=fopen("chain_tags.tsv","ab");
+    FILE* kf=fopen("connections.tsv","ab");   // 意味のつながり (隣接語ペア)
+    if(cf) for(const auto& pg:pages)
+        for(const auto& c:pg.chains){
+            std::fprintf(cf,"%s\t%s\t%s\n",hex_encode(term).c_str(),
+                hex_encode(c).c_str(),hex_encode(pg.url).c_str());
+            // 意味のつながり: 鎖の隣接語をペアで 1 行 (essay が全文を読まずに
+            // この表から組む。テキトー読み込ませ — 速い方の道)
+            if(kf){
+                vector<string> toks=chain_split(c);
+                for(size_t i=0;i+1<toks.size();i++)
+                    std::fprintf(kf,"%s\t%s\t%s\n",hex_encode(toks[i]).c_str(),
+                        hex_encode(toks[i+1]).c_str(),hex_encode(term).c_str());
+            }
+            if(tf2){
+                const char* val=(c.find("not")!=string::npos)?"否定":"定義";
+                std::fprintf(tf2,"%s\t%s\t%s\n",hex_encode(c).c_str(),
+                    hex_encode("文").c_str(),hex_encode(string(val)).c_str());
+                // 語タグ: 文脈として採用したページの鎖にだけ付ける
+                if(pg.url==best_url)
+                    std::fprintf(tf2,"%s\t%s\t%s\n",hex_encode(c).c_str(),
+                        hex_encode("語").c_str(),hex_encode(term).c_str());
+            }
+        }
+    if(cf) fclose(cf);
+    if(tf2) fclose(tf2);
+    if(kf) fclose(kf);
+}
+
+int main(int argc,char** argv){
+    // --scan: 早い走査 (シード 1 枚だけ。フロントエンド部品をスキップする)
+    bool scan=false;
+    for(int i=1;i<argc;i++)
+        if(std::string(argv[i])=="--scan") scan=true;
+    // queries.tsv: 1 行 = 1 語 (任意で 2 列目に URL)
+    vector<std::pair<string,string>> queries;
+    { FILE* f=fopen("queries.tsv","rb");
+      if(!f){ std::printf("queries.tsv がない (1 行 1 語で書いてください)\n"); return 1; }
+      char line[4096];
+      while(fgets(line,sizeof(line),f)){
+          string l(line);
+          while(!l.empty()&&(l.back()=='\n'||l.back()=='\r')) l.pop_back();
+          if(l.empty()) continue;
+          size_t t=l.find('\t');
+          if(t==string::npos) queries.push_back({hex_maybe(l),""});
+          else queries.push_back({hex_maybe(l.substr(0,t)),hex_maybe(l.substr(t+1))});
+      }
+      fclose(f); }
+    if(queries.empty()){ std::printf("queries.tsv が空\n"); return 1; }
+
+    // then/now: context.tsv に同じ語の行があれば再取得しない
+    vector<string> have;
+    { FILE* f=fopen("context.tsv","rb");
+      if(f){ char line[4096];
+          while(fgets(line,sizeof(line),f)){
+              string l(line); size_t t=l.find('\t');
+              if(t!=string::npos) have.push_back(l.substr(0,t));
+          } fclose(f); } }
+    auto already=[&](const string& term){
+        for(const auto& h:have) if(h==term) return true; return false; };
+
+    // 読み済みの URL (どの語でも 2 度読まない — 巡防止) と、読んだサイトの
+    // タグ (取れた実績。順位づけの盛り分けに効く) は 1 度だけ読む
+    std::set<string> read_urls;
+    { vector<string> r=frontier_urls("読");
+      read_urls.insert(r.begin(),r.end()); }
+    std::map<string,std::set<string>> site_tags=load_site_tags();
+    // reference サイト (reference_sites.tsv) は検索源に追加で入る
+    std::map<string,string> ref_tag_by_host;
+
+    // 索引とリンクはデータとして残す (後から検査できる)
+    FILE* idxf=fopen("index.tsv","wb");
+    FILE* lnkf=fopen("links.tsv","wb");
+
+    FILE* of=fopen("context.tsv","ab");
+    if(!of){ std::printf("context.tsv を開けない\n"); return 1; }
+    int got=0,miss=0;
+    size_t processed=0;   // 処理し切った語の数 (残りは queries.tsv に残す)
+    // **巡の 1 巡を 3 秒以内に収める** ための時間予算 (アルゴリズムの策定は
+    // 早く、文脈の理解=深読みは時間が掛かってもよい — 策定に使う分だけ取る)。
+    // 予算を超えたら残りの語は queries.tsv に**残す** (次の巡に回る)。
+    // loop (駆動器) が残り予算を環境変数で渡す (killtime の掛け算を防ぐ)
+    long budget_ms=2000;
+    if(const char* b=std::getenv("WEBFETCH_BUDGET_MS")){
+        long v=atol(b); if(v>0) budget_ms=v;
+    }
+    auto run_t0=std::chrono::steady_clock::now();
+    auto budget_over=[&]{
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now()-run_t0).count()>=budget_ms; };
+    // 検索源の一覧は 1 回だけ読む (語ごとに読み直さない)
+    // 検索源の一覧は語ループの前 1 回だけ (並列に読ませない)
+    vector<SearchSite> sites=load_sites(false);
+    { for(auto& r:load_reference_sites(&ref_tag_by_host)) sites.push_back(r); }
+    auto process_word=[&](const std::pair<string,string>& q)->char{
+      // 戻り値: 0=文脈を追加, 1=失敗, 2=既存で飛ばす
+      {
+        if(already(q.first)){ std::printf("[既存] %s\n",q.first.c_str()); return 2; }
+
+        // 語ごとの所要 (厳密検証用): dns/検索/取得を合算して 1 行で出す
+        auto q_t0=std::chrono::steady_clock::now();
+
+        string ctx, src, why;
+        long search_ms=0,crawl_ms=0;   // 段ごとの所要 (検索段・取得段)
+        if(!q.second.empty()){
+            // 直接 URL が最優先 (queries.tsv の 2 列目)。
+            // DNS の発見も同じ経路で走らせ、結果は dns_names.tsv に残る
+            vector<string> dns_frontier; vector<Page> dns_pages;
+            dns_discover(q.second,dns_frontier,dns_pages);
+            string html=fetch_html(q.second,nullptr,nullptr);
+            ctx=strip_boilerplate(html);
+            src=q.second; why="direct:url";
+        }else{
+            // 検索源は search_sites.tsv の判定 ok の行を順に試す。
+            // 1 元が壊れても次の元で取れる (多源化)。一覧は 1 度だけ読む。
+            bool got_ctx=false;
+            int subst=0,dist=0;
+            // 語が本文にない最良候補は予備として取っておく (全源が
+            // 外れたときの落ち場)。ビットマップ画像のような**関連ページ**
+            // は派生語ではないので、まずは語の載る文脈を優先する。
+            string fb_ctx,fb_src,fb_why; int fb_subst=0;
+            // **検索源を並列に走らせる**: 判定 ok の検索エンジン型の結果
+            // ページを全部同時に取ってから順に試す。1 元ずつ順に待たないので、
+            // 壊れた元 (応答が遅い元) があっても最速の元の速度で進む。
+            // opensearch API 型は seed 引きが 1 回なのでそのまま直列でよい。
+            std::map<string,string> rh_by_site;
+            auto t_search0=std::chrono::steady_clock::now();
+            // 1 つの検索源を試す (取れたら true)。共通の本体はここ 1 か所
+            auto try_site=[&](const SearchSite& s)->bool{
+                why=s.name+":"+s.verdict;
+                string seed, seed_html;   // seed_html: 直打ちで既に取った HTML
+                if(s.tmpl.find("opensearch")!=string::npos){
+                    // **本文 URL 直打ちを先に**: 語がそのまま記事名なら
+                    // 1 通信で済む (opensearch 引き → 記事取得の 2 通信を 1 に)。
+                    // 直打ちの HTML に語が載っていたらその HTML を使う
+                    string direct="https://ja.wikipedia.org/wiki/";
+                    for(unsigned char c:q.first)
+                        direct+=(c==' ')?'_':(char)c;
+                    string dh=http_get(direct);
+                    if(dh.size()>20000&&dh.find(q.first)!=string::npos){
+                        seed=direct; seed_html=dh;
+                        why=s.name+":直打ち="+direct;
+                    }else{
+                        seed=wiki_seed(q.first,&why);
+                    }
+                }else{
+                    // 検索エンジン型: (並列に取った) 結果ページから、
+                    // 検索サイト自身ではない結果リンクを 1 つシードにする
+                    string rurl="https://"+site_url(s.tmpl,curl_escape(q.first));
+                    string rh=rh_by_site[s.name];
+                    js_search_clues(rh,rurl);
+                    // RSS 検索結果 (format=rss): bot 判定の html ページより
+                    // 確実で、行指向データそのもの。<item><link> を素取りする
+                    if(rh.compare(0,5,"<?xml")==0 && rh.find("<item>")!=string::npos){
+                        size_t p=0;
+                        while((p=rh.find("<link>",p))!=string::npos){
+                            p+=6;
+                            size_t e=rh.find("</link>",p); if(e==string::npos) break;
+                            string t=rh.substr(p,e-p); p=e;
+                            if(t.compare(0,4,"http")!=0) continue;
+                            size_t co=t.find(":80/"); if(co!=string::npos) t=t.substr(0,co)+t.substr(co+3);
+                            // 検索サイト自身のリンク (channel/image) は飛ばす
+                            if(t.find("bing.com")!=string::npos) continue;
+                            if(t.find(s.name)!=string::npos) continue;
+                            seed=t; why=s.name+":rss="+t; break;
+                        }
+                    } else if(rh.size()>500){
+                        string host=rurl.substr(0,rurl.find('/',8));
+                        // 1 巡目: リダイレクタ (uddg=) の結果リンクを優先。
+                        // 2 巡目: 検索サイト自身でない最初の http リンク。
+                        for(int pass=0;pass<2&&seed.empty();pass++){
+                            for(const auto& u:extract_links(rh)){
+                                string t=u;
+                                size_t uddg=t.find("uddg=");
+                                if(uddg!=string::npos){
+                                    t=t.substr(uddg+5);
+                                    size_t amp=t.find('&');
+                                    if(amp!=string::npos) t=t.substr(0,amp);
+                                    t=url_unescape(t);
+                                } else if(pass==0) continue;   // 1 巡目はリダイレクタだけ
+                                if(t.compare(0,2,"//")==0) t="https:"+t;
+                                if(t.compare(0,4,"http")!=0) continue;
+                                // 検索サイト自身 (そのサブドメイン含む) は nav なので除く
+                                if(t.find("duckduckgo.com")!=string::npos) continue;
+                                if(t.compare(0,host.size(),host)==0) continue;
+                                seed=t; why=s.name+":link="+t; break;
+                            }
+                        }
+                    }
+                }
+                if(seed.empty()) return false;
+                search_ms+=(long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now()-t_search0).count();
+                t_search0=std::chrono::steady_clock::now();
+                vector<Page> pages=crawl(seed,q.first,read_urls,scan,seed_html); seed_html.clear();
+                crawl_ms+=(long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now()-t_search0).count();
+                t_search0=std::chrono::steady_clock::now();
+                // 転置索引とリンクを TSV に書く (1 行 = 1 語×1 ページ)
+                if(idxf) for(const auto& pg:pages)
+                    for(const auto& kv:pg.tf)
+                        std::fprintf(idxf,"%s\t%s\t%d\n",
+                            kv.first.c_str(),pg.url.c_str(),kv.second);
+                if(lnkf) for(const auto& pg:pages)
+                    if(pg.inbound>0)
+                        std::fprintf(lnkf,"%s\t被リンク=%d\n",pg.url.c_str(),pg.inbound);
+                const Page* best=nullptr;
+                int hits=rank_pages(pages,q.first,site_tags,&best,&why);
+                // 鎖を chains.tsv に落とし、採用ページの鎖に語のタグを付ける
+                chains_log(q.first,pages,best?best->url:string());
+                if(!best||hits==0){ why=s.name+":"+why; return false; }
+                ctx=best->text; src=best->url;
+                if(context_ok(ctx,&subst,&dist)){
+                    if(ctx.find(q.first)!=string::npos) return true;
+                    if(fb_ctx.empty()){ fb_ctx=ctx; fb_src=src;
+                        fb_why=s.name+":"+why+" (語は本文になし)";
+                        fb_subst=subst;
+                        log_fact("webfetch","語が本文になし",
+                            q.first+" を "+s.name+" で探したが語は載らなかった ("+why+")");
+                    }
+                }
+                why=s.name+":語が本文にない";
+                ctx.clear();
+                return false;
+            };
+            // **まず opensearch (シード 1 回で済む源) だけ試す** — これで語の
+            // 載る文脈が取れれば、他の検索源の結果ページは一切取らない
+            // (1 語あたりの通信を 2 枚に抑える。アルゴリズムの策定は早く)
+            for(const auto& s:sites){
+                if(s.verdict.compare(0,2,"ok")!=0) continue;
+                if(s.tmpl.find("opensearch")==string::npos) continue;
+                if(try_site(s)){ got_ctx=true; break; }
+            }
+            // 取れなかったときだけ、他の源の結果ページを**並列に**取って試す
+            if(!got_ctx){
+                vector<string> rurls,rnames;
+                for(const auto& s:sites){
+                    if(s.verdict.compare(0,2,"ok")!=0) continue;
+                    if(s.tmpl.find("opensearch")!=string::npos) continue;
+                    rurls.push_back("https://"+site_url(s.tmpl,curl_escape(q.first)));
+                    rnames.push_back(s.name);
+                }
+                vector<string> rhs=parallel_fetch(rurls,fetch_html_url,8);
+                for(size_t i=0;i<rnames.size()&&i<rhs.size();i++)
+                    rh_by_site[rnames[i]]=rhs[i];
+                for(const auto& s:sites){
+                    if(s.verdict.compare(0,2,"ok")!=0) continue;
+                    if(s.tmpl.find("opensearch")!=string::npos) continue;
+                    if(try_site(s)){ got_ctx=true; break; }
+                }
+            }
+            if(!got_ctx && !fb_ctx.empty()){
+                // 全源が語の載るページを返さなかったときだけ、関連ページを
+                // 関係を明示して渡す (無いよりは読み手の材料になる)
+                ctx=fb_ctx; src=fb_src; why=fb_why; subst=fb_subst;
+                got_ctx=true;
+            }
+            if(!got_ctx){
+                std::printf("[取得できず] %s (%s)\n",
+                    q.first.c_str(),why.c_str());
+                log_fact("webfetch","取得できず",
+                    q.first+" の情報がどの検索源でも手に入らなかった");
+                return 1;
+            }
+        }
+
+        // 実質のない文脈は書かない (ネット断でも従来動作を壊さない)
+        int subst=0,dist=0;
+        if(!context_ok(ctx,&subst,&dist)){
+            std::printf("[取得できず] %s (実質 %d 文字)\n",q.first.c_str(),subst);
+            log_fact("webfetch","実質不足",
+                q.first+" は取れたが中身が薄い (実質 "+jp_mo(subst)+")");
+            return 1; }
+        if(ctx.size()>60000) ctx.resize(60000);   // 文脈も 60KB に制限
+        std::fprintf(of,"%s\t%s\t%s\t%s\n",
+            q.first.c_str(),src.c_str(),
+            tsv_escape(ctx).c_str(),tsv_escape(why).c_str());
+        // 取れた実績をサイトのタグとして 1 行足す (次の語の順位づけに効く)。
+        // reference サイトの狙い先 (site: フィルタのドメイン) に届いた
+        // ときだけ reference タグも 1 行足す
+        tag_site(site_tags,site_host(src),q.first);
+        {   string h=site_host(src);
+            if(!h.empty()&&h.compare(0,8,"https://")==0) h=h.substr(8);
+            auto rit=ref_tag_by_host.find(h);
+            if(rit!=ref_tag_by_host.end()) tag_site_ref(rit->first,rit->second);
+        }
+        std::printf("[文脈] %s (%zu 文字, 実質 %d, 出典=%s)\n",
+            q.first.c_str(),ctx.size(),subst,src.c_str());
+        {
+            long q_ms=(long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now()-q_t0).count();
+            long local_ms=q_ms-search_ms-crawl_ms;   // 順位づけ・整形・書き込み
+            std::printf("[時間] %s 計=%ldms (検索=%ld 取得=%ld 整形=%ld)\n",
+                q.first.c_str(),q_ms,search_ms,crawl_ms,local_ms);
+            log_fact("webfetch","調べる語の所要",
+                q.first+" を調べるのに合計 "+jp_ms(q_ms)+"掛かった (検索 "
+                +jp_ms(search_ms)+"、取得 "+jp_ms(crawl_ms)+"、整形 "
+                +jp_ms(local_ms)+")");
+        }
+        }   /* 語の本体の括り */
+        return 0;
+    };
+    // **2 語を並列に走らせる** (R3): 依存のない語同士は順番が自由。
+    // 追記系の書き込みは io_mu の鍵 1 本で直列化する (壊さない)。
+    for(size_t wi=0;wi<queries.size();){
+        if(budget_over()){
+            std::printf("[時間切れ] 残り %zu 語は次の巡に回す\n",
+                queries.size()-wi);
+            log_fact("webfetch","時間切れ",
+                "1 巡の時間予算 ("+jp_ms(budget_ms)+") を使い切ったので、残り "
+                +jp_ken((long)(queries.size()-wi))+"は次の巡に回す");
+            break;
+        }
+        const size_t n2=(std::min)((size_t)2,queries.size()-wi);
+        vector<std::future<char>> fs;
+        for(size_t k=0;k<n2;k++)
+            fs.push_back(std::async(std::launch::async,process_word,queries[wi+k]));
+        for(size_t k=0;k<n2;k++){
+            const char r=fs[k].get();
+            if(r==0){ got++; processed++; }
+            else if(r==1) miss++;
+            else if(r==2) processed++;
+        }
+        wi+=n2;
+    }
+    fclose(of);
+    if(idxf) fclose(idxf);
+    if(lnkf) fclose(lnkf);
+    // 消費した語だけ queries.tsv から消す (処理できなかった語は残り、
+    // 次の巡に回る。再調査に繋ぐのは logscan だけ — 失敗語は logscan が
+    // 書き戻す)。これで loop の「essay ?queries」の条件も実際に成立する
+    if(FILE* qf=fopen("queries.tsv","wb")){
+        for(size_t i=processed;i<queries.size();i++)
+            std::fprintf(qf,"%s\t%s\n",hex_encode(queries[i].first).c_str(),
+                hex_encode(queries[i].second).c_str());
+        fclose(qf);
+    }
+    log_fact("webfetch","queries.tsv を整理した",
+        "queries.tsv のうち処理できたのは "+jp_ken(processed)+"、残したのは "
+        +jp_ken((long)(queries.size()-processed))+"。文脈を追加できたのは "
+        +jp_ken(got)+"、手に入らなかったのは "+jp_ken(miss)+"だった");
+    std::printf("context.tsv: %d 件追加, %d 件失敗 (index.tsv / links.tsv に索引を残した)\n",got,miss);
+    return 0;
+}

@@ -24,6 +24,7 @@ namespace {
 const nx_vibe_wf_ent_t kBuiltin[] = {
     { "the1", 1, nx_vibe_code,      NULL, "総当たり + 幅優先 (既存)" },
     { "the2", 1, nx_vibe_code_the2, NULL, "依存の順 + 観測事実 (新規)" },
+    { "circuit", 1, nx_vibe_code_circuit, NULL, "gate を段で直列につなぎ、同じ段は並列。C++ は最後" },
 };
 const int kBuiltinCount = (int)(sizeof kBuiltin / sizeof kBuiltin[0]);
 

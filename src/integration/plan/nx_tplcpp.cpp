@@ -1880,6 +1880,7 @@ namespace nx_the2_wf {
 
 struct Node {
     std::string name;
+    std::string desc;   /* 日本語の説明の原文 (circuit が gate の本体コメントに使う) */
     std::vector<std::string> requires;
     std::map<std::string, std::string> makes;
     int cost = 1;
@@ -1939,6 +1940,15 @@ static int read_spec(const std::string &spec,
             const size_t req = body.find("requires:");
             const size_t dop = body.find("do:");
             const size_t gt = body.find('>');
+            /* 説明の原文を残す (requires: / do: / > の手前までが説明)。 */
+            {
+                std::size_t cut = body.size();
+                if (req != std::string::npos && req < cut) cut = req;
+                if (dop != std::string::npos && dop < cut) cut = dop;
+                if (gt != std::string::npos && gt < cut) cut = gt;
+                n.desc = body.substr(0, cut);
+                while (!n.desc.empty() && (n.desc.back() == ' ' || n.desc.back() == '\t')) n.desc.pop_back();
+            }
             if (req != std::string::npos) {
                 std::string r = body.substr(req + 9);
                 const size_t cut = r.find("do:");
@@ -3252,5 +3262,439 @@ extern "C" int nx_tplcpp_record(const nx_tpl_graph_t *g, const char *branch, int
     /* graph<TAB>branch<TAB>step<TAB>delta  (* はグラフ全体の成否) */
     f << g->graph << "\t*\t*\t" << (ok ? 1 : -1) << "\n";
     if (out) std::fprintf(out, "learn: %s/%s %s\n", g->graph, branch, ok ? "ok" : "ng");
+    return 0;
+}
+
+/* ===== circuit: gate を直列の段でつなぎ、同じ段は並列に走らせる =====
+ *
+ * なぜ要るか:
+ *   日本語で書かれた曖昧な説明を、いきなり厳格な C++ にしようとすると
+ *   行き詰まる。先に「回路」として段組みし、gate の本体は日本語のまま
+ *   残す。並べ方 (直列 + 並列) だけを先に決め、本体は後で埋める。
+ *
+ * 並べ方:
+ *   step の requires で段 (level) を求める。前提が無い gate は段 0。
+ *   段 0 → 段 1 → … と直列に進み、同じ段の gate は std::async で並列。
+ *   依存が無い gate 同士は順番が決まらないので、段で区切るのが最短。
+ */
+
+static int nx_circuit_levels(const std::vector<nx_the2_wf::Node> &nodes,
+                             std::vector<int> &level) {
+    const std::size_t n = nodes.size();
+    level.assign(n, 0);
+    std::map<std::string, int> idx;
+    for (std::size_t i = 0; i < n; ++i) idx[nodes[i].name] = (int)i;
+    /* 前提の段が確定してから自分の段を決める。順に押しても循環は無限に
+       回らないよう、回数を n に抑える (残ったものは循環)。 */
+    for (std::size_t round = 0; round < n; ++round) {
+        bool moved = false;
+        for (std::size_t i = 0; i < n; ++i) {
+            for (const std::string &r : nodes[i].requires) {
+                auto it = idx.find(r);
+                if (it == idx.end() || it->second == (int)i) continue;
+                const int want = level[it->second] + 1;
+                if (level[i] < want) { level[i] = want; moved = true; }
+            }
+        }
+        if (!moved) break;
+    }
+    for (std::size_t i = 0; i < n; ++i)
+        for (const std::string &r : nodes[i].requires) {
+            auto it = idx.find(r);
+            if (it != idx.end() && it->second != (int)i &&
+                level[i] <= level[it->second])
+                return -1;   /* 循環: 段が決まらない */
+        }
+    return 0;
+}
+
+/* 文法は neodax 側で学ぶ (書く側に文法を覚えさせない)。
+ * 書かれた行の先頭語 (知らない語) を ~/.neodax/grammar.tsv に hex で
+ * 記録する (1 行 = hex(先頭語) TAB 出現数。追加だけ)。読むたびに
+ * 数が増える = 「この語で文が始まることが分かった」が蓄積する。
+ * 判断は neodax が先頭語の統計で行い、人に文法を教えてもらわない。 */
+static std::string nx_hex_enc(const std::string &s) {
+    static const char *d = "0123456789ABCDEF";
+    std::string o;
+    for (unsigned char c : s) { o += d[c >> 4]; o += d[c & 15]; }
+    return o;
+}
+static void nx_grammar_learn(const std::string &head) {
+    if (head.empty() || head == "step" || head == "state" || head == "goal" ||
+        head == "remind" || head[0] == '#')
+        return;
+    const std::string path = std::string(std::getenv("HOME") ? std::getenv("HOME") : ".")
+                             + "/.neodax/grammar.tsv";
+    std::map<std::string, int> seen;
+    if (std::FILE *f = std::fopen(path.c_str(), "rb")) {
+        char line[4096];
+        while (std::fgets(line, sizeof line, f)) {
+            std::string l(line);
+            while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+            const size_t t = l.find('\t');
+            if (t != std::string::npos) seen[l.substr(0, t)] = std::atoi(l.c_str() + t + 1);
+        }
+        std::fclose(f);
+    }
+    ++seen[nx_hex_enc(head)];
+    if (std::FILE *f = std::fopen(path.c_str(), "wb")) {
+        for (const auto &kv : seen)
+            std::fprintf(f, "%s\t%d\n", kv.first.c_str(), kv.second);
+        std::fclose(f);
+    }
+}
+
+/* 日本語の文章を文 (句点区切り) に切る。spec の文法を人に書かせない。
+ * 1 文 = 1 gate。文の並びがそのまま回路の直列になる。 */
+static std::string nx_jp_split_sentences(const std::string &text) {
+    std::string out, line;
+    for (std::size_t i = 0; i < text.size();) {
+        const std::string rest = text.substr(i);
+        if (rest.compare(0, 3, "。") == 0 || rest.compare(0, 3, "！") == 0 ||
+            rest.compare(0, 3, "？") == 0) {
+            if (!line.empty()) { out += line + "\n"; line.clear(); }
+            i += 3;
+            continue;
+        }
+        if (text[i] == '\n') {
+            if (!line.empty()) { out += line + "\n"; line.clear(); }
+            i++;
+            continue;
+        }
+        line += text[i++];
+    }
+    if (!line.empty()) out += line + "\n";
+    return out;
+}
+
+/* 文から gate の名前を拾う (distinctive な語 1 個)。
+ * 候補を全部集めて一番長い語を選ぶ: ASCII の語 (数字だけは除く) →
+ * カタカナの語 → 漢字などの連なり。ひらがなは名前にならない (機能語)。
+ * 名前が重複したら枝番を付ける (同じ語で始まる文は別の gate)。 */
+static std::string nx_jp_pick_name(const std::string &s,
+                                   std::set<std::string> &used) {
+    std::vector<std::string> ascii_w, kata_w, kanji_w;
+    std::size_t i = 0;
+    while (i < s.size()) {
+        unsigned char c = (unsigned char)s[i];
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+            (c >= '0' && c <= '9') || c == '_') {
+            std::size_t j = i;
+            while (j < s.size() && (((unsigned char)s[j] >= 'a' && (unsigned char)s[j] <= 'z') ||
+                   ((unsigned char)s[j] >= 'A' && (unsigned char)s[j] <= 'Z') ||
+                   ((unsigned char)s[j] >= '0' && (unsigned char)s[j] <= '9') || s[j] == '_')) j++;
+            std::string w = s.substr(i, j - i);
+            bool digits_only = true;
+            for (char wc : w) if (wc < '0' || wc > '9') digits_only = false;
+            if (!digits_only && w.size() >= 2) ascii_w.push_back(w);
+            i = j;
+        } else if (c >= 0x80) {
+            int len = c < 0xE0 ? 2 : ((c & 0x20) ? 3 : 4);
+            if (i + (std::size_t)len > s.size()) len = 1;
+            std::string ch = s.substr(i, (std::size_t)len);
+            const bool kata = ch.size() == 3 && (unsigned char)ch[0] == 0xE3 &&
+                ((unsigned char)ch[1] == 0x82 ||
+                 (unsigned char)ch[1] == 0x83) &&
+                !((unsigned char)ch[1] == 0x82 && (unsigned char)ch[2] < 0xA0);
+            if (kata) {
+                if (!kata_w.empty()) kata_w.back() += ch;   /* カタカナは連なり */
+                else kata_w.push_back(ch);
+            } else if (!kata_w.empty()) kata_w.push_back("");  /* 連なりの区切り */
+            if (!kata && ch.size() >= 3 && (unsigned char)ch[0] >= 0xE4 &&
+                (unsigned char)ch[0] <= 0xE9 && kanji_w.size() < 4)
+                kanji_w.push_back(ch);
+            i += (std::size_t)len;
+        } else {
+            if (!kata_w.empty()) kata_w.push_back("");
+            i++;
+        }
+    }
+    /* 一番 distinctive な語: ASCII の最長 → カタカナの最長連なり → 漢字の頭 */
+    std::string name;
+    for (const std::string &w : ascii_w)
+        if (w.size() > name.size()) name = w;
+    if (name.empty())
+        for (const std::string &w : kata_w) if (w.size() > name.size()) name = w;
+    if (name.empty() && !kanji_w.empty()) name = kanji_w[0];
+    if (name.empty()) name = s.substr(0, s.size() < 6 ? s.size() : 6);
+    std::string base = name;
+    int n = 2;
+    while (used.count(name)) name = base + std::to_string(n++);
+    used.insert(name);
+    return name;
+}
+
+/* 文から前提を探す (語で繋ぐ)。前提の語 (前提/依存/→/requires) の後ろの
+ * 文節と、既出 gate の名前・説明の語が重なった gate を前提にする。
+ * 前提の語が無い文は直前の gate を前提にする (文章は直列)。 */
+static std::vector<std::string> nx_jp_pick_deps(
+        const std::string &line,
+        const std::vector<std::pair<std::string, std::string>> &gates) {
+    static const char *marks[] = { "前提", "依存", "requires", "→" };
+    for (const char *m : marks) {
+        const size_t p = line.find(m);
+        if (p == std::string::npos) continue;
+        const std::string after = line.substr(p + std::strlen(m));
+        std::vector<std::string> deps;
+        for (const auto &g : gates) {
+            /* gate の名前か説明の ASCII 語が、前提の文節に載るか */
+            bool hit = after.find(g.first) != std::string::npos;
+            if (!hit) {
+                std::size_t i = 0;
+                while (i < g.second.size()) {
+                    unsigned char c = (unsigned char)g.second[i];
+                    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+                        std::size_t j = i;
+                        while (j < g.second.size() &&
+                               (((unsigned char)g.second[j] >= 'a' && (unsigned char)g.second[j] <= 'z') ||
+                                ((unsigned char)g.second[j] >= 'A' && (unsigned char)g.second[j] <= 'Z'))) j++;
+                        std::string w = g.second.substr(i, j - i);
+                        if (w.size() >= 3 && after.find(w) != std::string::npos) { hit = true; break; }
+                        i = j;
+                    } else i++;
+                }
+            }
+            if (hit) deps.push_back(g.first);
+        }
+        if (!deps.empty()) return deps;
+        return {};   /* 前提の語はあるが既出 gate に載らない → 直列に任せる */
+    }
+    return {};
+}
+
+/* 日本語の文章を spec の行に落とす (neodax が spec を作る。書かせない)。
+ *   - 文 (句点区切り) ごとに 1 行: 「名前 説明」
+ *   - 文の中に前提の語 (前提/依存/→/requires) があれば、その後ろにある
+ *     既出 gate の名前を前提にする (語で繋ぐ)
+ *   - 前提の語が無い文は、直前の文の gate を前提にする (文章は直列) */
+static std::string nx_jp_to_spec(const std::string &text) {
+    const std::string lines = nx_jp_split_sentences(text);
+    std::set<std::string> used_names;
+    std::vector<std::pair<std::string, std::string>> gates;  /* 名前と説明 */
+    std::vector<std::string> out_lines;
+    std::istringstream is(lines);
+    std::string line;
+    while (std::getline(is, line)) {
+        while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.pop_back();
+        if (line.empty()) continue;
+        if (line[0] == '#') { out_lines.push_back(line); continue; }
+        /* 既に spec の文法で書かれた行はそのまま使う */
+        const size_t sp = line.find(' ');
+        const std::string head = sp == std::string::npos ? line : line.substr(0, sp);
+        if (head == "step" || head == "state" || head == "goal" || head == "remind") {
+            out_lines.push_back(line);
+            continue;
+        }
+        if (head == "wire") { out_lines.push_back(""); continue; }   /* 結線済み。落とす */
+        /* 「前提:…」だけの文は宣言なので gate を作らない (wire だけ)。
+           読み方の説明を書き方の回路に混ぜないため。 */
+        if (line.compare(0, 7, "前提:") == 0 || line.compare(0, 7, "前提 ") == 0) {
+            std::vector<std::string> dv = nx_jp_pick_deps(line, gates);
+            if (!dv.empty() && !gates.empty()) {
+                std::string deps;
+                for (const std::string &g : dv) { if (!deps.empty()) deps += " "; deps += g; }
+                /* 直前の gate に wire を足す (結線として spec に残す) */
+                out_lines.push_back("wire " + gates.back().first + " " + deps);
+            }
+            continue;
+        }
+        const std::string name = nx_jp_pick_name(line, used_names);
+        const std::string rest = line;
+        /* 前提の語の後ろの文節と既出 gate の語が重なった gate を前提にする */
+        std::vector<std::string> dv = nx_jp_pick_deps(line, gates);
+        if (dv.empty() && !gates.empty()) dv.push_back(gates.back().first);  /* 直列 */
+        std::string deps;
+        for (const std::string &g : dv) { if (!deps.empty()) deps += " "; deps += g; }
+        gates.push_back({name, rest});
+        out_lines.push_back("step " + name + " " + rest +
+                            (deps.empty() ? "" : " requires: " + deps));
+    }
+    /* wire 行を step 行の requires に寄せる (落とした wire の結線を残す) */
+    std::vector<std::string> final_lines;
+    for (const std::string &l : out_lines) {
+        const size_t sp = l.find(' ');
+        const std::string head = sp == std::string::npos ? l : l.substr(0, sp);
+        if (head != "wire") { final_lines.push_back(l); continue; }
+        /* wire <gate> <dep>... : gate の step 行に requires を足す */
+        std::istringstream ws(l.substr(sp + 1));
+        std::string gate_name, dep, all_deps;
+        ws >> gate_name;
+        while (ws >> dep) { if (!all_deps.empty()) all_deps += " "; all_deps += dep; }
+        for (std::string &fl : final_lines) {
+            if (fl.compare(0, 5, "step ") != 0) continue;
+            const size_t s2 = fl.find(' ', 5);
+            const std::string nm = s2 == std::string::npos ? "" : fl.substr(5, s2 - 5);
+            if (nm != gate_name) continue;
+            /* 自分自身を前提にしない (自己ループ)。既に載っている前提も足さない */
+            std::string add;
+            std::istringstream ds(all_deps);
+            std::string dep2;
+            std::size_t have = fl.find("requires:");
+            while (ds >> dep2) {
+                if (dep2 == gate_name) continue;
+                if (have != std::string::npos &&
+                    fl.find(dep2, have) != std::string::npos) continue;
+                if (!add.empty()) add += " ";
+                add += dep2;
+            }
+            if (add.empty()) break;
+            if (have != std::string::npos) fl += " " + add;
+            else fl += " requires: " + add;
+            break;
+        }
+    }
+    std::string out;
+    for (const std::string &l : final_lines) if (!l.empty()) out += l + "\n";
+    return out;
+}
+
+/* 曖昧な行を回路の形に寄せる (文法の学習は neodax 側)。
+ *   - 「前提」「依存」「→」「requires」の語の後ろにある語を前提と解釈する
+ *   - 知らない先頭語は gate の名前にする (学習もする)
+ *   - 前提の語は行の中の語だけで解決する (外の語は wire にならない) */
+static std::string nx_circuit_grammar(const std::string &spec,
+                                      std::vector<std::string> &learned) {
+    static const char *dep_marks[] = { "前提", "依存", "requires", "requires:" };
+    std::istringstream is(spec);
+    std::string line, out;
+    while (std::getline(is, line)) {
+        while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.pop_back();
+        if (line.empty() || line[0] == '#') { out += line + "\n"; continue; }
+        const size_t sp = line.find(' ');
+        const std::string head = sp == std::string::npos ? line : line.substr(0, sp);
+        const std::string known[] = { "step", "state", "goal", "remind" };
+        bool known_head = false;
+        for (const std::string &k : known) if (head == k) known_head = true;
+        if (known_head) { out += line + "\n"; continue; }
+
+        /* 曖昧な行: そのまま gate に寄せる。先頭語 = 名前、残り = 説明。
+           行中に前提を示す語があれば、その後ろの 1 語を前提にする。 */
+        std::string rest = sp == std::string::npos ? "" : line.substr(sp + 1);
+        std::string req;
+        for (const char *m : dep_marks) {
+            const size_t p = line.find(m);
+            if (p != std::string::npos) {
+                /* 前提の語 = マークの直後の 1 塊 (半角空白で切る) */
+                const size_t b = p + std::strlen(m);
+                size_t e = b;
+                while (e < line.size() && line[e] == ' ') e++;
+                size_t f2 = line.find(' ', e);
+                if (f2 == std::string::npos) f2 = line.size();
+                if (f2 > e) req = line.substr(e, f2 - e);
+                break;
+            }
+        }
+        nx_grammar_learn(head);
+        learned.push_back(head);
+        out += "step " + head + " " + rest;
+        if (!req.empty()) out += " requires: " + req;
+        out += "\n";
+    }
+    return out;
+}
+
+extern "C" int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out) {
+    if (!v || !out) return -1;
+    const std::string spec_raw = v->spec ? v->spec : "";
+    const std::string ns = (v->ns && *v->ns) ? v->ns : "nx_vibe";
+
+    /* 日本語の文章 → spec (neodax が spec を作る) → 文法の学習と寄せ */
+    std::vector<std::string> learned;
+    const std::string spec = nx_circuit_grammar(nx_jp_to_spec(spec_raw), learned);
+    if (!learned.empty()) {
+        std::string heads;
+        for (size_t i = 0; i < learned.size() && i < 5; ++i)
+            heads += (i ? "、" : "") + learned[i];
+        std::fprintf(out, "GRAMMAR\t学習した先頭語\t%s\n", heads.c_str());
+    }
+
+    std::map<std::string, std::string> state;
+    std::vector<std::pair<std::string, std::map<std::string, std::string>>> goals;
+    std::vector<nx_the2_wf::Node> nodes;
+    std::vector<std::string> notes;
+    nx_the2_wf::read_spec(spec, state, goals, nodes, notes);
+    for (const std::string &n : notes) std::fprintf(out, "%s\n", n.c_str());
+
+    std::vector<int> level;
+    const int circ = nx_circuit_levels(nodes, level);
+    if (circ != 0)
+        std::fprintf(out, "FINDING\t前提が循環している (段が決まらない)\n");
+
+    /* 段ごとに gate を集める。段の幅 = 並列に走る数。 */
+    std::map<int, std::vector<int>> waves;
+    int depth = 0;
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        waves[level[i]].push_back((int)i);
+        if (level[i] > depth) depth = level[i];
+    }
+    std::size_t width = 0;
+    for (const auto &w : waves) width = w.second.size() > width ? w.second.size() : width;
+
+    std::fprintf(out, "WF\tcircuit\n");
+    std::fprintf(out, "CIRCUIT\tdepth=%d\twidth=%d\tgates=%d\n", depth,
+                 (int)width, (int)nodes.size());
+    for (const auto &w : waves) {
+        std::fprintf(out, "LEVEL\t%d\tgates=%d", w.first, (int)w.second.size());
+        for (int i : w.second) std::fprintf(out, "\t%s", nodes[(size_t)i].name.c_str());
+        std::fprintf(out, "\n");
+        for (int i : w.second)
+            for (const std::string &r : nodes[(size_t)i].requires)
+                std::fprintf(out, "WIRE\t%s\t->\t%s\n", r.c_str(),
+                             nodes[(size_t)i].name.c_str());
+    }
+
+    /* C++ を出す (--out)。本体は日本語の説明のままコメントで残す。
+       同じ段は std::async で並列、段の境目だけ待つ (直列)。 */
+    if (v->out && *v->out) {
+        std::FILE *f = std::fopen(v->out, "wb");
+        if (!f) {
+            std::fprintf(out, "FINDING\t書けない: %s\n", v->out);
+            return 1;
+        }
+        std::fprintf(f, "// generated by neodax vibe --workflow circuit\n");
+        std::fprintf(f, "// ===== NX TEMPLATE =====\n// id: vibe.circuit.%s\n"
+                        "// kind: generated\n// ===== /NX TEMPLATE =====\n\n", ns.c_str());
+        std::fprintf(f, "#include <cstdio>\n#include <future>\n#include <string>\n"
+                        "#include <vector>\n\nnamespace %s {\n\n", ns.c_str());
+        for (int lv = 0; lv <= depth; ++lv) {
+            auto it = waves.find(lv);
+            if (it == waves.end()) continue;
+            for (int i : it->second) {
+                const nx_the2_wf::Node &n = nodes[(size_t)i];
+                /* 書き方だけを出す: gate 名と前提 (wire)。日本語の説明は
+                   spec (読み方のデータ) 側に置いたまま、C++ に混ぜない */
+                std::fprintf(f, "/* gate %s (段 %d)\n", n.name.c_str(), lv);
+                for (const std::string &r : n.requires)
+                    std::fprintf(f, "   requires: %s\n", r.c_str());
+                std::fprintf(f, " */\n");
+                std::fprintf(f, "static bool gate_%s() {\n", n.name.c_str());
+                std::fprintf(f, "    return true; // TODO: 本体\n}\n\n");
+            }
+        }
+        std::fprintf(f, "int run() {\n");
+        std::fprintf(f, "    // 段と段は直列、同じ段は並列 (依存がないので順番が自由)\n");
+        std::fprintf(f, "    bool ok = true;\n");
+        for (int lv = 0; lv <= depth; ++lv) {
+            auto it = waves.find(lv);
+            if (it == waves.end()) continue;
+            if (it->second.size() == 1) {
+                std::fprintf(f, "    ok = gate_%s() && ok; // 段 %d\n",
+                             nodes[(size_t)it->second[0]].name.c_str(), lv);
+            } else {
+                std::fprintf(f, "    { // 段 %d: %d 個を並列\n", lv, (int)it->second.size());
+                for (int i : it->second)
+                    std::fprintf(f, "        auto f_%s = std::async(std::launch::async, gate_%s);\n",
+                                 nodes[(size_t)i].name.c_str(), nodes[(size_t)i].name.c_str());
+                for (int i : it->second)
+                    std::fprintf(f, "        ok = f_%s.get() && ok;\n", nodes[(size_t)i].name.c_str());
+                std::fprintf(f, "    }\n");
+            }
+        }
+        std::fprintf(f, "    std::printf(\"circuit: %%s\\n\", ok ? \"ok\" : \"ng\");\n");
+        std::fprintf(f, "    return ok ? 0 : 1;\n");
+        std::fprintf(f, "}\n\n} // namespace %s\n\nint main() { return %s::run(); }\n", ns.c_str(), ns.c_str());
+        std::fclose(f);
+        std::fprintf(out, "OUT\t%s\n", v->out);
+    }
     return 0;
 }

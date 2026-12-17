@@ -236,3 +236,35 @@ persist で復活します（これが「消しても復活する」の原因）
 **`screenshots/` フォルダに置く**。このフォルダは .gitignore で除外され、
 push スクリプト (`neodax-code-advisor/git-push-token.sh`) も中身を push しようと
 したら中止する。それ以外の画像 (アイコン等) は従来どおりコミットしてよい。
+
+## kotoba-explore-llm の巡 (loop) とログ
+
+`kotoba-explore-llm/` の自律の巡 (`loop` → `essay` / `webfetch` / `logscan` /
+`think`) を触るときの規約。実行経路を増やさない・データで足すという上の則は
+ここでも効く。
+
+### ログは機械的に正確な日本語の文で書く
+
+`log.tsv` は 1 行 1 事実で、形は `時刻 \t 出元 \t 事象 \t 内容` のまま維持する。
+**整形は `kotoba-explore-llm/logfmt.hpp` が 1 か所で担う** (log_fact と
+`jp_ms` / `jp_ken` / `jp_mo` / `jp_uchiwake`)。書き手は事実 (主語と数値) を
+渡すだけで、単位・文末の「。」・4 列の形は logfmt.hpp が機械的に付ける。
+文の形を変えるときは logfmt.hpp だけを触る (書き手を直さない)。
+
+### 巡の無駄を増やさない
+
+- `queries.tsv` は**消費したら消す**。`webfetch` が処理した語をそのまま残すと、
+  `essay ?queries` (queries.tsv が空のときだけ実行) の条件が永遠に成立せず、
+  無駄に essay が回る。ファイルが単調に増えるのも同じ無駄。
+- 同じ語を同じ巡で 2 度調べさせない。再調査に繋ぐのは `logscan` だけ。
+  `logscan` が繋ぐ語が既に `queries.tsv` にあるなら追記しない。
+- 条件付きの段 (`?` 印) を足すときは、その条件が**実際に成立する**ことを
+  巡を回して確かめる。成立しない条件は書かないのと同じ。
+
+### 調べる先はデータで持つ
+
+- コード用の reference サイトのまとめは `kotoba-explore-llm/reference_sites.tsv`
+  (1 行 = 名前 \t URLの形 \t タグ) と `kotoba-explore-llm/REFERENCE.md` (読み物)。
+  **忘れてよい** — リストの本体はこの TSV。サイトを増やすのは 1 行足すだけで、
+  実行経路は増えない。neodax 側から調べるときも同じ TSV と `site_tags.tsv`
+  (実績タグ) を読むだけ。

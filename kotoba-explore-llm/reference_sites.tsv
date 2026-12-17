@@ -1,0 +1,16 @@
+# reference_sites.tsv — コード用に適した reference サイトのまとめリスト
+#
+# 忘れてよい: ここに書いてあることがリストの本体。webfetch が読む。
+# 1 行 3 列 (TAB 区切り):
+#   名前 \t URLの形 (%s が語の位置) \t タグ
+# タグは「そのサイトが何の reference か」。取れた実績は site_tags.tsv に
+# ホストのタグとして残り、次の語の順位づけに効く。
+# 増やすのは 1 行足すだけ (実行経路は増えない)。
+# 検索の形は DDG の site: フィルタを使い、本文のあるホストを直接狙う。
+cpprefjp	html.duckduckgo.com/html/?q=site%3Acpprefjp.github.io+%s	コード+日本語
+cppreference	html.duckduckgo.com/html/?q=site%3Aen.cppreference.com+%s	C++仕様
+stackoverflow	html.duckduckgo.com/html/?q=site%3Astackoverflow.com+%s	実装QA
+qiita	html.duckduckgo.com/html/?q=site%3Aqiita.com+%s	実装例+日本語
+mdn	html.duckduckgo.com/html/?q=site%3Adeveloper.mozilla.org+%s	web仕様
+rfc	html.duckduckgo.com/html/?q=site%3Adatatracker.ietf.org+%s	プロトコル仕様
+man7	html.duckduckgo.com/html/?q=site%3Aman7.org+%s	OS仕様
