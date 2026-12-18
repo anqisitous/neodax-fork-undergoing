@@ -49,6 +49,9 @@ bool font_legacy(const std::string &attrs, double &out) {
 std::string esc(std::string s) {
     std::string o;
     for (char c : s) {
+        /* XML として不正な制御文字は落とす (表示テキストに紛れる) */
+        unsigned char u = (unsigned char)c;
+        if (u < 0x20 && c != '\t') continue;
         switch (c) {
             case '&': o += "&amp;"; break;
             case '<': o += "&lt;"; break;
@@ -112,7 +115,12 @@ void build_elements(const std::vector<Tok> &toks, const std::string &src) {
                 e.size_px = px;
                 if (e.level > 0) e.jump = px / g_body * 100.0;
                 std::string s = text;
-                if (s.size() > 40) s = s.substr(0, 40) + "…";
+                if (s.size() > 40) {
+                    /* UTF-8 の文字境界で切る (多バイト文字の途中で切らない) */
+                    size_t n = 40;
+                    while (n > 0 && (s[n] & 0xC0) == 0x80) n--;
+                    s = s.substr(0, n) + "…";
+                }
                 e.text = tsv_clean(s);
                 g_last.push_back(e);
             }
@@ -135,43 +143,74 @@ const std::vector<nx_jump_el_t> &nx_jump_last_elements() { return g_last; }
 double nx_jump_last_body_size() { return g_body; }
 
 std::string nx_jump_svg(const char *html_path) {
-    /* 幅は共通、高さは文字サイズに比例。块を縦に積む。 */
-    const double W = 720, X = 24, Y0 = 28;
-    double y = Y0;
+    /* L 字型レイアウト:
+       - 右上にジャンプ率のまとめ (使う情報) を置く。
+       - 块は左列を上から敷き、足りなければ右列のまとめの下から続ける。
+         まとめの矩形は块が迂回する (L 字の欠け)。
+       - テキストの無い块 (「…」だけの nav など使われない情報) は描かない。 */
+    const double W = 720, X = 24, GAP = 8;
+    const double COL = (W - X * 2 - GAP) / 2;      /* 1 列の幅 */
+    const double SUMH = 150;                        /* 右上まとめの高さ */
+    double ly = 24, ry = 24 + SUMH + GAP;           /* 左列 / 右列の書き始め */
+    /* 先に高さを決める (まとめに載せる見出しも数える) */
+    double lmax = ly, rmax = ry;
+    for (const nx_jump_el_t &e : g_last) {
+        if (e.text.empty()) continue;               /* 使われない情報は置かない */
+        double h = std::max(10.0, e.size_px * 1.6);
+        if (ly <= 24 + SUMH) { ly += h + 4; lmax = ly; }  /* 左列はまとめの高さまで */
+        else { ry += h + 4; rmax = ry; }
+    }
+    double H = std::max(lmax, rmax) + 8;
+    (void)ly; (void)ry;
+    /* 実際の配置 (上の高さ計算と同じ順で置く) */
+    ly = 24; ry = 24 + SUMH + GAP;
     std::ostringstream o;
     o << "<?xml version='1.0' encoding='UTF-8'?>\n"
-      << "<svg xmlns='http://www.w3.org/2000/svg' width='" << W << "' height='"
-      << (int)(y + 8) << "'>\n"
+      << "<svg xmlns='http://www.w3.org/2000/svg' width='" << W
+      << "' height='" << (int)H << "'>\n"
       << "<rect width='100%' height='100%' fill='#14161a'/>\n";
+    /* 右上: まとめ (L 字の欠けに入る、使う情報) */
+    o << "<g data-role='summary'>\n"
+      << "  <rect x='" << (X + COL + GAP) << "' y='24' width='" << COL
+      << "' height='" << SUMH << "' fill='#242830' stroke='#8a7a3a'/>\n"
+      << "  <text x='" << (X + COL + GAP + 8) << "' y='44' font-size='12'"
+      << " fill='#d0d4dc'>ジャンプ率 (本文 " << (int)g_body << "px)</text>\n";
+    {
+        int shown = 0;
+        double sy = 62;
+        for (const nx_jump_el_t &e : g_last) {
+            if (!e.level || e.jump == 0) continue;
+            o << "  <text x='" << (X + COL + GAP + 8) << "' y='" << sy
+              << "' font-size='12' fill='#a8b0bc'>" << e.tag << ": "
+              << (int)std::lround(e.jump) << "%</text>\n";
+            sy += 16; shown++;
+            /* 同じ段は 1 度だけ出す */
+            for (nx_jump_el_t &q : g_last) if (q.level == e.level) q.jump = 0;
+            if (shown >= 6) break;
+        }
+    }
+    o << "</g>\n";
     for (const nx_jump_el_t &e : g_last) {
+        if (e.text.empty()) continue;
         double h = std::max(10.0, e.size_px * 1.6);
+        double px, py, pw;
+        if (ly <= 24 + SUMH) { px = X; py = ly; pw = COL; ly += h + 4; }
+        else { px = X + COL + GAP; py = ry; pw = COL; ry += h + 4; }
         const char *fill = e.level ? "#4a7fd0" : "#3a3f4b";
         o << "<g data-file='" << esc(html_path ? html_path : "")
           << "' data-tag='" << esc(e.tag) << "' data-size='" << e.size_px << "'";
-        if (e.level) o << " data-jump='" << (int)std::lround(e.jump) << "'";
+        if (e.level) o << " data-jump='" << (int)(e.size_px / g_body * 100.0 + 0.5) << "'";
         o << ">\n"
-          << "  <rect x='" << X << "' y='" << y << "' width='" << (W - X * 2)
+          << "  <rect x='" << px << "' y='" << py << "' width='" << pw
           << "' height='" << h << "' fill='" << fill
           << "' stroke='#6c7482'/>\n"
-          << "  <text x='" << (X + 6) << "' y='" << (y + e.size_px)
+          << "  <text x='" << (px + 6) << "' y='" << (py + e.size_px)
           << "' font-size='" << e.size_px << "' fill='#e6e9ef'>"
           << esc(e.text) << "</text>\n"
           << "</g>\n";
-        y += h + 4;
     }
     o << "</svg>\n";
-    /* 高さを後から正しく出すための置換 (先頭の height 属性) */
-    std::string s = o.str();
-    std::ostringstream hh;
-    hh << (int)(y + 8);
-    size_t a = s.find("width='" + std::to_string((int)W) + "' height='");
-    if (a != std::string::npos) {
-        size_t b = s.find('\'', a + std::string("width='" + std::to_string((int)W) + "' height='").size());
-        if (b != std::string::npos)
-            s = s.substr(0, a + std::string("width='" + std::to_string((int)W) + "' height='").size()) +
-                hh.str() + s.substr(b);
-    }
-    return s;
+    return o.str();
 }
 
 int nx_jump_extract(const char *html_path, const char *tsv_path,
