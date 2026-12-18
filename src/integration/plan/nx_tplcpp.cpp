@@ -3778,6 +3778,33 @@ extern "C" int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out) {
                 std::fprintf(f, "}\n\n");
             }
         }
+        /* 遮延評価: 特定の箇所から呼ぶときは、回路全体ではなく
+           その gate とその前提 (requires) だけを走らせる。
+           run() (全体実行) はそのまま。無駄計算を避けるための入口。 */
+        std::fprintf(f, "struct Ctx {\n"
+                        "    State st;\n"
+                        "    std::map<std::string, State> memo;\n"
+                        "    std::vector<std::string> log; // 評価した gate (無駄計算の確認用)\n"
+                        "};\n\n");
+        for (int i = 0; i < (int)nodes.size(); ++i)
+            std::fprintf(f, "static State eval_%s(Ctx &c);\n",
+                         nodes[(size_t)i].name.c_str());
+        std::fprintf(f, "\n");
+        for (int i = 0; i < (int)nodes.size(); ++i) {
+            const nx_the2_wf::Node &n = nodes[(size_t)i];
+            std::fprintf(f, "static State eval_%s(Ctx &c) {\n", n.name.c_str());
+            std::fprintf(f, "    auto it = c.memo.find(\"%s\");\n", n.name.c_str());
+            std::fprintf(f, "    if (it != c.memo.end()) return it->second;\n");
+            std::fprintf(f, "    State args = c.st;\n");
+            for (const std::string &r : n.requires)
+                std::fprintf(f, "    eval_%s(c); // 必要な前提だけ\n", r.c_str());
+            std::fprintf(f, "    bool ok = true;\n");
+            std::fprintf(f, "    State out = gate_%s(args, ok);\n", n.name.c_str());
+            std::fprintf(f, "    c.st.insert(out.begin(), out.end());\n");
+            std::fprintf(f, "    c.memo[\"%s\"] = out;\n", n.name.c_str());
+            std::fprintf(f, "    c.log.push_back(\"%s\");\n", n.name.c_str());
+            std::fprintf(f, "    return out;\n}\n\n");
+        }
         std::fprintf(f, "int run() {\n");
         std::fprintf(f, "    // 段と段は直列、同じ段は並列 (依存がないので順番が自由)\n");
         std::fprintf(f, "    State st;\n    bool ok = true;\n");
