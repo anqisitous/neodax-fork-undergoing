@@ -113,6 +113,7 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 { "give",      "要件を渡す",  "解析", "--dir", "要件文字列を対象に当て、各要件がどのファイルにあるかを出す", NULL, NULL },
 { "delta",     "差分",        "解析", "--bits --stale --lines", "2 つの対象の差分を区間で出す (--bits ビット数 / --stale 古い側を使った影響 / --lines 行単位)", NULL, NULL },
 { "asar",      "asar",        "解析", "--file --grep --find --context --limit --extract --out", "asar の一覧・検索・取り出し",  NULL, NULL },
+{ "norm",      "入力の正規化", "解析", "--file --out --dict", "自然な入力 (英文・語順違い・言い換え) を goal/step の正規形に寄せる (辞書はデータ)", NULL, NULL },
 { "view",      "view 読み込み", "解析", "--file",            "emulator が載せる view (txt/html/pdf/pptx) をウィジェット列に読み込む (拡張子で判定)", NULL, NULL },
 { "jump",      "ジャンプ率",  "解析", "--file --out --tsv",        "実 HTML 例から文字サイズを抽出し見出しのジャンプ率を出す (--out は部品付き SVG、--tsv は事実の追記先)", NULL, NULL },
 { "tpl-cpp",   "テンプレート", "解析", "--dir --svg --record --ng --out --ns --cpp", "cpp テンプレートの構成・annulus・学習",  NULL, NULL },

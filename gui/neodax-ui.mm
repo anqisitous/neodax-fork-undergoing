@@ -65,6 +65,7 @@ static std::string nx_trim(const std::string &s) {
 #include "integration/plan/nx_cmd.h"
 #include "integration/plan/nx_jump.hpp"
 #include "integration/plan/nx_view.hpp"
+#include "integration/plan/nx_norm.hpp"
 
 /* neodax の検索 (ABD 安全化済み) */
 extern "C" int nx_seek(const char *, const char *, const char *, int, int, int, int, FILE *);
@@ -4818,6 +4819,28 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             v.wf_version = wf->version;
             v.wf_path = wf->path;
             return wf->analyze(&v, stdout);
+        } else if (strcmp(cmd, "norm") == 0) {
+            /* 自然な入力を正規形に寄せる。辞書はデータ (tools/norm/dict.tsv)。
+               正規化した結果を vibe --spec に渡せる形で出す。 */
+            const char *file = flag(argc, argv, "--file");
+            if (!file) { fprintf(stderr, "norm: --file <input> が要る\n"); return 2; }
+            const char *dict = flag(argc, argv, "--dict");
+            if (!dict) dict = "tools/norm/dict.tsv";
+            nxnorm::Dict d = nxnorm::load_dict(dict);
+            std::ifstream in(file);
+            if (!in) { fprintf(stderr, "norm: cannot open %s\n", file); return 1; }
+            std::stringstream ss; ss << in.rdbuf();
+            std::string out = nxnorm::normalize_text(d, ss.str());
+            const char *outPath = flag(argc, argv, "--out");
+            if (outPath) {
+                std::ofstream f(outPath);
+                if (!f) { fprintf(stderr, "norm: cannot write %s\n", outPath); return 1; }
+                f << out;
+                printf("norm: wrote %s\n", outPath);
+            } else {
+                fputs(out.c_str(), stdout);
+            }
+            return 0;
         } else if (strcmp(cmd, "view") == 0) {
             /* emulator が載せる view を読み、widget 列を TSV で出す。
                種類は nx_view が拡張子で判定する (呼ぶ側で決めない)。 */

@@ -1,0 +1,20 @@
+# dict.tsv — 正規化の辞書 (データ)
+#
+# 1 行 3 列 (TAB 区切り): 種別 \t 表記 \t 正規形
+#   key  : 目的キーとして数える語。別表記も同じキーに寄せる
+#   val  : 目的の値として数える語。別表記も同じ値に寄せる
+#   name : 段の名前として数える語。別表記も同じ名前に寄せる
+# 増やすのは 1 行足すだけ。実行経路は変えない。
+key	html_layout	html_layout
+key	layout	html_layout
+key	page	page
+key	x	x
+key	y	y
+val	残った	残った
+val	recorded	残った
+val	取れた	取れた
+val	済	済
+name	追記	追記
+name	記録	追記
+name	record	追記
+name	fetch	fetch
