@@ -7,6 +7,8 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <fstream>
+#include <iostream>
 #include <map>
 #include <set>
 #include <string>
@@ -64,6 +66,13 @@ static int quick_essay(void){
             return w.find("・")!=string::npos;
         };
         if(urlish(a)||urlish(b)) continue;
+        // 数字だけの列は文にならない (語として数えない)
+        auto numeric=[](const string& w){
+            if(w.empty()) return false;
+            for(char c:w) if(!(c>='0'&&c<='9')) return false;
+            return true;
+        };
+        if(numeric(a)||numeric(b)) continue;
         next[a].push_back(b); npairs++;
     }
     fclose(kf);
@@ -71,6 +80,8 @@ static int quick_essay(void){
     // 文を組む: 品詞で 修飾→動名詞→動詞 を決められたら決める。
     // 表に語が 1 つも載らなかったら (辞書なしでは語の品詞は判定不可能 → fix 境界)、
     // 鎖をそのまま 2〜3 語で出す (テキトー読み込ませ — 止めるより速い)
+    // 出力に == は書かない。== は鎖の内部表現 (chain.hpp) で、読む側の
+    // 形。essay が出すのは文の構造そのまま — 語を並べて 1 文にする。
     auto role=[](const std::map<string,string>& pos,const string& w)->string{
         auto it=pos.find(w); return it==pos.end()?string(""):it->second;
     };
@@ -87,23 +98,24 @@ static int quick_essay(void){
         string r=role(pos,head);
         string sent=head;
         string w=head;
-        // 最長 3 段辿る (鎖として出す)
+        int steps=0;
+        // 最長 3 段辿る (鎖の構造を文に落とす。区切りは入れない)
         for(int h=0;h<2;h++){
             string c=step(w);
             if(c.empty()) break;
-            sent+="=="+c; w=c;
+            sent+=c; w=c; steps++;
             string rc=role(pos,c);
             if(rc=="動詞") break;             // 動詞で止める
             if(rc=="動名詞"){                  // 動名詞の次は動詞を優先して探す
                 auto it=next.find(c);
                 if(it!=next.end()){
                     for(const auto& d:it->second)
-                        if(!junk_word(d)&&d!=c){ sent+="=="+d; break; }
+                        if(!junk_word(d)&&d!=c){ sent+=d; steps++; break; }
                 }
                 break;
             }
         }
-        if(sent.find("==")==string::npos) continue;  // 1 語だけの文は出さない
+        if(steps==0) continue;  // 1 語だけの文は出さない
         if(r!=""||role(pos,w)!="") tagged++;
         if(f) std::fprintf(f,"%s\n",sent.c_str());
         if(++made>=24) break;
@@ -223,7 +235,557 @@ static string strip_json(const string& text){
     return out;
 }
 
-int main(){
+// ---- C++ を日本語に翻訳するフロー (essay 生成とは別の道) ----
+// コードの日本語コメントをそのまま (一字一句) 説明として出し、
+// --verbatim があれば直後のコード行も一字一句で付ける。
+// 見出しは付けない。かっこ <> も使わない。出力は explain.txt。
+static int explain_code(int argc,char**argv){
+    const char* path=argv[2];
+    bool verbatim=false; int maxlines=1000000;
+    for(int i=3;i<argc;i++){
+        if(std::strcmp(argv[i],"--verbatim")==0) verbatim=true;
+        else maxlines=std::atoi(argv[i]);
+    }
+    FILE* f=fopen(path,"rb");
+    if(!f){ std::fprintf(stderr,"explain: %s を開けない\n",path); return 1; }
+    FILE* of=fopen("explain.txt","wb");
+    if(!of){ fclose(f); std::fprintf(stderr,"explain: explain.txt を書けない\n"); return 1; }
+    std::string b; char buf[1<<16]; size_t n;
+    while((n=fread(buf,1,sizeof(buf),f))>0) b.append(buf,n);
+    fclose(f);
+    // 行に分ける
+    std::vector<std::string> lines; size_t p=0;
+    while(p<b.size()){
+        size_t e=b.find('\n',p); if(e==std::string::npos) e=b.size();
+        std::string l=b.substr(p,e-p);
+        while(!l.empty()&&(l.back()=='\r')) l.pop_back();
+        lines.push_back(l); p=e+1;
+        if((int)lines.size()>=maxlines) break;
+    }
+    int blocks=0;
+    for(size_t i=0;i<lines.size();i++){
+        const std::string& l=lines[i];
+        // 日本語コメントの連なりを 1 かたまりとして拾う
+        if(l.size()>2&&l[0]=='/'&&l[1]=='/'){
+            std::string text; size_t first=i;
+            bool jp=false;
+            while(i<lines.size()&&lines[i].size()>1&&lines[i][0]=='/'&&lines[i][1]=='/'){
+                std::string c=lines[i].substr(2);
+                if(!c.empty()&&c[0]==' ') c.erase(0,1);
+                for(unsigned char ch:c) if(ch>=0x80){ jp=true; break; }
+                if(!text.empty()) text+=" ";
+                text+=c; i++;
+            }
+            if(!jp||text.empty()) continue;
+            // 説明面は密な日本語にする。記号の飾り (—、*、---- の帯) は
+            // 翻訳に載せない。コード引用 (--verbatim) は一字そのまま。
+            {
+                std::string out2;
+                int dashes=0;
+                for(size_t bi=0;bi<text.size();){
+                    unsigned char c=(unsigned char)text[bi];
+                    // — (U+2014, 3 バイト) は読み飛ばす
+                    if(c==0xE2&&bi+2<text.size()&&(unsigned char)text[bi+1]==0x80&&(unsigned char)text[bi+2]==0x94){ bi+=3; continue; }
+                    if(c=='*'){ bi++; continue; }
+                    if(c=='-'){ dashes++; bi++; continue; }
+                    if(dashes>0){
+                        if(dashes<4) for(int k=0;k<dashes;k++) out2+='-';  // 短い - は残す
+                        dashes=0;   // 帯 (4 以上) は捨てる
+                    }
+                    out2+=(char)c; bi++;
+                }
+                if(dashes>0&&dashes<4) for(int k=0;k<dashes;k++) out2+='-';
+                // 二重空白を 1 つに畳む
+                std::string dense;
+                bool sp=false;
+                for(char ch:out2){
+                    if(ch==' '){ if(!sp){ dense+=ch; sp=true; } continue; }
+                    sp=false; dense+=ch;
+                }
+                text=dense;
+            }
+            // 説明面には山かっこを書かない (マークアップの残り。コード引用は一字そのまま)
+            text.erase(std::remove(text.begin(),text.end(),'<'),text.end());
+            text.erase(std::remove(text.begin(),text.end(),'>'),text.end());
+            std::fprintf(of,"%s  (参照 %s:%zu)\n",text.c_str(),path,first+1);
+            if(verbatim){
+                // 直後の空行を飛ばし、最初のコード行を一字そのまま付ける
+                size_t j=i;
+                while(j<lines.size()&&lines[j].empty()) j++;
+                if(j<lines.size()&&!lines[j].empty()&&lines[j][0]!='/')
+                    std::fprintf(of,"    %s\n",lines[j].c_str());
+                i=j-1;
+            }
+            blocks++;
+        }
+    }
+    fclose(of);
+    log_fact("essay","コードの翻訳",std::string(path)+" の日本語コメント "+std::to_string(blocks)
+        +" かたまりを explain.txt に翻訳した"
+        +std::string(verbatim?" (コードも一字そのまま付けた)":""));
+    std::fprintf(stderr,"[翻訳] %s: コメント %d かたまり → explain.txt\n",path,blocks);
+    return 0;
+}
+
+// ---- 制御文の正確な翻訳と、構造だけからの解説 (コメントは含めない) ----
+// while/for/if/return などを 1 文ずつ日本語に訳し、直下に関数名・入れ子の
+// 深さ・条件が使っている操作から組んだ解説を付ける。出力は translate.txt。
+static int translate_flow(const char* path,int maxlines){
+    FILE* f=fopen(path,"rb");
+    if(!f){ std::fprintf(stderr,"translate: %s を開けない\n",path); return 1; }
+    std::string b; char buf[1<<16]; size_t n;
+    while((n=fread(buf,1,sizeof(buf),f))>0) b.append(buf,n);
+    fclose(f);
+    std::vector<std::string> lines; size_t p=0;
+    while(p<b.size()){
+        size_t e=b.find('\n',p); if(e==std::string::npos) e=b.size();
+        std::string l=b.substr(p,e-p);
+        while(!l.empty()&&l.back()=='\r') l.pop_back();
+        lines.push_back(l); p=e+1;
+        if((int)lines.size()>=maxlines) break;
+    }
+    FILE* of=fopen("translate.txt","wb");
+    if(!of){ std::fprintf(stderr,"translate: translate.txt を書けない\n"); return 1; }
+    // 条件の中の操作語から解説を組む (語と日本語の対応はこの表 1 か所)
+    struct Op{ const char* key; const char* ja; };
+    static const Op ops[]={
+        {"find","位置の探索"},{"rfind","後方からの探索"},{"empty","空かどうかの判定"},
+        {"size","大きさの比較"},{"substr","部分列の切り出し"},{"erase","取り除き"},
+        {"push_back","末尾への追加"},{"fopen","ファイルを開く"},{"fgets","1 行ずつの読み取り"},
+        {"fclose","閉じる"},{"atoi","数値への変換"},{"strcmp","文字列の比較"},
+        {"fetch","取得"},{"hex","16 進の変換"},
+        {"is_ascii","ASCII 語かの判定"},{"is_joshi","助詞かの判定"},
+        {nullptr,nullptr}};
+    auto trim=[&](std::string s){
+        size_t a=s.find_first_not_of(" \t");
+        if(a==std::string::npos) return std::string();
+        size_t z=s.find_last_not_of(" \t");
+        return s.substr(a,z-a+1);
+    };
+    // 演算子の読み (条件に現れた順で解説に載せる。長いものから照合する)
+    static const Op syms[]={
+        {"<<","ビットの左ずらし"},{">>","ビットの右ずらし"},
+        {"<=","以下かの比較"},{">=","以上かの比較"},
+        {"==","等しいかの判定"},{"!=","異なるかの判定"},
+        {"&&","二つの条件が両方整うこと"},{"||","どちらかが整うこと"},
+        {"&","ビットごとの論理積"},{"|","ビットごとの論理和"},
+        {"?","三つ並びの場合分け"},
+        {"<","小さいかの比較"},{">","大きいかの比較"},
+        {"+","足し算"},{"-","引き算"},{"%","割った余り"},
+        {nullptr,nullptr}};
+    std::string cur_func;
+    int depth=0, made=0;
+    for(size_t i=0;i<lines.size();i++){
+        const std::string raw=lines[i];
+        // 括弧の深さ (入れ子の判定に使う)
+        for(char ch:raw){ if(ch=='{'||ch=='(') depth++; if(ch=='}'||ch==')') depth--; }
+        // 関数の頭 (static か返値型で始まり括弧で閉じる行) を覚える
+        std::string t=trim(raw);
+        if(t.rfind("static ",0)==0||t.rfind("std::",0)==0||t.rfind("string ",0)==0
+           ||t.rfind("int ",0)==0||t.rfind("bool ",0)==0||t.rfind("void ",0)==0){
+            size_t lp=t.find('(');
+            if(lp!=std::string::npos&&t.find(';',lp)==std::string::npos){
+                cur_func=trim(t.substr(0,lp));
+                // 説明には名前だけで足りる (修飾は落とす)
+                if(cur_func.rfind("static ",0)==0) cur_func=cur_func.substr(7);
+            }
+        }
+        // 制御文を訳す
+        std::string ja;
+        const char* kw=nullptr;
+        auto has=[&](const char* k){ return t.rfind(k,0)==0; };
+        if(has("while(")||has("while (")){ kw="while"; ja="の間、以下を繰り返す"; }
+        else if(has("for(")||has("for (")){ kw="for"; ja="の範囲を 1 個ずつ辿って繰り返す"; }
+        else if(has("if(")||has("if (")){ kw="if"; ja="の条件を満たすときだけ進む"; }
+        else if(has("else if(")||has("else if (")){ kw=nullptr; ja="の条件なら次の分岐へ進む"; }
+        else if(t=="else{"||t=="else {"||t=="else"){ ja="どの条件も満たさなければこちらへ進む"; }
+        else if(has("return ")){ kw="return"; ja="を返してこの関数を終える"; }
+        else if(has("break")){ ja="ここで繰り返しを抜ける"; }
+        else if(has("continue")){ ja="残りを飛ばして次の周回へ進む"; }
+        if(ja.empty()) continue;
+        // 条件 (括弧の内側) は一字そのまま使う
+        std::string cond;
+        if(kw&&std::string(kw)=="return"){
+            // return は括弧でなく式そのもの (文末の ; の前まで)
+            std::string e=t.substr(6);
+            if(!e.empty()&&e.back()==';') e.pop_back();
+            cond=trim(e);
+        }
+        else if(kw){
+            size_t a=t.find('(');
+            if(a!=std::string::npos){
+                int d=0; size_t k=a;
+                for(;k<t.size();k++){
+                    if(t[k]=='(') d++;
+                    else if(t[k]==')'){ d--; if(d==0) break; }
+                }
+                cond=(k>t.size())?t.substr(a+1):t.substr(a+1,k-a-1);
+            }
+        } else if(kw==nullptr&&(has("else if"))){
+            size_t a=t.find('(');
+            if(a!=std::string::npos){
+                int d=0; size_t k=a;
+                for(;k<t.size();k++){
+                    if(t[k]=='(') d++;
+                    else if(t[k]==')'){ d--; if(d==0) break; }
+                }
+                cond=t.substr(a+1,k-a-1);
+            }
+        }
+        std::fprintf(of,"%s%s (%s:%zu)\n",cond.empty()?"":(cond+" ").c_str(),
+            ja.c_str(),path,i+1);
+        // 解説: 関数名・入れ子・条件が使う操作だけから組む (コメントは読まない)
+        std::string expl="　関数 "+cur_func+" の中。";
+        if(depth>2) expl+="入れ子の深さ "+std::to_string(depth/2)+" にある。";
+        std::string used;
+        for(int oi=0;ops[oi].key!=nullptr;oi++){
+            if(cond.find(ops[oi].key)!=std::string::npos){
+                if(!used.empty()) used+="と";
+                used+=ops[oi].ja;
+            }
+        }
+        for(int oi=0;syms[oi].key!=nullptr;oi++){
+            // ! は != と区別する (等しいかの判定と一緒には訳さない)
+            if(std::string(syms[oi].key)=="!"&&cond.find("!=")!=std::string::npos) continue;
+            if(cond.find(syms[oi].key)!=std::string::npos){
+                if(!used.empty()) used+="と";
+                used+=syms[oi].ja;
+            }
+        }
+        // 範囲 for: 列の中身を順に辿る形
+        if(kw&&std::string(kw)=="for"&&cond.find(':')!=std::string::npos){
+            size_t cl=cond.find(':');
+            used="列 "+trim(cond.substr(0,cl))+" の中身を先頭から 1 個ずつ";
+        }
+        // 単独の名前の真偽 (f / loaded / prev_exit など)
+        else if(cond.find('(')==std::string::npos
+            &&cond.find_first_of("<>=!&|?:+- ")==std::string::npos&&!cond.empty()){
+            used="名前 "+cond+" が 0 でないこと (続けてよい印)";
+        }
+        // 先頭の ! は否定 (名前が 0 のとき、つまりまだ整っていないとき)
+        if(used.empty()&&cond.size()>1&&cond[0]=='!')
+            used="名前 "+cond.substr(1)+" が 0 であること (まだ整っていない印)";
+        if(!used.empty()) expl+="条件は"+used+"に使っている。";
+        else if(cond.empty()) expl+="条件はなく、来るたびに実行される。";
+        else expl+="条件は値のそのままの比較で決まる。";
+        std::fprintf(of,"%s\n",expl.c_str());
+        made++;
+    }
+    fclose(of);
+    log_fact("essay","制御文の翻訳",std::string(path)+" の制御文 "
+        +std::to_string(made)+" 本を translate.txt に訳し、構造からの解説を付けた");
+    std::fprintf(stderr,"[翻訳] 制御文 %d 本 → translate.txt\n",made);
+    return 0;
+}
+
+// ---- 別フロー: 日本語 → cpp。表 (jp2cpp.tsv) を読んで訳すだけの解釈器。 ----
+// 1 行 = 種 \t 日本語の型 \t cppの型 \t (備考)。日本語の型の @1… が穴で、
+// cppの型の $1… が同じ番号の穴を受け取る。新しい訳し方の追加は行を足すだけ。
+struct JpRow { string kind, jp, cpp; };
+
+static std::vector<JpRow> jp2cpp_rows;
+
+static void jp2cpp_load(){
+    FILE* f=fopen("jp2cpp.tsv","rb");
+    if(!f) return;
+    char b[1<<12];
+    while(std::fgets(b,sizeof(b),f)){
+        string line=b; while(!line.empty()&&(line.back()=='\n'||line.back()=='\r')) line.pop_back();
+        if(line.empty()||line[0]=='#') continue;
+        size_t t1=line.find('\t'); if(t1==string::npos) continue;
+        size_t t2=line.find('\t',t1+1); if(t2==string::npos) continue;
+        jp2cpp_rows.push_back({line.substr(0,t1),line.substr(t1+1,t2-t1-1),line.substr(t2+1)});
+    }
+    fclose(f);
+}
+
+// 日本語の型を @n で分ける。返すのは (リテラルと穴の列)。穴は -1 を先頭に置いた形で示す。
+struct JpTok { int slot; string lit; };   // slot>=0 なら穴の直前のリテラル、slot=-1 ならただのリテラル
+static std::vector<JpTok> jp_tokens(const string& tpl){
+    std::vector<JpTok> out; string cur; 
+    for(size_t i=0;i<tpl.size();){
+        if(tpl[i]=='@'&&i+1<tpl.size()&&tpl[i+1]>='1'&&tpl[i+1]<='9'){
+            if(!cur.empty()){ out.push_back({-1,cur}); cur.clear(); }
+            out.push_back({tpl[i+1]-'0',""}); i+=2;
+        } else { cur+=tpl[i]; i++; }
+    }
+    if(!cur.empty()) out.push_back({-1,cur});
+    return out;
+}
+
+// 型に文を当てる。穴の列を out_slots に入れ、当たれば 1。
+static bool jp_match(const std::vector<JpTok>& toks,const string& line,std::vector<string>& slots){
+    size_t pos=0; slots.clear();
+    for(size_t i=0;i<toks.size();i++){
+        if(toks[i].slot>=0){
+            // 直前のリテラルは済み。この穴は次のリテラル (か行末) まで
+            size_t nxt=(i+1<toks.size())?line.find(toks[i+1].lit,pos):string::npos;
+            if(nxt==string::npos){
+                if(i+1<toks.size()) return false;
+                slots.push_back(line.substr(pos)); return true;
+            }
+            slots.push_back(line.substr(pos,nxt-pos)); pos=nxt;
+        } else {
+            if(line.compare(pos,toks[i].lit.size(),toks[i].lit)!=0) return false;
+            pos+=toks[i].lit.size();
+        }
+    }
+    return pos==line.size();
+}
+
+// 型の列を t の start から当て、行末まで消費できたら穴を out_slots に入れ 1。
+static bool jp_match_from(const std::vector<JpTok>& toks,const string& t,size_t start,std::vector<string>& slots){
+    size_t pos=start; slots.clear();
+    for(size_t i=0;i<toks.size();i++){
+        if(toks[i].slot>=0){
+            size_t nxt=(i+1<toks.size())?t.find(toks[i+1].lit,pos):t.size();
+            if(i+1<toks.size()&&nxt==string::npos) return false;
+            slots.push_back(t.substr(pos,nxt-pos)); pos=nxt;
+        } else {
+            if(t.compare(pos,toks[i].lit.size(),toks[i].lit)!=0) return false;
+            pos+=toks[i].lit.size();
+        }
+    }
+    return pos==t.size();
+}
+
+static string jp_name(const string& w){
+    for(auto&r:jp2cpp_rows) if(r.kind=="名"&&r.jp==w) return r.cpp;
+    return w;
+}
+
+static string jp_expr(const string& s,int depth);
+
+// cppの型の $n を訳した穴で置き換える
+static string jp_fill(string cpp,const std::vector<string>& slots,int depth){
+    for(size_t k=0;k<slots.size();k++){
+        string from="$"+std::to_string(k+1), to=jp_expr(slots[k],depth+1);
+        size_t p;
+        while((p=cpp.find(from))!=string::npos) cpp.replace(p,from.size(),to);
+    }
+    return cpp;
+}
+
+// 穴の中身を cpp へ。句の型をどこからでも当て (行全体を消費する当て方だけ)、
+// 当たらなければ名前の写し。
+static string jp_expr(const string& s,int depth){
+    if(depth>16||s.empty()) return s;
+    string t=s;
+    // 全角空白 (E3 80 80) と半角空白を落とす
+    auto is_sp=[&](const string& s)->bool{
+        if(s.empty()) return false;
+        if(s[0]==' ') return true;
+        return s.size()>=3&&(unsigned char)s[0]==0xE3&&(unsigned char)s[1]==0x80&&(unsigned char)s[2]==0x80;
+    };
+    while(!t.empty()&&is_sp(t)) t.erase(t.begin());
+    while(!t.empty()&&is_sp(t)) t.pop_back();
+    if(t.empty()) return t;
+    for(auto&r:jp2cpp_rows){
+        if(r.kind!="句") continue;
+        auto toks=jp_tokens(r.jp);
+        std::vector<string> sl;
+        for(size_t start=0;start<=t.size();start++)
+            if(jp_match_from(toks,t,start,sl)) return jp_fill(r.cpp,sl,depth);
+    }
+    return jp_name(t);
+}
+
+static int to_cpp_flow(const char* path){
+    jp2cpp_load();
+    if(jp2cpp_rows.empty()){ std::fprintf(stderr,"to-cpp: jp2cpp.tsv がない\n"); return 1; }
+    FILE* f=fopen(path,"rb");
+    if(!f){ std::fprintf(stderr,"to-cpp: %s を開けない\n",path); return 1; }
+    std::ofstream out("to_cpp.cpp");
+    out<<"// generated by essay --to-cpp (表: jp2cpp.tsv)\n#include <iostream>\n#include <cstddef>\n#include <vector>\n\nint main(){\n";
+    std::vector<string> decls, used_names;
+    int made=0, miss=0, depth=0;
+    char b[1<<12];
+    while(std::fgets(b,sizeof(b),f)){
+        string line=b; while(!line.empty()&&(line.back()=='\n'||line.back()=='\r')) line.pop_back();
+        if(line.empty()||line[0]=='#') continue;
+        bool hit=false; int delta=0;
+        for(auto&r:jp2cpp_rows){
+            if(r.kind!="文") continue;
+            auto toks=jp_tokens(r.jp);
+            std::vector<string> sl;
+            if(!jp_match(toks,line,sl)) continue;
+            string cpp=r.cpp;
+            // 備考 (第 4 列) は r.cpp の末尾に附いてくる (\t+1 / \t-1)。深さの増減。置換の前に剥がす
+            size_t tab=r.cpp.rfind('\t');
+            if(tab!=string::npos){
+                string hint=r.cpp.substr(tab+1);
+                if(hint=="+1"){ cpp=r.cpp.substr(0,tab); delta=+1; }
+                else if(hint=="-1"){ cpp=r.cpp.substr(0,tab); delta=-1; }
+            }
+            for(size_t k=0;k<sl.size();k++){
+                string from="$"+std::to_string(k+1), to=jp_expr(sl[k],0);
+                size_t p;
+                while((p=cpp.find(from))!=string::npos) cpp.replace(p,from.size(),to);
+            }
+            if(delta<0) depth+=delta;
+            for(int d=0;d<depth*2;d++) out<<' ';
+            out<<cpp<<"\n";
+            if(delta>0) depth+=delta;
+            hit=true; made++;
+            // 名前を集める (宣言を出すため)
+            for(auto&row:jp2cpp_rows) if(row.kind=="名"&&cpp.find(row.cpp)!=string::npos)
+                used_names.push_back(row.jp);
+            break;
+        }
+        if(!hit){ miss++; log_fact("essay","日本語の翻訳","不通 "+line);
+            std::fprintf(stderr,"[to-cpp] 不通: %s\n",line.c_str()); out<<"// ? "<<line<<"\n"; }
+    }
+    fclose(f);
+    // 使った名前の宣言を文の前に置く
+    std::set<string> done;
+    std::ofstream pre("to_cpp_decls.txt");
+    for(auto&r:jp2cpp_rows){
+        if(r.kind!="decl") continue;
+        if(!done.insert(r.jp).second) continue;
+        bool use=false;
+        for(auto&n:used_names) if(n==r.jp){ use=true; break; }
+        if(use) pre<<r.cpp<<"\n";
+    }
+    pre.close();
+    out<<"    return 0;\n}\n";
+    out.close();
+    // 宣言を main の先頭に差し込む
+    { std::ifstream in1("to_cpp.cpp"), in2("to_cpp_decls.txt");
+      std::string all((std::istreambuf_iterator<char>(in1)),std::istreambuf_iterator<char>());
+      std::string d((std::istreambuf_iterator<char>(in2)),std::istreambuf_iterator<char>());
+      std::ofstream o2("to_cpp.cpp");
+      size_t p=all.find("int main(){\n");
+      o2<<all.substr(0,p+12)<<d<<all.substr(p+12);
+    }
+    std::remove("to_cpp_decls.txt");
+    log_fact("essay","日本語の翻訳",string(path)+" の文 "+std::to_string(made)+" 本を to_cpp.cpp に訳した (不通 "
+        +std::to_string(miss)+")");
+    std::fprintf(stderr,"[to-cpp] 文 %d 本 → to_cpp.cpp (不通 %d)\n",made,miss);
+    return miss==0?0:2;
+}
+
+// ---- 別フロー: 日本語 → gate 段構造。前のブランチの circuit 骨格を借りる。 ----
+// 分け方は jp2gate.tsv (gate名 \t 日本語の文)。訳し方は jp2cpp.tsv をそのまま使う。
+// 1 文 1 gate の割り当てで、初めて出てきた順に段を作る。run は段を直列に回す。
+struct GateRow { string gate, jp; };
+
+static int circuit_flow(const char* path){
+    jp2cpp_load();
+    if(jp2cpp_rows.empty()){ std::fprintf(stderr,"circuit: jp2cpp.tsv がない\n"); return 1; }
+    std::vector<GateRow> gates;
+    { FILE* f=fopen("jp2gate.tsv","rb"); if(!f){ std::fprintf(stderr,"circuit: jp2gate.tsv がない\n"); return 1; }
+      char b[1<<12];
+      while(std::fgets(b,sizeof(b),f)){
+          string line=b; while(!line.empty()&&(line.back()=='\n'||line.back()=='\r')) line.pop_back();
+          if(line.empty()||line[0]=='#') continue;
+          size_t t=line.find('\t'); if(t==string::npos) continue;
+          gates.push_back({line.substr(0,t),line.substr(t+1)});
+      } fclose(f); }
+    FILE* f=fopen(path,"rb");
+    if(!f){ std::fprintf(stderr,"circuit: %s を開けない\n",path); return 1; }
+    // 文ごとに gate を割り当て、gate の列 (出た順) に文を集める
+    std::vector<std::pair<string,std::vector<string>>> seg;   // (gate名, 文の列)
+    char b[1<<12]; int made=0, miss=0;
+    while(std::fgets(b,sizeof(b),f)){
+        string line=b; while(!line.empty()&&(line.back()=='\n'||line.back()=='\r')) line.pop_back();
+        if(line.empty()||line[0]=='#') continue;
+        string g, prev=(seg.empty()?string():seg.back().first);
+        // 同じ文を複数の gate が引き受ける場合は前の gate を優先 (閉じなど共通の文のため)
+        for(auto&r:gates) if(r.jp==line){ g=r.gate; if(g==prev) break; }
+        if(g.empty()){ miss++; log_fact("essay","gate の割り当て","不通 "+line);
+            std::fprintf(stderr,"[circuit] 不通: %s\n",line.c_str()); continue; }
+        if(seg.empty()||seg.back().first!=g) seg.push_back({g,{}});
+        seg.back().second.push_back(line); made++;
+    }
+    fclose(f);
+    // 骨格を組む (twice-final.cpp の形: gate 関数 + run が直列に回す)
+    std::ofstream out("to_cpp.cpp");
+    out<<"// generated by essay --to-cpp --circuit (表: jp2cpp.tsv + jp2gate.tsv)\n";
+    out<<"#include <iostream>\n#include <cstddef>\n#include <vector>\n\n";
+    // 使った名前の宣言 (gate の外, 骨格の先頭に置く)
+    {
+        std::set<string> names;
+        for(auto&s:seg) for(auto&l:s.second)
+            for(auto&n:jp2cpp_rows) if(n.kind=="名"&&l.find(n.jp)!=string::npos) names.insert(n.jp);
+        for(auto&r:jp2cpp_rows) if(r.kind=="decl"&&names.count(r.jp)) out<<r.cpp<<"\n";
+        out<<"\n";
+    }
+    // 文脈の文 (jp2prose.tsv)。gate の注釈にそのまま出し、explain が借りる
+    std::map<string,string> prose;
+    { FILE* pf=fopen("jp2prose.tsv","rb"); if(pf){ char p[1<<12];
+      while(std::fgets(p,sizeof(p),pf)){
+          string line=p; while(!line.empty()&&(line.back()=='\n'||line.back()=='\r')) line.pop_back();
+          if(line.empty()||line[0]=='#') continue;
+          size_t t=line.find('\t'); if(t==string::npos) continue;
+          prose[line.substr(0,t)]=line.substr(t+1);
+      } fclose(pf); } }
+    int depth_all=0;
+    for(size_t s=0;s<seg.size();s++){
+        out<<"/* gate "<<seg[s].first<<" (段 "<<s<<")\n";
+        if(prose.count(seg[s].first)) out<<"   "<<prose[seg[s].first]<<"\n";
+        out<<" */\n";
+        out<<"static bool gate_"<<seg[s].first<<"() {\n";
+        int depth=0; string last;
+        for(auto&line:seg[s].second){
+            bool hit=false; int delta=0;
+            for(auto&r:jp2cpp_rows){
+                if(r.kind!="文") continue;
+                auto toks=jp_tokens(r.jp);
+                std::vector<string> sl;
+                if(!jp_match(toks,line,sl)) continue;
+                string cpp=r.cpp;
+                size_t tab=r.cpp.rfind('\t');
+                if(tab!=string::npos){
+                    string hint=r.cpp.substr(tab+1);
+                    if(hint=="+1"){ cpp=r.cpp.substr(0,tab); delta=+1; }
+                    else if(hint=="-1"){ cpp=r.cpp.substr(0,tab); delta=-1; }
+                }
+                for(size_t k=0;k<sl.size();k++){
+                    string from="$"+std::to_string(k+1), to=jp_expr(sl[k],0);
+                    size_t p;
+                    while((p=cpp.find(from))!=string::npos) cpp.replace(p,from.size(),to);
+                }
+                if(delta<0) depth+=delta;
+                out<<"    ";
+                for(int d=0;d<depth*2;d++) out<<' ';
+                out<<cpp<<"\n";
+                if(delta>0) depth+=delta;
+                last=cpp; hit=true; break;
+            }
+            if(!hit){ miss++; out<<"    // ? "<<line<<"\n"; }
+        }
+        if(last.compare(0,6,"return")!=0) out<<"    return true;\n";
+        out<<"}\n\n";
+        depth_all+=depth;
+    }
+    out<<"int run() {\n    bool ok = true;\n";
+    for(size_t s=0;s<seg.size();s++)
+        out<<"    ok = gate_"<<seg[s].first<<"() && ok; // 段 "<<s<<"\n";
+    out<<"    std::printf(\"circuit: %s\\n\", ok ? \"ok\" : \"ng\");\n    return ok ? 0 : 1;\n}\n\n";
+    out<<"int main() { return run(); }\n";
+    out.close();
+    (void)depth_all;
+    log_fact("essay","gate 段の翻訳",string(path)+" の文 "+std::to_string(made)+" 本を "
+        +std::to_string(seg.size())+" 段の circuit に訳した (不通 "+std::to_string(miss)+")");
+    std::fprintf(stderr,"[circuit] 文 %d 本 → %d 段 → to_cpp.cpp (不通 %d)\n",made,(int)seg.size(),miss);
+    return miss==0?0:2;
+}
+
+int main(int argc,char**argv){
+    // 別フロー: 日本語 → cpp。jp2cpp.tsv の表を読んで訳す。
+    if(argc>2&&std::strcmp(argv[1],"--to-cpp")==0){
+        if(argc>3&&std::strcmp(argv[3],"--circuit")==0) return circuit_flow(argv[2]);
+        return to_cpp_flow(argv[2]);
+    }
+    // 別フロー: コードの日本語翻訳。essay 生成とは出力も経路も分ける
+    if(argc>2&&std::strcmp(argv[1],"--explain")==0){
+        int rc=explain_code(argc,argv);
+        int maxlines=1000000;
+        for(int i=3;i<argc;i++)
+            if(argv[i][0]>='0'&&argv[i][0]<='9') maxlines=std::atoi(argv[i]);
+        translate_flow(argv[2],maxlines);   // 2 つめ: 制御文の翻訳と解説
+        return rc;
+    }
     // 所要の計測 (遅いのが一番の問題なので、段ごとに出す)
     auto t0=std::chrono::steady_clock::now();
     // ---- fetch (then/now: キャッシュがあれば再取得しない) ----
@@ -300,6 +862,8 @@ int main(){
                 if(i+j.size()<=text.size() && text.compare(i,j.size(),j)==0){
                     // 誤分割の防止: 直前が漢字の「でき/そう/よう」の続きなら助詞とみなさない
                     if(j=="で" && i+j.size()+3<=text.size() && text.compare(i+j.size(),3,"き")==0){ }
+                    // 「こと」の「と」は助詞ではない (形式名詞。こ だけで切ると文末に こ が残る)
+                    else if(j=="と" && i>=3 && text.compare(i-3,3,"こ")==0){ }
                     else {
                     flush_word();
                     if(!cur.empty()) cur.back().joshi=j;
@@ -930,12 +1494,73 @@ int main(){
                     if(role=="事実") rows.push_back({role,txt});
                     else if(!rows.empty()) rows.push_back({role,txt});
                 } } }
-        string essay2;
-        string open_group;
+        // ---- 読み手ごとの判定 → 論のつながりで全文/圧縮を決めてから本文を組む ----
+        // 群に分ける (1 群 = 事実 1 つ + それに続く役割の文)
+        std::vector<std::vector<std::pair<string,string>>> grp;
         for(const auto& r:rows){
-            if(r.first=="事実"){ if(!open_group.empty()) essay2+="\n"; essay2+=r.second+"\n"; open_group=r.second; }
-            else essay2+="　"+r.second+"\n";
+            if(r.first=="事実"||grp.empty()) grp.push_back({r});
+            else grp.back().push_back(r);
         }
+        // verdicts.tsv を 1 回読む (条件 TAB 結論)
+        std::vector<std::pair<string,string>> verdicts;
+        {   FILE* vf=fopen("verdicts.tsv","rb");
+            if(vf){ string b; char buf[1<<16]; size_t n;
+                while((n=fread(buf,1,sizeof(buf),vf))>0) b.append(buf,n);
+                fclose(vf);
+                size_t p=0;
+                while(p<b.size()){
+                    size_t e=b.find('\n',p); if(e==string::npos) e=b.size();
+                    string line=b.substr(p,e-p); p=e+1;
+                    size_t t=line.find('\t'); if(t==string::npos) continue;
+                    verdicts.push_back({line.substr(0,t),line.substr(t+1)});
+                } } }
+        string essay2;
+        int kept=0, folded=0;
+        bool any_verdict=false;
+        for(const auto& g:grp){
+            // 群の本文 (条件照合と構造検査の相手)
+            string gt;
+            bool has_use=false, has_crit=false;
+            for(const auto& r:g){
+                gt+=r.second;
+                if(r.first=="有用") has_use=true;
+                if(r.first=="批判") has_crit=true;
+            }
+            // 判定を当てる (かっこ内の語が群の本文に載る条件だけ)
+            string block;
+            for(const auto& v:verdicts){
+                string cond=v.first;
+                size_t b1=cond.find('('),b2=cond.rfind(')');
+                string key=(b1!=string::npos&&b2!=string::npos&&b2>b1)?cond.substr(b1+1,b2-b1-1):cond;
+                if(key.size()<2||gt.find(key)==string::npos) continue;
+                block+="　この読み手("+cond+")には、"+v.second+"\n";
+                any_verdict=true;
+            }
+            // 構造と判定の欠けは log に残す (見なかったことにしない)
+            if(!has_use){
+                log_fact("essay","構造の欠落",
+                    g.front().second+" の群には有用を言う文が無く、読み手の得る利益が書かれていない");
+            } else if(block.empty()&&!has_crit){
+                log_fact("essay","判定の欠落",
+                    g.front().second+" の群は verdicts.tsv のどの読み手の条件にも載らず、有利不利の判断が出ていない");
+            }
+            // 論のつながり: 判断か批判を持つ群だけ全文で流す。持たない群は
+            // 事実の 1 行に畳む (判断の付かない説明を羅列すると論が濁るため)。
+            if(!essay2.empty()) essay2+="\n";
+            if(block.empty()&&!has_crit){
+                essay2+=g.front().second+"\n";
+                folded++;
+            } else {
+                for(const auto& r:g)
+                    essay2+=(r.first=="事実"?r.second:"　"+r.second)+"\n";
+                if(!block.empty()) essay2+="\n　この群を読む人ごとの判断:\n"+block;
+                kept++;
+            }
+        }
+        if(grp.empty()||!any_verdict)
+            log_fact("essay","判定の空白","chain.tsv のどの群も verdicts.tsv の条件に載らなかった。読み手ごとの判断は 1 つも出なかった");
+        if(folded>0)
+            log_fact("essay","論の圧縮","群 "+jp_ken((long)grp.size())+" のうち判断や批判の付いた "+jp_ken(kept)+" 群は全文で残し、付かない "+jp_ken(folded)+" 群は事実の 1 行に畳んだ (論のつながりを保つ)");
         // ---- 説明フロー: 用語の初出の後に説明を 1 行ずつ挿入 ----
         {
             std::set<string> explained;
@@ -958,26 +1583,6 @@ int main(){
                 // (「※○○とは:」のPrefix は付けない。補足は 1 行で自立させる)
                 string note="　"+term_expl[term]+"\n";
                 essay2.insert(eol+1,note);
-            }
-        }
-        // ---- 比較の思考: 有利と不利の両論が出たら「結局どっちが有利か」を差し込む ----
-        {
-            bool con = essay2.find("より不利")!=string::npos;   // トリガは「より不利」のみ
-            if(con){
-                // 判定は条件ごとに明示する (verdicts.tsv: 条件 TAB 結論)
-            string block="\n　どちらが有利かは、場合ごとに決まる:\n";
-            FILE* vf=fopen("verdicts.tsv","rb");
-            if(vf){ string b; char buf[1<<16]; size_t n;
-                while((n=fread(buf,1,sizeof(buf),vf))>0) b.append(buf,n);
-                fclose(vf);
-                size_t p=0;
-                while(p<b.size()){
-                    size_t e=b.find('\n',p); if(e==string::npos) e=b.size();
-                    string line=b.substr(p,e-p); p=e+1;
-                    size_t t=line.find('\t'); if(t==string::npos) continue;
-                    block+="　この場合("+line.substr(0,t)+")では、"+line.substr(t+1)+"\n";
-                } }
-            essay2+=block;
             }
         }
         essay+="\n"+essay2;   // ネット生成の本文を残し、連鎖を後に付ける
