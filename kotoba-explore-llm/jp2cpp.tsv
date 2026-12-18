@@ -42,3 +42,4 @@ decl	k	size_t g_k = 1;
 文	1 を返して良しとする。	return true;
 名	c	c
 decl	c	long long c = 0;
+句	@1を @2 倍して @3 足したもの	($1*$2+$3)

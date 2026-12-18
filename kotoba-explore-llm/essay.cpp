@@ -486,12 +486,12 @@ struct JpRow { string kind, jp, cpp; };
 static std::vector<JpRow> jp2cpp_rows;
 
 static void jp2cpp_load(){
+    jp2cpp_rows.clear();   // 巡の中で何度読んでも行が積み重ならないように
     FILE* f=fopen("jp2cpp.tsv","rb");
     if(!f) return;
     char b[1<<12];
     while(std::fgets(b,sizeof(b),f)){
         string line=b; while(!line.empty()&&(line.back()=='\n'||line.back()=='\r')) line.pop_back();
-        if(line.empty()||line[0]=='#') continue;
         size_t t1=line.find('\t'); if(t1==string::npos) continue;
         size_t t2=line.find('\t',t1+1); if(t2==string::npos) continue;
         jp2cpp_rows.push_back({line.substr(0,t1),line.substr(t1+1,t2-t1-1),line.substr(t2+1)});
@@ -499,22 +499,46 @@ static void jp2cpp_load(){
     fclose(f);
 }
 
+// 括の記法: { は内側にもう 1 重の括を開き、} は空の組 () を差す。
+// ({x) は ((x)) に、(}x) は (()x) に開く。{ を増やすと括の重なりが線形に増える。
+static string jp_braces(const string& s){
+    string o; int open=0;   // まだ閉じていない { の数
+    for(size_t i=0;i<s.size();i++){
+        char c=s[i];
+        if(c=='{'){ o+='('; open++; continue; }
+        if(c=='}'){ o+="()"; continue; }
+        if(c==')'&&open>0){ o.append((size_t)open+1,')'); open=0; continue; }
+        o+=c;
+    }
+    o.append((size_t)open,'(');   // 閉じの無い { はそのまま括を開けた形で残す
+    return o;
+}
+
+// @ は記号 (穴の印)。読み方はスペースを無視する (「@2 とする」も「@2とする」も同じ)。
+static string jp_nospace(const string& s){
+    string o;
+    for(char c:s) if(c!=' '&&c!='\t') o+=c;
+    return o;
+}
+
 // 日本語の型を @n で分ける。返すのは (リテラルと穴の列)。穴は -1 を先頭に置いた形で示す。
 struct JpTok { int slot; string lit; };   // slot>=0 なら穴の直前のリテラル、slot=-1 ならただのリテラル
-static std::vector<JpTok> jp_tokens(const string& tpl){
-    std::vector<JpTok> out; string cur; 
-    for(size_t i=0;i<tpl.size();){
+static std::vector<JpTok> jp_tokens(const string& tpl0){
+    string tpl=jp_braces(tpl0);   // 括の記法を開いてから読む
+    std::vector<JpTok> out; string cur;
+    for(size_t i=0;i<tpl.size();i++){
         if(tpl[i]=='@'&&i+1<tpl.size()&&tpl[i+1]>='1'&&tpl[i+1]<='9'){
-            if(!cur.empty()){ out.push_back({-1,cur}); cur.clear(); }
+            if(!cur.empty()){ out.push_back({-1,jp_nospace(cur)}); cur.clear(); }
             out.push_back({tpl[i+1]-'0',""}); i+=2;
         } else { cur+=tpl[i]; i++; }
     }
-    if(!cur.empty()) out.push_back({-1,cur});
+    if(!cur.empty()) out.push_back({-1,jp_nospace(cur)});
     return out;
 }
 
 // 型に文を当てる。穴の列を out_slots に入れ、当たれば 1。
-static bool jp_match(const std::vector<JpTok>& toks,const string& line,std::vector<string>& slots){
+static bool jp_match(const std::vector<JpTok>& toks,const string& line0,std::vector<string>& slots){
+    string line=jp_nospace(jp_braces(line0));   // 読み方はスペースを無視する
     size_t pos=0; slots.clear();
     for(size_t i=0;i<toks.size();i++){
         if(toks[i].slot>=0){
@@ -534,7 +558,8 @@ static bool jp_match(const std::vector<JpTok>& toks,const string& line,std::vect
 }
 
 // 型の列を t の start から当て、行末まで消費できたら穴を out_slots に入れ 1。
-static bool jp_match_from(const std::vector<JpTok>& toks,const string& t,size_t start,std::vector<string>& slots){
+static bool jp_match_from(const std::vector<JpTok>& toks,const string& t0,size_t start,std::vector<string>& slots){
+    string t=jp_nospace(jp_braces(t0));   // 読み方はスペースを無視する
     size_t pos=start; slots.clear();
     for(size_t i=0;i<toks.size();i++){
         if(toks[i].slot>=0){
@@ -579,6 +604,7 @@ static string jp_expr(const string& s,int depth){
     };
     while(!t.empty()&&is_sp(t)) t.erase(t.begin());
     while(!t.empty()&&is_sp(t)) t.pop_back();
+    t=jp_nospace(t);   // 読み方はスペースを無視する
     if(t.empty()) return t;
     for(auto&r:jp2cpp_rows){
         if(r.kind!="句") continue;
@@ -588,6 +614,39 @@ static string jp_expr(const string& s,int depth){
             if(jp_match_from(toks,t,start,sl)) return jp_fill(r.cpp,sl,depth);
     }
     return jp_name(t);
+}
+
+// わからない文を terms.tsv の語で引いて queries.tsv (hex 1 列) に繋ぐ。
+// 次の webfetch の巡が reference_sites.tsv (cpprefjp など) で文法を取り、
+// context.tsv に落とす。既にある語は繋がない (同じ巡で 2 度調べさせない)。
+static void jp_ask_lookup(const string& line,const char* why){
+    // 語の抽出: terms.tsv の用語で行に載る最長の語。載らなければ行の先頭の 1 語
+    string term;
+    {   FILE* tf=fopen("terms.tsv","rb");
+        if(tf){ char tb[1<<12];
+            while(std::fgets(tb,sizeof(tb),tf)){
+                string row=tb; size_t t1=row.find('\t'); if(t1==string::npos) continue;
+                size_t t2=row.find('\t',t1+1); if(t2==string::npos) continue;
+                string w=row.substr(t1+1,t2-t1-1);
+                if(w.size()>term.size()&&line.find(w)!=string::npos) term=w;
+            } fclose(tf); } }
+    if(term.empty()){
+        size_t s=line.find_first_not_of(" 　");
+        size_t e=line.find(' ',s==string::npos?0:s);
+        term=(s==string::npos)?line.substr(0,8):line.substr(s,(e==string::npos?line.size():e)-s);
+    }
+    string hex; for(unsigned char c:term) hex+="0123456789ABCDEF"[c>>4&15], hex+="0123456789ABCDEF"[c&15];
+    // 既にある語は繋がない
+    {   FILE* qf=fopen("queries.tsv","rb");
+        if(qf){ char qb[1<<10]; bool have=false;
+            while(std::fgets(qb,sizeof(qb),qf)){
+                string q=qb; while(!q.empty()&&(q.back()=='\n'||q.back()=='\r')) q.pop_back();
+                if(q==hex){ have=true; break; } }
+            fclose(qf); if(have) return; } }
+    FILE* qf=fopen("queries.tsv","ab");
+    if(qf){ std::fprintf(qf,"%s\n",hex.c_str()); fclose(qf);
+        log_fact("essay","文法を調べる",string(why)+" の不通から語 "+term+" を queries.tsv に繋いだ (次の webfetch が cpprefjp で引く)");
+        std::fprintf(stderr,"[調べる] %s を queries.tsv に繋いだ (%s)\n",term.c_str(),why); }
 }
 
 static int to_cpp_flow(const char* path){
@@ -602,7 +661,9 @@ static int to_cpp_flow(const char* path){
     char b[1<<12];
     while(std::fgets(b,sizeof(b),f)){
         string line=b; while(!line.empty()&&(line.back()=='\n'||line.back()=='\r')) line.pop_back();
+        // コメント (# と //) と空行は読み飛ばす
         if(line.empty()||line[0]=='#') continue;
+        if(line.size()>1&&line[0]=='/'&&line[1]=='/') continue;
         bool hit=false; int delta=0;
         for(auto&r:jp2cpp_rows){
             if(r.kind!="文") continue;
@@ -632,7 +693,8 @@ static int to_cpp_flow(const char* path){
                 used_names.push_back(row.jp);
             break;
         }
-        if(!hit){ miss++; log_fact("essay","日本語の翻訳","不通 "+line);
+        if(!hit){ miss++; jp_ask_lookup(line,path);
+            log_fact("essay","日本語の翻訳","不通 "+line);
             std::fprintf(stderr,"[to-cpp] 不通: %s\n",line.c_str()); out<<"// ? "<<line<<"\n"; }
     }
     fclose(f);
@@ -669,6 +731,74 @@ static int to_cpp_flow(const char* path){
 // 1 文 1 gate の割り当てで、初めて出てきた順に段を作る。run は段を直列に回す。
 struct GateRow { string gate, jp; };
 
+static int circuit_flow(const char* path);
+
+// ---- 別フロー: 要件 → コード → 自動判定。手書きの実装を挟まない。 ----
+// 要件は kata.tsv (名 \t 初値 \t 掛け数 \t 足す数 \t 番目)。日本語の実装は
+// kernel の文 (jp2cpp.tsv が受ける形) に要件の数値を入れて機械が書き、
+// gate 段に組んで動かす。期待値は独立に計算し、出力と比べて判定する。
+static int kata_flow(const char* path){
+    FILE* f=fopen(path,"rb");
+    if(!f){ std::fprintf(stderr,"kata: %s を開けない\n",path); return 1; }
+    FILE* rf=fopen("kata_result.tsv","wb");
+    int made=0, ok_all=0;
+    char b[1<<12];
+    while(std::fgets(b,sizeof(b),f)){
+        string line=b; while(!line.empty()&&(line.back()=='\n'||line.back()=='\r')) line.pop_back();
+        long long init=0,mul=0,add=0,n=0;
+        char name[256];
+        if(std::sscanf(b,"%255[^\t]\t%lld\t%lld\t%lld\t%lld",name,&init,&mul,&add,&n)!=5) continue;
+        string nm(name);
+        // 期待値を独立に計算 (生成したコードを使わない)
+        std::vector<long long> u; u.push_back(init);
+        while((long long)u.size()<n+1) u.push_back(u.back()*mul+add);
+        long long expect=u[n];
+        // 日本語の実装を機械が書く (kernel の文 + 要件の数値)
+        string jp=nm+".jp";
+        {   std::ofstream o(jp);
+            o<<"列 u に "<<init<<" を入れる。\n";
+            o<<"値 c を 0 とする。\n";
+            o<<"列 u の大きさが n に 1 を足したものに満たないあいだ繰り返す。\n";
+            o<<"値 c を 列 u の終わりの値を "<<mul<<" 倍して "<<add<<" 足したものとする。\n";
+            o<<"列 u に c を入れる。\n";
+            o<<"繰り返しを閉じる。\n";
+            o<<"列 u の n 番目が "<<expect<<" と違うなら 0 を返す。\n";
+            o<<"列 u の n 番目を出す。\n";
+            o<<"1 を返して良しとする。\n";
+        }
+        circuit_flow(jp.c_str());
+        string cpp="/tmp/kata_"+nm+".cpp", bin="/tmp/kata_"+nm;
+        {   std::ifstream in("to_cpp.cpp"); std::ofstream o(cpp);
+            o<<in.rdbuf(); }
+        int rc=std::system(("c++ -std=c++17 -O2 -Wall "+cpp+" -o "+bin+" 2>/dev/null").c_str());
+        string out, verdict;
+        if(rc!=0) verdict="cpp が組めない";
+        else{
+            std::string cmd=bin+" 2>/dev/null";
+            FILE* p=popen(cmd.c_str(),"r");
+            if(p){ char rb[256];
+                while(std::fgets(rb,sizeof(rb),p)){
+                    std::string row=rb;
+                    while(!row.empty()&&(row.back()=='\n'||row.back()==' ')) row.pop_back();
+                    if(!row.empty()&&row.find_first_not_of("-0123456789")==string::npos){ out=row; break; }
+                }
+                pclose(p); }
+            verdict=(out==std::to_string(expect))?"不通 0 で値が合う":"値が例示と合わない";
+        }
+        if(verdict=="不通 0 で値が合う") ok_all++;
+        made++;
+        if(rf) std::fprintf(rf,"%s\tout=%s\twant=%lld\t%s\n",nm.c_str(),out.c_str(),expect,verdict.c_str());
+        log_fact("essay","要件からのコード",nm+" は要件 (初値 "+std::to_string(init)
+            +"、"+std::to_string(mul)+" 倍して "+std::to_string(add)+") から機械が書き、"
+            +verdict+" (出力 "+out+"、期待 "+std::to_string(expect)+")");
+        std::fprintf(stderr,"[kata] %s: %s (出力 %s、期待 %lld)\n",
+            nm.c_str(),verdict.c_str(),out.c_str(),expect);
+    }
+    fclose(f); if(rf) fclose(rf);
+    std::fprintf(stderr,"[kata] %d 件のうち %d 件が通った\n",made,ok_all);
+    return made>0&&ok_all==made?0:2;
+}
+
 static int circuit_flow(const char* path){
     jp2cpp_load();
     if(jp2cpp_rows.empty()){ std::fprintf(stderr,"circuit: jp2cpp.tsv がない\n"); return 1; }
@@ -688,11 +818,21 @@ static int circuit_flow(const char* path){
     char b[1<<12]; int made=0, miss=0;
     while(std::fgets(b,sizeof(b),f)){
         string line=b; while(!line.empty()&&(line.back()=='\n'||line.back()=='\r')) line.pop_back();
+        // コメント (# と //) と空行は読み飛ばす
         if(line.empty()||line[0]=='#') continue;
+        if(line.size()>1&&line[0]=='/'&&line[1]=='/') continue;
         string g, prev=(seg.empty()?string():seg.back().first);
         // 同じ文を複数の gate が引き受ける場合は前の gate を優先 (閉じなど共通の文のため)
-        for(auto&r:gates) if(r.jp==line){ g=r.gate; if(g==prev) break; }
-        if(g.empty()){ miss++; log_fact("essay","gate の割り当て","不通 "+line);
+        for(auto&r:gates){
+            if(r.jp.find('@')!=string::npos){   // 型の行: 穴で当てる (値が違うだけの文を 1 行で受ける)
+                std::vector<string> sl;
+                if(jp_match(jp_tokens(r.jp),line,sl)){ g=r.gate; if(g==prev) break; }
+                continue;
+            }
+            if(r.jp==jp_nospace(line)||jp_nospace(r.jp)==jp_nospace(line)){ g=r.gate; if(g==prev) break; }
+        }
+        if(g.empty()){ miss++; jp_ask_lookup(line,path);
+            log_fact("essay","gate の割り当て","不通 "+line);
             std::fprintf(stderr,"[circuit] 不通: %s\n",line.c_str()); continue; }
         if(seg.empty()||seg.back().first!=g) seg.push_back({g,{}});
         seg.back().second.push_back(line); made++;
@@ -776,6 +916,15 @@ int main(int argc,char**argv){
     if(argc>2&&std::strcmp(argv[1],"--to-cpp")==0){
         if(argc>3&&std::strcmp(argv[3],"--circuit")==0) return circuit_flow(argv[2]);
         return to_cpp_flow(argv[2]);
+    }
+    // 括の記法の試し開き: --braces "(}x)"
+    if(argc>2&&std::strcmp(argv[1],"--braces")==0){
+        std::printf("%s\n",jp_braces(argv[2]).c_str());
+        return 0;
+    }
+    // 別フロー: 要件 → コード → 自動判定。手書きを挟まない。
+    if(argc>2&&std::strcmp(argv[1],"--kata")==0){
+        return kata_flow(argv[2]);
     }
     // 別フロー: コードの日本語翻訳。essay 生成とは出力も経路も分ける
     if(argc>2&&std::strcmp(argv[1],"--explain")==0){
