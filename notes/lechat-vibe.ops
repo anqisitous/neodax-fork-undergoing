@@ -1,0 +1,39 @@
+# lechat-vibe.ops — le chat のプロンプトを neodax で扱う操作の記述
+#
+# 形の規約 (AGENTS.md に同じ):
+#   1 行 1 コマンド。上から順に実行する。呼ぶ先は既存の dispatch そのもので、
+#   新しい実行器は作らない。語の位置で意味が決まる。
+#   # はコメント。空行は無視。
+#
+# このファイルは「案 (データ)」であり、実行そのものではない。
+# 実際に走らせるかどうか (取り込むか) は neodax の判定 (私の判断) が決める。
+# 各段の説明 (essay) は notes/lechat-vibe.essay に添えてある。
+# 手動で実行するときはこのファイルと essay を横に置いて読む。
+
+# == 1. 入力: le chat のプロンプトはデータとしてだけ渡す ==
+# le chat の画面からプロンプトを spec ファイルに写す (手動またはエクスポート)。
+# 実行経路は増やさない。vibe --spec が既に読んでいる形に合わせる。
+# 入力例: /tmp/lechat_prompt.txt
+
+# == 2. 案を作る (ビルドの外の資料) ==
+vibe --spec /tmp/lechat_prompt.txt --draft /tmp/lechat_draft.wf --workflow the2
+
+# == 3. 取り込むかの判定 (neodax が決める。ここが私の判断) ==
+vibe --spec /tmp/lechat_prompt.txt --judge /tmp/lechat_draft.wf --workflow the2
+# 判定が「取り込める」の場合だけ次に進む。「取り込まない」はそこで止める。
+
+# == 4. 採用 (明示的な承認が要る操作) ==
+# 承認はこの行を実行する前にユーザーに計画を見せる。承認が無ければ採用しない。
+vibe --spec /tmp/lechat_prompt.txt --adopt /tmp/lechat_draft.wf --workflow the2
+
+# == 5. コード更新操作 (承認後のビルドと観測) ==
+bash gui/build.sh ui
+git diff --stat
+
+# == 6. パソコン操作 (読み取りだけ。書き換えは行わない) ==
+# 許されるのは観測系のコマンド alone: tabs / keys / advise / splice / seek / read
+# 禁止: location.reload / app.relaunch / open -a の再起動 / プロセス kill
+# 状態を変える操作は永続層への apply --live だけで、承認後に限る。
+
+# == 7. 検証: 戻りがないか再観測 ==
+splice
