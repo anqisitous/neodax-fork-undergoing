@@ -73,8 +73,8 @@ elif [ -f /usr/local/include/zstd.h ]; then
     ZSTD_LIBS="-L/usr/local/lib -lzstd"
 fi
 
-clang++ -std=c++17 -ObjC++ -fobjc-arc -O2 -DNX_REVIEWER=1 \
-    -I src -I include $ZSTD_CFLAGS \
+clang++ -std=c++17 -ObjC++ -fobjc-arc -O2 \
+    -I src -I include -I kotoba-explore-llm $ZSTD_CFLAGS \
     -framework Cocoa -framework CoreGraphics -framework ImageIO -framework CoreFoundation \
     -framework ApplicationServices \
     gui/neodax-ui.mm gui/nx_cli_registry.c src/lib/*.a -lpthread -lm -lsqlite3 $ZSTD_LIBS \
