@@ -188,7 +188,8 @@ static const string cookie_for(const string& url){
                 string s(l);
                 while(!s.empty()&&(s.back()=='\n'||s.back()=='\r')) s.pop_back();
                 size_t t=s.find('\t'); if(t==string::npos) continue;
-                g_cookies[s.substr(0,t)]=s.substr(t+1);
+                // 列は hex (hexio.hpp と同じ形)。旧形式 (生の列) も読める
+                g_cookies[hex_maybe(s.substr(0,t))]=hex_maybe(s.substr(t+1));
             } fclose(f); }
     }
     // host 部分だけ切り出して照合 (scheme は見ない)

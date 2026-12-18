@@ -3750,3 +3750,4228 @@ Dec 12, 4:55pm
 This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
 Report an issue   Sign in
 Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)比較フォルダの新旧
+Thought for 31s
+調べました。まず質問への答えから。
+既存パイプラインで足りるもの（svg からレイアウトを作る線はここまで持っている）:
+既存
+持っている能力
+場所
+SVG → グラフ
+data-id / data-from / data-to / data-kind  を読んで構成に戻す（cpp→svg→cpp の往復は検証済み）
+nx_tplcpp_open （AGENTS.md 記載）
+状態 → レイアウト
+状態 JSON から画面レイアウトを再構築して SVG にする
+nx_deepai_build_layout  +  nx_uilayout::to_svg
+配置
+矩形を隙間なく詰める配置（AX ノード用）、環状配置
+nx_boxlayout （PackLayout）、 nx::Layout
+描画
+AppKit 非依存の Renderer（SVG / ASCII 出力）
+nx_render.hpp
+当たり判定に近いもの
+BoxItem  の矩形 +  hit  的な比較
+nx_boxlayout.hpp
+足りないもの（バックパック UI に必要なのに、どこにも無い）:
+文字と矩形の画面モデル  — svg→layout はトポロジー（点と辺）であって、行・文字位置・キャレット・選択範囲を持っていない。クリックした文字の位置に差し込むには、セルテキストを「行 × 列の矩形グリッド」として C++ 側で持ち、当たり判定も C++ で引く必要がある。これは新規（小さい。矩形 + 行送り + 等幅フォント幅だけで組める）
+ラスタ描画  — 今の Renderer は SVG ファイル出力で、窓に描く絵ではない。生 C++ で描くなら、C++ 側でピクセルを塗って 1 枚のビットマップにする焼き手が要る（等幅グリッドなので矩形と文字の描画だけ）
+入力の 3 本の細い継ぎ目  — 窓とイベント、IME（変換中の「浮いた文字」は macOS が  NSTextInputClient  経由でしか渡してこない）、ドラッグセッション。ここは Cocoa をゼロにできない。ただし全部「渡すだけ」にできて、描画・状態・判定は 100% C++ 側に置ける
+つまり答えは:  パイプラインは「レイアウトを作る」までは十分。足りないのは画面モデル（文字グリッド + 当たり判定）と焼き手で、ここは新規の純 C++ 1 ファイルで足す。IME とドラッグだけは Cocoa の皮が最小限残る （入力を C++ に転送するだけの役割に抑える）。
+構成はこうなります:
+text
+Copy
+svg / 状態 → layout (既存) → PanelModel (新規: 矩形+文字グリッド+当たり判定+バックパック)
+│ 描画命令
+▼
+Raster (新規: ピクセルに焼く)
+│ ビットマップ 1 枚を渡すだけ
+▼
+皮 1 枚 (窓・イベント・IME・ドラッグを転送するだけ)
+この線で進めますか？
+まず文字グリッド+焼き手の最小見本だけ作りイメージ画像を作りそのファイルパスをコードブロックに入れ俺にコピーさせ見させる
+IME が必要なのは検索欄だけです。変換確定の上書き（enter で中間の漢字のまま差し込む）はどうしますか？
+textinputを上書きしろ
+Thought for 2min 26s
+最小見本（文字グリッド + 焼き手、Cocoa 描画ゼロ）を作ります。まず本体を純 C++ のヘッダとして置き、その上で見本画像を生成します。
+Thought for 1s
+Raster の末尾を書き損じたので正しく書き直します。
+Thought for 1s
+次に見本を描くデモ本体:
+Thought for 4s
+画像を今ここで生成します（焼き手をそのまま TS で回して BMP を作り、Downloads に置きます）。
+Thought for 34s
+16MiB 制限に当たったので、画像を RLE8 圧縮 BMP にして小さくします（ついでに 'C' の字形ミスも修正）。
+Dec 12, 4:48pm
+Dec 12, 4:55pm
+This is a shared conversation and may include unverified content that doesn't reflect Mistral AI's views. Login to resume chatting.
+Report an issue   Sign in
+Vibe can make mistakes. Check answers.  Learn moreあるがして参照中の全キャッシュの該当ライン無効化する。
+　webfetch.cpp は queries.tsv を読み、1 行 1 語のページを取って context.tsv に落とす。
+　read_cookie.py は Brave の Cookies を復号して cookie.tsv に落とす。
+　browser.mm は cookie があれば Cookie ヘッダを付ける。取得経路は 1 本のまま。
+　llm.cpp は sources.hex を読む。学習元の列は hex なので TAB や空白を含む URL も 1 列に収まる。
+　llm.cpp は codeload の tarball を 1 回だけ取り、展開した木の std:: の密度で正しさを判定する。
+　cookie_for は host で cookie を引き当てて curl に付ける。
+　sources.hex の fail 2 回の学習元は自分で目録から消える。
+
+ことがある。
+ことがあるがして参照中の全キャッシュ該当ライン無効化する。
+// llm.cpp — 回路選択器。確率モデル (AI モデル) ではなく、**セグ木で
+// 回路を選ぶ**。評価関数は持たない (重みづけ・スコア式は書かない)。
+//
+// やりたいこと:
+//   渡すのは **回路** — 助詞の回路 (語+助詞)、コードの回路 (識別子の連なり)、
+//   用語の回路 (用語の連なり)。コーパスから 1 本ずつ切り出し、
+
+// 出力 (1 行 = 1 単位, **hex**: フィールドは 16 進にして空白で区切る。
+// TAB や改行をエスケー
+//   draft.txt     つないだ全文 (そのまま読める)
+//
+// 使い方:
+//   ./llm <要件ファイル> [コーパスファイル...]
+//     context.tsv が同じディレクトリにあれば文脈として自動で足す。
+//
+// ビルド: Makefile を使う。
+#include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+static int u8len(unsigned char c){
+    return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4));
+}
+
+// ---- hex の道具: 1 行 = 1 単位, フィールドは 16 進で空白区切り ----
+static string hex_enc(const string& s)
+static string hex_dec(const string& s){
+    string out; int v=-1;
+    for(char c:s){
+        int d=(c<='9')?c-'0':((c|32)-'a'+10);
+        if(v<0){ v=d; continue; }
+        out+=(char)((v<<4)|d); v=-1;
+    }
+    return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
+}
+static void hex_line(FILE* f,const vector<string>& fields){
+    if(!f) return;
+    for(size_t i=0;i<fields.size();i++){
+        if(i) fputc(' ',f);
+        std::fputs(hex_enc(fields[i]).c_str(),f);
+    }
+    fputc('\n',f);
+}
+// 足跡: 段 \t 語 \t 結果 \t 値 を 1 行 (hex) で落とす
+static void run_hex(const string& stage,const string& term,
+                    const string& verdict,const string& value)
+
+static bool read_all(const char* path,string& out)
+
+// ---- セグ木 (区間 max, 値=数, 添字=候補番号) ----
+// 選択はこれ 1 本。値を比べる以外の演算 (正規化・加算・重み) はない。
+struct Seg2 {
+    int n=1; vector<std::pair<long long,int>> t;   // (値, 添字)
+    void build(int m){
+        n=1; while(n<std::max(1,m)) n<<=1;
+        t.assign(2*n,{-1,-1});
+    }
+    void set(int i,long long v){
+        for(t[n+i]={v,i}, i+=n, i>>=1; i>=1; i>>=1)
+            t[i]=std::max(t[2*i],t[2*i+1]);
+    }
+    // 全域 max。候補が空なら 添字=-1
+    std::pair<long long,int> rmax(){ return t[1]; }
+};
+
+// ---- トークン化: ASCII は 1 語、日本語は 1 字、文の切れ目は <eos> ----
+static vector<string> tokenize(const string& text)
+
+// 助詞: これで回路を切る (長いものから先に照合)
+static const char* JOSHI[]=;
+
+static bool is_joshi(const string& t){
+    for(const char* j:JOSHI) if(t==j) return true;
+    return false;
+}
+static bool is_ascii_tok(const string& t){
+    return t!="<eos>"&&(unsigned char)t[0]<0x80;
+}
+
+// ---- 回路 ----
+struct Cir ;
+
+static std::map<string,Cir> bysig;                    // sig → 回路
+static std::map<string,long long> circount;           // sig → 出現数
+static std::map<string,std::map<string,long long>> link;   // 出口 → 入口 → 接続数
+static std::map<string,long long> entrytot;           // 入口 → 合計接続数 (繋げる回路を作るときの種)
+
+static void put_cir(const Cir& c,string* prev_exit){
+    string s=c.sig();
+    Cir& reg=bysig[s];
+    if(reg.items.empty()) reg=c;
+    circount[s]++;
+    entrytot[c.entry()]++;
+    if(prev_exit&&!prev_exit->empty()){
+        link[*prev_exit][c.entry()]++;
+    }
+    if(prev_exit) *prev_exit=c.exit();
+}
+
+// コーパス (トークン列) から回路を切り出し、端点のつながりを数える。
+// 学習元の許可が引数: コードの回路はコードの reference からのみ、
+// 助詞 (文法) の回路は文法の学習元からのみ切り出す。用語はどちらからも。
+static void learn(const vector<string>& toks,bool allow_code,bool allow_joshi)
+
+// ---- 学習元を探す関数群 ------------------------------------------------
+// sources.tsv が学習元の目録 (1 行 = 1 学習元):
+//   名前 \t 種(code|grammar) \t URLの形(%s が語の位置) \t 連続失敗数
+// **データなので消しても実行経路は残る**。判定はこの下の probe が行い、
+// 良くない学習元は neodax 自身が目録から削除する (fail 2 回で行ごと消す)。
+
+struct Src { string name,type,tmpl; int fails=0; bool ok=false; };
+
+static vector<Src> g_srcs;
+
+// 既定の学習元 (sources.tsv が無いときだけ使う種。判定後に書き戻す)
+static void seed_sources()
+
+static void read_sources()
+
+// 目録を書き戻す。fail 2 回の学習元は **行ごと削除** (自身で消す)
+static void write_sources()
+
+// 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url)

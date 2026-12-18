@@ -32,10 +32,6 @@ if not dbs:  # 最後の手段: Application Support 全体から同じ名前の�
 if not dbs:
     print("cookie DB が見つからない:",app); sys.exit(1)
 dbs=dbs[:8]  # 走査は打ち切り (8 プロファイルまで)
-    if os.path.basename(root) in ("Default",) or os.path.basename(root).startswith("Profile "):
-        if "Cookies" in files: dbs.append(os.path.join(root,"Cookies"))
-if not dbs:
-    print("cookie DB が見つからない:",app); sys.exit(1)
 # 2) Keychain の鍵 (app 名から "<名前> Safe Storage" を引く)
 name=ident.split('.')[-1].replace("-Browser","").replace("Browser","Brave") if ident else os.path.basename(app.rstrip('/')).replace(" Browser","")
 tryname=[f"{name} Safe Storage"]
@@ -68,7 +64,9 @@ for db in dbs:
         if i>0: val=val[i:]
         if not val: continue
         host=host.lstrip('.')
-        out.write(f"{host}\t{val.decode('ascii',errors='replace')}\n".encode())
+        # hex で落とす (hexio.hpp と同じ形。列 2 個: hex(host) \t hex(cookie))
+        out.write(host.encode().hex().encode())
+        out.write(b"\t" + val.hex().encode() + b"\n")
         added+=1
     con.close()
 out.close()

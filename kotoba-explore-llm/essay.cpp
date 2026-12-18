@@ -499,16 +499,22 @@ static void jp2cpp_load(){
     fclose(f);
 }
 
-// 括の記法: { は内側にもう 1 重の括を開き、} は空の組 () を差す。
-// ({x) は ((x)) に、(}x) は (()x) に開く。{ を増やすと括の重なりが線形に増える。
+// 括の記法: { は内側にもう 1 重の括を開き (対応する ) が 1 個増える)、
+// } の連なりは空の組を入れ子に重ねる (() / (()) / ((())) …)。
+// ({x) は ((x))、(}x) は (()x)、(}}x) は ((())x) に開く。数を増やすと線形に重なる。
 static string jp_braces(const string& s){
     string o; int open=0;   // まだ閉じていない { の数
-    for(size_t i=0;i<s.size();i++){
+    for(size_t i=0;i<s.size();){
         char c=s[i];
-        if(c=='{'){ o+='('; open++; continue; }
-        if(c=='}'){ o+="()"; continue; }
-        if(c==')'&&open>0){ o.append((size_t)open+1,')'); open=0; continue; }
-        o+=c;
+        if(c=='{'){ o+='('; open++; i++; continue; }
+        if(c=='}'){
+            int n=0;
+            while(i<s.size()&&s[i]=='}'){ n++; i++; }
+            o.append((size_t)n,'('); o.append((size_t)n,')');
+            continue;
+        }
+        if(c==')'&&open>0){ o.append((size_t)open+1,')'); open=0; i++; continue; }
+        o+=c; i++;
     }
     o.append((size_t)open,'(');   // 閉じの無い { はそのまま括を開けた形で残す
     return o;
@@ -526,7 +532,8 @@ struct JpTok { int slot; string lit; };   // slot>=0 なら穴の直前のリテ
 static std::vector<JpTok> jp_tokens(const string& tpl0){
     string tpl=jp_braces(tpl0);   // 括の記法を開いてから読む
     std::vector<JpTok> out; string cur;
-    for(size_t i=0;i<tpl.size();i++){
+    size_t i=0;
+    while(i<tpl.size()){
         if(tpl[i]=='@'&&i+1<tpl.size()&&tpl[i+1]>='1'&&tpl[i+1]<='9'){
             if(!cur.empty()){ out.push_back({-1,jp_nospace(cur)}); cur.clear(); }
             out.push_back({tpl[i+1]-'0',""}); i+=2;
@@ -757,6 +764,7 @@ static int kata_flow(const char* path){
         string jp=nm+".jp";
         {   std::ofstream o(jp);
             o<<"列 u に "<<init<<" を入れる。\n";
+            o<<"値 n を "<<n<<" とする。\n";
             o<<"値 c を 0 とする。\n";
             o<<"列 u の大きさが n に 1 を足したものに満たないあいだ繰り返す。\n";
             o<<"値 c を 列 u の終わりの値を "<<mul<<" 倍して "<<add<<" 足したものとする。\n";
