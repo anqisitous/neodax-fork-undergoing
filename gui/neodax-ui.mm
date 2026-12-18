@@ -21,6 +21,7 @@
  */
 
 #import <Cocoa/Cocoa.h>
+#include "hexio.hpp"   /* TSV の列は hex で (共通部品。kotoba と同じ 1 か所) */
 #import <CoreGraphics/CoreGraphics.h>
 #import <ImageIO/ImageIO.h>
 #import <ApplicationServices/ApplicationServices.h>
@@ -62,6 +63,7 @@ static std::string nx_trim(const std::string &s) {
 #include "integration/plan/nx_remind.hpp"
 #include "integration/plan/nx_vibe_wf.h"
 #include "integration/plan/nx_cmd.h"
+#include "integration/plan/nx_jump.hpp"
 
 /* neodax の検索 (ABD 安全化済み) */
 extern "C" int nx_seek(const char *, const char *, const char *, int, int, int, int, FILE *);
@@ -1704,6 +1706,42 @@ static int cmd_spawn(int argc, char **argv, int start) {
         _exit(127);
     }
     printf("JOB\t%s\tpid=%d\t%s\n", id, (int)pid, cmd.c_str());
+    return 0;
+}
+
+/* ---- vcap: 別アプリの仮想キャプチャ ----
+   画面は使わない。CGWindowList (構造だけ) で窓の矩形と名前を観測し、
+   vcap.tsv (<x>\t<y>\t<w>\t<h>\t<hex 名前>\t<hex コマンド>) に落とす。
+   エミュレータが起動時に読み、そのアプリの形を仮想表示する。 */
+static int cmd_vcap(int argc, char **argv) {
+    if (argc < 3) { printf("使い方: vcap <App名>  (例: vcap TextEdit)\n"); return 2; }
+    NSString *want = [NSString stringWithUTF8String:argv[2]];
+    FILE *f = fopen("vcap.tsv", "wb");
+    if (!f) { printf("vcap.tsv を書けない\n"); return 1; }
+    int n = 0;
+    for (NSDictionary *w in CFBridgingRelease(CGWindowListCopyWindowInfo(
+            kCGWindowListOptionOnScreenOnly, kCGNullWindowID))) {
+        NSString *owner = w[@"kCGWindowOwnerName"];
+        if (![owner isKindOfClass:[NSString class]] ||
+            [owner rangeOfString:want options:NSCaseInsensitiveSearch].location == NSNotFound)
+            continue;
+        CGRect b;
+        CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)w[@"kCGWindowBounds"], &b);
+        if (b.size.width < 60 || b.size.height < 40) continue;   /* 小窓は継ぎ目 */
+        NSString *name = [w[@"kCGWindowName"] isKindOfClass:[NSString class]]
+            ? w[@"kCGWindowName"] : @"";
+        if (name.length == 0) name = owner;
+        /* コマンド欄: アプリを再前面にする操作 (仮想クリックの割り当て) */
+        NSString *cmd = [NSString stringWithFormat:@"open %@", want];
+        std::string hn = hex_encode(std::string(name.UTF8String ?: ""));
+        std::string hc = hex_encode(std::string(cmd.UTF8String));
+        fprintf(f, "%.0f\t%.0f\t%.0f\t%.0f\t%s\t%s\n",
+                b.origin.x, b.origin.y, b.size.width, b.size.height, hn.c_str(), hc.c_str());
+        n++;
+        if (n >= 16) break;
+    }
+    fclose(f);
+    printf("vcap.tsv: %d 件 (%s)。エミュレータが起動時に読む\n", n, argv[2]);
     return 0;
 }
 
@@ -3679,11 +3717,13 @@ static bool nx_approval_pending(void) {
 
 typedef struct {
     NSRect rect;
-    const char *name;
-    const char *cmd;   /* クリック時に実行する neodax コマンド */
+    char name[128];    /* 仮想キャプチャで載せる名前 (lit or vcap.tsv) */
+    char cmd[128];     /* クリック時に実行する neodax コマンド */
 } NxWidget;
 
-static NxWidget kNxWidgets[] = {
+/* 既定のウィジェット + 別アプリの仮想キャプチャ (vcap.tsv) を載せる。
+   vcap.tsv は neodax-ui vcap <App名> が書く (CGWindowList で観測、画面は使わない)。 */
+static NxWidget kNxWidgets[64] = {
     {{40, 300, 520, 28},  "menu",     "templates"},
     {{40, 250, 90, 44},   "tool",     "cut-status"},
     {{140, 250, 160, 44}, "timeline", "strategy-memory"},
@@ -3691,7 +3731,38 @@ static NxWidget kNxWidgets[] = {
     {{40, 120, 250, 110},"panel",    "cut-status"},
     {{300, 120, 260, 110},"effects", "strategy-memory"},
 };
-static const int kNxWidgetCount = (int)(sizeof(kNxWidgets) / sizeof(kNxWidgets[0]));
+static int kNxWidgetCount = 6;
+static void nx_vcap_load(void) {
+    FILE *f = fopen("vcap.tsv", "rb");
+    if (!f) return;
+    kNxWidgetCount = 0;
+    char line[1024];
+    while (fgets(line, sizeof(line), f) && kNxWidgetCount < 64) {
+        double x,y,w,h; char name[128], cmd[128];
+        if (sscanf(line, "%lf\t%lf\t%lf\t%lf\t%511s\t%511s",
+                   &x,&y,&w,&h,name,cmd) != 6) continue;
+        /* 列は hex (hexio.hpp)。旧形式の生文字も hex_maybe が受ける */
+        std::string n = hex_maybe(name), c = hex_maybe(cmd);
+        kNxWidgets[kNxWidgetCount].rect = NSMakeRect(x,y,w,h);
+        strncpy(kNxWidgets[kNxWidgetCount].name, n.c_str(), sizeof(kNxWidgets[0].name)-1);
+        strncpy(kNxWidgets[kNxWidgetCount].cmd,  c.c_str(), sizeof(kNxWidgets[0].cmd)-1);
+        kNxWidgetCount++;
+    }
+    fclose(f);
+    /* 座標は画面そのまま。エミュレータの表示域 (410x386) に収まるよう縮める */
+    double maxx = 1, maxy = 1;
+    for (int i = 0; i < kNxWidgetCount; i++) {
+        if (kNxWidgets[i].rect.origin.x + kNxWidgets[i].rect.size.width  > maxx) maxx = kNxWidgets[i].rect.origin.x + kNxWidgets[i].rect.size.width;
+        if (kNxWidgets[i].rect.origin.y + kNxWidgets[i].rect.size.height > maxy) maxy = kNxWidgets[i].rect.origin.y + kNxWidgets[i].rect.size.height;
+    }
+    double sx = 400.0 / maxx, sy = 380.0 / maxy;
+    if (sx > 1) sx = 1; if (sy > 1) sy = 1;
+    for (int i = 0; i < kNxWidgetCount; i++)
+        kNxWidgets[i].rect = NSMakeRect(kNxWidgets[i].rect.origin.x * sx,
+                                        kNxWidgets[i].rect.origin.y * sy,
+                                        kNxWidgets[i].rect.size.width  * sx,
+                                        kNxWidgets[i].rect.size.height * sy);
+}
 
 /* annulus / line / point の共有データ。ノード選択と描画で同じものを使う。 */
 static const double kNxRings[3] = {46, 78, 110};
@@ -4095,6 +4166,7 @@ static NSPoint nx_approval_node_pos(NSRect b) {
     [self.window setFrameOrigin:NSMakePoint(1080, 120)];
     NSView *cv = self.window.contentView;
 
+    nx_vcap_load();   /* 別アプリの仮想キャプチャがあれば既定に上書き */
     self.emu = [[NxEmulatorView alloc] initWithFrame:NSMakeRect(12, 170, 410, 386)];
     self.emu.mode = 0;
     self.emu.hot = -1;
@@ -4327,8 +4399,23 @@ static NSPoint nx_approval_node_pos(NSRect b) {
 @end
 
 /* GUI モードで起動する。 */
+@class NxEmulatorView;             /* NXCAP のヘッドレス仮想キャプチャで使う (下で定義) */
+static void nx_vcap_load(void);    /* 同上 */
 static int run_gui(void) {
     @autoreleasepool {
+        /* NXCAP=1: ヘッドレス仮想キャプチャ。窓は 1 枚も出さない (起動しない)。
+           別アプリの vcap.tsv を読んでエミュレータ view を PNG に焼いて終わる。 */
+        if (getenv("NXCAP") && getenv("NXCAP")[0] == '1') {
+            nx_vcap_load();
+            NxEmulatorView *emu = [[NxEmulatorView alloc] initWithFrame:NSMakeRect(0, 0, 434, 424)];
+            emu.mode = 0; emu.hot = -1; emu.relatedNode = -1;
+            NSBitmapImageRep *rep = [emu bitmapImageRepForCachingDisplayInRect:emu.bounds];
+            [emu cacheDisplayInRect:emu.bounds toBitmapImageRep:rep];
+            NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+            [png writeToFile:@"vcap.png" atomically:YES];
+            printf("vcap.png を焼いた (窓は出していない)\n");
+            return 0;
+        }
         NSApplication *app = [NSApplication sharedApplication];
         [app setActivationPolicy:NSApplicationActivationPolicyRegular];
         NxGuiController *ctl = [[NxGuiController alloc] init];
@@ -4674,6 +4761,29 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             v.wf_version = wf->version;
             v.wf_path = wf->path;
             return wf->analyze(&v, stdout);
+        } else if (strcmp(cmd, "jump") == 0) {
+            /* 実 HTML 例 → 文字サイズの事実 → ジャンプ率 → 部品付き SVG。
+               抽出と報告の実体は plan/nx_jump.cpp が 1 か所で持つ。 */
+            const char *file = flag(argc, argv, "--file");
+            if (!file) {
+                fprintf(stderr, "jump: --file <html> が要る (実例 1 枚を渡す)\n");
+                return 2;
+            }
+            std::string err;
+            const char *tsv = flag(argc, argv, "--tsv");
+            int n = nx_jump_extract(file, tsv, err);
+            if (n <= 0) {
+                fprintf(stderr, "jump: %s\n", err.c_str());
+                return 1;
+            }
+            const char *svg = flag(argc, argv, "--out");
+            int rc = nx_jump_report(file, svg, stdout, err);
+            if (rc != 0) {
+                fprintf(stderr, "jump: %s\n", err.c_str());
+                return rc;
+            }
+            if (svg) printf("svg: %s\n", svg);
+            return 0;
         } else if (strcmp(cmd, "tpl-cpp") == 0) {
             nx_tpl_graph_t g;
             const char *dir = flag(argc, argv, "--dir");
@@ -5215,6 +5325,8 @@ int main(int argc, char **argv) {
             return cmd_spawn(argc, argv, 2);
         if (strcmp(argv[1], "jobs") == 0)
             return cmd_jobs(argc, argv);
+        if (strcmp(argv[1], "vcap") == 0)
+            return cmd_vcap(argc, argv);
         if (strcmp(argv[1], "live") == 0)
             return cmd_live(argc, argv);
         if (strcmp(argv[1], "self") == 0)
