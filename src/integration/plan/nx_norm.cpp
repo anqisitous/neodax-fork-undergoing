@@ -44,7 +44,32 @@ static bool is_val(const Dict &d, const std::string &v) {
     return false;
 }
 
+/* k=v のペアを辞書で分類して "k=v" に寄せる。決まらなければ原表記。
+   state / step の do: や状態の行で使う。 */
+static std::string norm_pair(const Dict &d, const std::string &pair) {
+    size_t eq = pair.find('=');
+    if (eq == std::string::npos) return pair;
+    std::string l = classify(d, pair.substr(0, eq)).second;
+    std::string r = classify(d, pair.substr(eq + 1)).second;
+    return l + "=" + r;
+}
+
 std::string normalize_line(const Dict &d, const std::string &line) {
+    /* state / step 行: k=v のペアだけを辞書で寄せる (語順は保つ) */
+    if (line.rfind("state ", 0) == 0 || line.rfind("step ", 0) == 0) {
+        size_t sp = line.find(' ');
+        std::string head = line.substr(0, sp), rest = line.substr(sp + 1);
+        std::string out = head + " ";
+        std::istringstream is(rest);
+        std::string tok;
+        bool first = true;
+        while (is >> tok) {
+            if (!first) out += " ";
+            first = false;
+            out += norm_pair(d, tok);
+        }
+        return out;
+    }
     /* goal 行だけを対象にする ( limitation ) */
     if (line.rfind("goal ", 0) != 0) return line;
     std::string rest = line.substr(5);
@@ -87,6 +112,16 @@ std::string normalize_text(const Dict &d, const std::string &text) {
         out += '\n';
     }
     return out;
+}
+
+bool readable(const std::string &line) {
+    if (line.empty() || line[0] == '#') return true;   /* コメントは読める */
+    size_t sp = line.find(' ');
+    std::string head = sp == std::string::npos ? line : line.substr(0, sp);
+    if (head != "state" && head != "goal" && head != "step" && head != "remind")
+        return false;
+    /* k=v を少なくとも 1 つ持つ */
+    return line.find('=') != std::string::npos;
 }
 
 } // namespace nxnorm

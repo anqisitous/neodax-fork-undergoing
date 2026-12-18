@@ -31,7 +31,13 @@ struct Dict {
 Dict load_dict(const char *path);
 
 /* 1 行を正規化する。goal 行でキーと値が両方決まれば正規形に寄せ、
-   決まらなければ元の行をそのまま返す。 */
+   決まらなければ元の行をそのまま返す。
+   state / step 行の k=v も辞書で分類して寄せる (requires の順は保つ)。 */
+std::string normalize_line(const Dict &d, const std::string &line);
+
+/* その行が neodax に読める形 (先頭語が state/goal/step で k=v を持つ) か。
+   自分で読める文かのセルフチェックに使う。 */
+bool readable(const std::string &line);
 std::string normalize_line(const Dict &d, const std::string &line);
 
 /* ファイル全体。1 行ずつ normalize_line を通す。 */

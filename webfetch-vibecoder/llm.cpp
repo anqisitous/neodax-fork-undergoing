@@ -15,6 +15,8 @@
 //
 // ビルド: Makefile を使う。
 #include <algorithm>
+#include <dirent.h>
+#include <sys/stat.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -45,6 +47,13 @@ static string hex_dec(const string& s){
         out+=(char)((v<<4)|d); v=-1;
     }
     return out;
+}
+// 列が hex なら戻し、違えば生のまま返す (旧形式も読める。hexio.hpp と同じ形)
+static string hex_maybe(const string& s){
+    if(s.empty()||(s.size()&1)) return s;
+    for(char c:s)
+        if(!((c>='0'&&c<='9')||(c>='A'&&c<='F')||(c>='a'&&c<='f'))) return s;
+    return hex_dec(s);
 }
 static void hex_line(FILE* f,const vector<string>& fields){
     if(!f) return;
@@ -276,8 +285,43 @@ static void write_sources(){
 }
 
 // 取得: curl 1 枚 (webfetch と同じシステム curl。8 秒打ち切り)
+// cookie.tsv (<host>\t<cookie>) があれば host に合う cookie を付ける
+// (read_cookie.py が落とす。kotoba の webfetch と同じ経路)
+static string cookie_for(const string& url){
+    static std::map<string,string> g_cookies;
+    static bool loaded=false;
+    if(!loaded){
+        loaded=true;
+        if(FILE* f=fopen("cookie.tsv","rb")){
+            char line[65536];
+            while(fgets(line,sizeof(line),f)){
+                string s(line);
+                while(!s.empty()&&(s.back()=='\n'||s.back()=='\r')) s.pop_back();
+                size_t t=s.find('\t');
+                if(t!=string::npos) g_cookies[hex_maybe(s.substr(0,t))]=hex_maybe(s.substr(t+1));
+            }
+            fclose(f);
+        }
+    }
+    string host=url;
+    size_t a=host.find("://");
+    if(a!=string::npos) host=host.substr(a+3);
+    size_t b=host.find('/');
+    if(b!=string::npos) host=host.substr(0,b);
+    for(size_t i=host.size();;){
+        auto it=g_cookies.find(host.substr(0,i));
+        if(it!=g_cookies.end()) return it->second;
+        size_t d=host.rfind('.',i-2);
+        if(d==string::npos||d==0) break;
+        i=d;
+    }
+    return "";
+}
 static string src_get(const string& url){
-    string cmd="curl -sL -m 8 -A 'Mozilla/5.0 (Macintosh) Chrome/124' '"+url+"'";
+    string cmd="curl -sL -m 8 -A 'Mozilla/5.0 (Macintosh) Chrome/124'";
+    string ck=cookie_for(url);
+    if(!ck.empty()) cmd+=" -H 'Cookie: "+ck+"'";
+    cmd+=" '"+url+"'";
     FILE* f=popen(cmd.c_str(),"r");
     if(!f) return "";
     string out; char buf[8192]; size_t n;
@@ -296,12 +340,65 @@ static string url_escape(const string& s){
     return out;
 }
 
+// 応答を整形して URL 一覧にする。読む口は 1 か所 (opensearch 配列) なので、
+// 形が違う応答は先に opensearch の形へ正規化してから同じ口に渡す。
+static void shape_to_opensearch(string& js){
+    // GitHub 検索 API: items[].html_url を opensearch の第 3 配列の形へ
+    if(js.find("\"items\"")!=string::npos){
+        string urls; size_t p=0;
+        while((p=js.find("\"html_url\"",p))!=string::npos){
+            size_t q=js.find('"',p+10);
+            if(q==string::npos) break;
+            size_t e=js.find('"',q+1);
+            if(e==string::npos) break;
+            string u=js.substr(q+1,e-q-1);
+            // owner のプロフィール URL (パス 1 段) はコードを持たないので外す
+            size_t sp=u.find("://");
+            if(sp!=string::npos){
+                size_t pp=u.find('/',sp+3);
+                if(pp!=string::npos&&u.find('/',pp+1)==string::npos){ p=e+1; continue; }
+            }
+            urls+="\""+u+"\",";
+            p=e+1;
+        }
+        if(!urls.empty()){ js="[[],[\""+url_escape("整形")+"\"],["+urls+"\"\"]]"; return; }
+    }
+    // HTML (DDG 等): <a href="..."> を opensearch の第 3 配列の形へ
+    if(js.find('<')!=string::npos){
+        string urls; size_t p=0;
+        while((p=js.find("href=\"http",p))!=string::npos){
+            size_t b=p+6,e=js.find('"',b);
+            if(e==string::npos) break;
+            string u=js.substr(b,e-b);
+            // DDG のリダイレクト (/l/?uddg=) は実 URL を取り出す
+            if(u.find("uddg=")!=string::npos){
+                size_t k=u.find("uddg=")+5;
+                size_t m=u.find('&',k);
+                string dec=u.substr(k,m==string::npos?string::npos:m-k);
+                // %XX を戻す (URL デコード)
+                string real; for(size_t i=0;i<dec.size();i++){
+                    if(dec[i]=='%'&&i+2<dec.size()){
+                        char hx[3]={dec[i+1],dec[i+2],0};
+                        real+=(char)strtol(hx,nullptr,16); i+=2;
+                    } else if(dec[i]=='+') real+=' ';
+                    else real+=dec[i];
+                }
+                u=real;
+            }
+            if(u.find("duckduckgo.com")==string::npos) urls+="\""+u+"\",";
+            p=e+1;
+        }
+        if(!urls.empty()){ js="[[],[\""+url_escape("整形")+"\"],["+urls+"\"\"]]"; return; }
+    }
+}
+
 // opensearch の URL 配列を抜く (webfetch と同じ形の応答)
 static vector<string> opensearch_urls(const string& tmpl,const string& term){
     vector<string> out;
     string js=src_get(tmpl.find("%s")!=string::npos
         ?tmpl.substr(0,tmpl.find("%s"))+url_escape(term)+tmpl.substr(tmpl.find("%s")+2):tmpl);
     if(js.empty()) return out;
+    shape_to_opensearch(js);
     size_t p=0; int arr=0;
     while(arr<3&&p<js.size()){
         size_t b=js.find('[',p);
@@ -348,18 +445,78 @@ static double joshi_density(const string& s){
     return (double)total*100.0/(double)chars;
 }
 
+// codeload の tarball を 1 回だけ取り、展開した木をキャッシュする。
+// probe と gather が同じ学習元を 2 度取らない (無駄を増やさない)。
+// キャッシュは学習元 1 個分 (tmpl が替わったら張り直し)。
+static string g_tree_tmpl;
+static string g_tree_dir;
+static void drop_tree(){
+    if(!g_tree_dir.empty())
+        std::system(("rm -rf '"+g_tree_dir+"' "+g_tree_dir+".tgz 2>/dev/null").c_str());
+    g_tree_dir.clear(); g_tree_tmpl.clear();
+}
+static void walk_code(const string& dir,long long& marks,string& body,int& files){
+    DIR* d=opendir(dir.c_str());
+    if(!d) return;
+    struct dirent* e;
+    while((e=readdir(d))!=nullptr){
+        string n=e->d_name;
+        if(n=="."||n=="..") continue;
+        string p=dir+"/"+n;
+        struct stat st{};
+        if(stat(p.c_str(),&st)!=0) continue;
+        if(S_ISDIR(st.st_mode)){ walk_code(p,marks,body,files); continue; }
+        // ソースの形だけ読む (拡張で絞る。データに名前を増やさない)
+        size_t dot=n.rfind('.');
+        if(dot==string::npos) continue;
+        string ext=n.substr(dot);
+        if(ext!=".cpp"&&ext!=".hpp"&&ext!=".h"&&ext!=".c"&&ext!=".cc"&&ext!=".js"&&ext!=".py"&&ext!=".ts") continue;
+        if(st.st_size<10||st.st_size>200000) continue;
+        FILE* f=fopen(p.c_str(),"rb");
+        if(!f) continue;
+        string t; char buf[8192]; size_t r;
+        while((r=fread(buf,1,sizeof(buf),f))>0) t.append(buf,r);
+        fclose(f);
+        for(size_t q=t.find("std::");q!=string::npos;q=t.find("std::",q+5)) marks++;
+        if(body.size()<2000000){ body+="\n"+t; files++; }
+    }
+    closedir(d);
+}
+// 種 codeload: tarball を取り、展開したディレクトリを返す (失敗は "")
+static string fetch_tree(const string& tmpl){
+    if(g_tree_tmpl==tmpl&&!g_tree_dir.empty()) return g_tree_dir;   // 1 回だけ取る
+    drop_tree();
+    string dir="/tmp/nx-learn";
+    std::system(("rm -rf '"+dir+"' "+dir+".tgz 2>/dev/null").c_str());
+    if(std::system(("curl -sL -m 60 -A 'Mozilla/5.0 (Macintosh) Chrome/124' '"+tmpl+"' -o "+dir+".tgz").c_str())!=0)
+        return "";
+    if(std::system(("mkdir -p "+dir+" && tar -xzf "+dir+".tgz -C "+dir+" 2>/dev/null").c_str())!=0)
+        return "";
+    g_tree_tmpl=tmpl; g_tree_dir=dir;
+    return dir;
+}
+
 // 学習元 1 個を試す: 語で 1 枚引き、種ごとの正しさを確かめる。
 // 正しさの基準は内容の形 (コードなら std::/<code> の有無、文法なら
 // 助詞の密度)。だめなら fail を数え、2 回で目録から消える。
 static void probe_source(Src& s,const string& term){
-    auto urls=opensearch_urls(s.tmpl,term);
     bool good=false;
-    for(const string& u:urls){
-        string page=src_get(u);
-        if(page.empty()) continue;
-        if(s.type=="code")  good=code_marks(page)>=5;
-        else                good=joshi_density(page)>=1.0;
-        if(good) break;
+    if(s.type=="codeload"){
+        // リポジトリの木そのものを判定する (語で URL を引かない)
+        string body; int files=0;
+        long long marks=0;
+        string dir=fetch_tree(s.tmpl);
+        if(!dir.empty()) walk_code(dir,marks,body,files);
+        good=(marks>=5&&files>0);
+    } else {
+        auto urls=opensearch_urls(s.tmpl,term);
+        for(const string& u:urls){
+            string page=src_get(u);
+            if(page.empty()) continue;
+            if(s.type=="code")  good=code_marks(page)>=5;
+            else                good=joshi_density(page)>=1.0;
+            if(good) break;
+        }
     }
     s.ok=good;
     if(!good) s.fails++;
@@ -372,7 +529,16 @@ static string gather_corpus(const string& type,const string& term){
     string out;
     int got=0;
     for(Src& s:g_srcs){
-        if(s.type!=type||!s.ok||got>=2) continue;
+        if(!(s.type==type||(type=="code"&&s.type=="codeload"))||!s.ok||got>=2) continue;
+        if(s.type=="codeload"){
+            // probe で取った木をそのまま読む (取り直さない)
+            string body; int files=0;
+            long long marks=0;
+            string dir=fetch_tree(s.tmpl);
+            if(!dir.empty()) walk_code(dir,marks,body,files);
+            if(files>0){ out+="\n"+body; got++; }
+            continue;
+        }
         auto urls=opensearch_urls(s.tmpl,term);
         for(const string& u:urls){
             string page=src_get(u);
@@ -527,6 +693,7 @@ int main(int argc,char** argv){
     // 学習: 種ごとに分ける。文法 (助詞) は文法の学習元から、コードは
     // コードの reference からのみ。要件と context.tsv は文法と用語の corpus
     string code_corpus=gather_corpus("code",terms.empty()?string("cpp"):terms.front());
+    drop_tree();   // 展開した木は読み終わったら消す (消しても経路は残る)
     string grammar_corpus=corpus+gather_corpus("grammar",terms.empty()?string("cpp"):terms.front());
     vector<string> toks_grammar=tokenize(grammar_corpus);
     vector<string> toks_code=tokenize(code_corpus);

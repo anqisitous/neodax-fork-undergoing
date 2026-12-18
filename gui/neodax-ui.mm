@@ -4831,6 +4831,16 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             if (!in) { fprintf(stderr, "norm: cannot open %s\n", file); return 1; }
             std::stringstream ss; ss << in.rdbuf();
             std::string out = nxnorm::normalize_text(d, ss.str());
+            /* セルフチェック: 正規化後も neodax が読める形かを数える。
+               読めない行が残っていれば要確認 (重い検証は入れない)。 */
+            int ok = 0, ng = 0;
+            {
+                std::istringstream chk(out);
+                std::string l;
+                while (std::getline(chk, l))
+                    if (nxnorm::readable(l)) ok++; else ng++;
+            }
+            fprintf(stderr, "norm: 読める %d 行 / 要確認 %d 行\n", ok, ng);
             const char *outPath = flag(argc, argv, "--out");
             if (outPath) {
                 std::ofstream f(outPath);
