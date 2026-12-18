@@ -118,6 +118,7 @@ static NSInteger NxLineLength(NSString *s, NSInteger line) {
 
 @class NxEditorController;
 @class NxBackpackWindow;
+@class NxOverviewWindow;
 @class NxBackpackPicker;
 @class NxModeStrip;
 
@@ -598,6 +599,12 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 @property (nonatomic, strong) NxBackpackWindow *backpackWindow;
 @property (nonatomic, strong) NxBackpackPicker *picker;
 @property (nonatomic, strong) NxModeStrip *modeStrip;
+
+/* ---- 総覧 (情報・手順のボタン切替) ----
+   ノード / 関数 / 手順 (/ コマンド) を 1 枚で総覧する独立フレーム。
+   ボタンで対象を切り替え、行のクリックで飛ぶ (手順は差し込む)。 */
+@property (nonatomic, strong) NxOverviewWindow *overviewWindow;
+@property (nonatomic) NSInteger overviewCategory;   // 0=ノード 1=関数 2=手順
 @property (nonatomic, weak) NxCodeTextView *activeCode;
 @property (nonatomic) BOOL shiftDown;       // shift を押している間
 @property (nonatomic) BOOL shiftUsed;       // shift 和其它のキーを押した (単押しではない)
@@ -645,6 +652,13 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 - (void)backpackSave;
 - (NSString *)backpackPath;
 - (void)updateModeStrip;
+
+/* ---- 総覧と / コマンド ---- */
+- (void)toggleOverview;
+- (NSArray<NSDictionary *> *)overviewItems;
+- (void)overviewSelectRow:(NSInteger)i;
+- (BOOL)trySlashInTextView:(NxCodeTextView *)tv;   // YES = その行は / だった
+- (void)runRootLine:(NSString *)line;              // root で 1 行実行 (既存のコマンド)
 @end
 
 // ==================================================================
@@ -969,6 +983,134 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
 @end
 
 // ==================================================================
+// 総覧 (ノード / 関数 / 手順を 1 枚で見る)
+//
+// 上段のボタンで対象を切り替える (押されている方だけを描く)。
+// 行のクリック:
+//   ノード / 関数 → その場所を元ファイル欄で開く
+//   手順 (/)      → アクティブなセルに差し込む
+// データは nx_editor_model が持つもの (nodes / symbols / slash.tsv)。
+// 新しい実行器は作らない。
+// ==================================================================
+@class NxEditorController;
+@interface NxOverviewView : NxFlippedView
+@property (nonatomic, weak) NxEditorController *controller;
+@property (nonatomic) NSInteger selected;
+- (void)reloadItems;
+- (NSInteger)rowAtPoint:(NSPoint)p;
+@end
+
+@interface NxOverviewWindow : NSPanel
+@property (nonatomic, weak) NxEditorController *controller;
+@property (nonatomic, strong) NxOverviewView *view;
+@end
+
+@implementation NxOverviewView
+
+- (NSArray<NSDictionary *> *)items {
+    return self.controller ? [self.controller overviewItems] : @[];
+}
+
+- (NSInteger)rowAtPoint:(NSPoint)p {
+    if (p.y < 40) return -1;
+    NSInteger i = (NSInteger)((p.y - 40) / 16);
+    return (i >= 0 && i < (NSInteger)self.items.count) ? i : -1;
+}
+
+- (void)drawRect:(NSRect)dirty {
+    [NxBg() setFill];
+    NSRectFill(self.bounds);
+
+    [NxAccent() setFill];
+    NSRectFill(NSMakeRect(0, 0, self.bounds.size.width, 16));
+    [@" overview " drawAtPoint:NSMakePoint(6, 2) withAttributes:
+        @{NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:0.05 alpha:1],
+          NSFontAttributeName: [NSFont monospacedSystemFontOfSize:11 weight:NSFontWeightSemibold]}];
+
+    // ボタン列 (押されている方だけ強調)。トグルはこの 3 つで足りる。
+    NSArray<NSString *> *cats = @[@"ノード", @"関数", @"手順"];
+    NSInteger cur = self.controller ? self.controller.overviewCategory : 0;
+    CGFloat bw = (self.bounds.size.width - 12) / 3.0;
+    for (NSInteger i = 0; i < (NSInteger)cats.count; i++) {
+        NSRect r = NSMakeRect(6 + i * bw, 18, bw - 4, 16);
+        if (i == cur) { [NxSelect() setFill]; NSRectFill(r); }
+        [NxLine() setStroke];
+        NSFrameRect(r);
+        [cats[(NSUInteger)i] drawInRect:r withAttributes:
+            @{NSForegroundColorAttributeName: i == cur ? NxText() : NxDim(),
+              NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightSemibold]}];
+    }
+
+    NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
+    ps.lineBreakMode = NSLineBreakByTruncatingTail;
+    NSArray<NSDictionary *> *items = self.items;
+    for (NSInteger i = 0; i < (NSInteger)items.count; i++) {
+        CGFloat y = 40 + i * 16;
+        if (y + 16 > self.bounds.size.height) break;
+        BOOL sel = (i == self.selected);
+        if (sel) { [NxSelect() setFill]; NSRectFill(NSMakeRect(0, y, self.bounds.size.width, 16)); }
+        NSString *t = items[(NSUInteger)i][@"title"];
+        [t drawInRect:NSMakeRect(6, y + 1, self.bounds.size.width - 12, 14) withAttributes:
+            @{NSForegroundColorAttributeName: sel ? NxText() : NxDim(),
+              NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular],
+              NSParagraphStyleAttributeName: ps}];
+    }
+    if (!items.count) {
+        [@"(空)" drawAtPoint:NSMakePoint(6, 44) withAttributes:
+            @{NSForegroundColorAttributeName: NxDim(),
+              NSFontAttributeName: [NSFont monospacedSystemFontOfSize:10 weight:NSFontWeightRegular]}];
+    }
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    if (p.y < 16) { [self.window performWindowDragWithEvent:event]; return; }
+    if (p.y >= 18 && p.y < 34) {                       // ボタン列 = 対象の切替
+        CGFloat bw = (self.bounds.size.width - 12) / 3.0;
+        NSInteger i = (NSInteger)((p.x - 6) / bw);
+        if (i < 0) i = 0;
+        if (i > 2) i = 2;
+        if (self.controller) {
+            self.controller.overviewCategory = i;
+            self.selected = 0;
+            self.needsDisplay = YES;
+        }
+        return;
+    }
+    NSInteger i = [self rowAtPoint:p];
+    if (i < 0) return;
+    self.selected = i;
+    self.needsDisplay = YES;
+    [self.controller overviewSelectRow:i];
+}
+
+@end
+
+@implementation NxOverviewWindow
+
+- (instancetype)init {
+    NSRect r = NSMakeRect(0, 0, 320, 360);
+    self = [super initWithContentRect:r
+                            styleMask:NSWindowStyleMaskBorderless
+                              backing:NSBackingStoreBuffered
+                                defer:NO];
+    if (!self) return nil;
+    self.backgroundColor = NxBg();
+    self.opaque = YES;
+    self.hasShadow = YES;
+    [self setReleasedWhenClosed:NO];
+    NxOverviewView *v = [[NxOverviewView alloc] initWithFrame:r];
+    [self setContentView:v];
+    self.view = v;
+    return self;
+}
+
+- (BOOL)canBecomeKeyView { return NO; }
+- (BOOL)acceptsFirstResponder { return NO; }
+
+@end
+
+// ==================================================================
 // NxCodeTextView
 // ==================================================================
 @implementation NxCodeTextView
@@ -1014,6 +1156,9 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     // 変換前のひらがなが入ってしまうので、ここでは触らない。
     if (key == 36 && !ctrl && !cmd) {
         if ([self hasMarkedText]) { [super keyDown:event]; return; }
+        // coding 中の / コマンド: その行が「/」で始まっていたら展開・実行する
+        if (self.selectedRange.length == 0 &&
+            [self.controller trySlashInTextView:self]) return;
         if (!self.controller.backpackMode && self.selectedRange.length > 0) {
             [self.controller storeSelectionFromTextView:self];
             return;
@@ -1022,6 +1167,7 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     // ノード一覧の絞り込みへ (⌥F) / ファイル番号欄へ (⌥N)
     if (ctrl && key == 3) { [self.controller focusSearchCell]; return; }   // Ctrl+F
     if (ctrl && key == 45) { [self.controller focusFileCell]; return; }    // Ctrl+N
+    if (ctrl && key == 31) { [self.controller toggleOverview]; return; }   // Ctrl+O 総覧
     // 保存は ⌘S のほか Ctrl+S でも (Ctrl 系で完結させたいとき用)
     if (ctrl && key == 1) { [self.controller saveAll]; return; }           // Ctrl+S
     // 元ファイルへ (Ctrl+Enter) / 手順の検証 (Ctrl+R)
@@ -2235,6 +2381,157 @@ typedef NS_ENUM(NSInteger, NxCellKind) {
     }
     if (num > 0) [self showFileId:num line:0];
     else NSBeep();
+}
+
+/* ---- 総覧: 対象ごとの 1 行 ----
+   title は出す文字、file/line は飛び先 (手順には無い)、
+   slashName は差し込む / コマンドの名前。 */
+- (NSArray<NSDictionary *> *)overviewItems {
+    if (!_project) return @[];
+    NSMutableArray<NSDictionary *> *out = [NSMutableArray array];
+    if (self.overviewCategory == 0) {
+        for (const nxedit::Node &n : _project->nodes()) {
+            [out addObject:@{
+                @"title": [NSString stringWithFormat:@"%s @ %s:%d",
+                           n.name.c_str(), n.file.c_str(), n.line],
+                @"file": [NSString stringWithUTF8String:n.file.c_str()],
+                @"line": @(n.line)}];
+        }
+    } else if (self.overviewCategory == 1) {
+        for (const nxedit::Symbol &s : _project->symbols()) {
+            [out addObject:@{
+                @"title": [NSString stringWithFormat:@"%s (%s) %s:%d-%d",
+                           s.name.c_str(),
+                           s.kind == nxedit::Symbol::ClassLike ? "class" : "fn",
+                           s.file.c_str(), s.start_line, s.end_line],
+                @"file": [NSString stringWithUTF8String:s.file.c_str()],
+                @"line": @(s.start_line)}];
+        }
+    } else {
+        for (const nxedit::SlashCmd &s : _project->slash()) {
+            [out addObject:@{
+                @"title": [NSString stringWithFormat:@"/%s %s",
+                           s.name.c_str(), s.desc.c_str()],
+                @"slashName": [NSString stringWithUTF8String:s.name.c_str()]}];
+        }
+    }
+    return out;
+}
+
+- (void)overviewSelectRow:(NSInteger)i {
+    NSArray<NSDictionary *> *items = [self overviewItems];
+    if (i < 0 || i >= (NSInteger)items.count) return;
+    NSDictionary *d = items[(NSUInteger)i];
+    NSString *file = d[@"file"];
+    if (file.length) {
+        int fid = _project->file_id(file.UTF8String);
+        if (fid > 0) [self showFileId:fid line:[d[@"line"] integerValue]];
+        return;
+    }
+    // 手順の行: アクティブなセルへ / コマンドの名前を差し込む (Enter で展開)
+    NSString *name = d[@"slashName"];
+    if (name.length && self.activeCode) {
+        [self insertSnippet:[@"/" stringByAppendingString:name]
+                    atIndex:self.activeCode.selectedRange.location
+                 inTextView:self.activeCode];
+        self.status.stringValue = [NSString stringWithFormat:@"/%@ — Enter で展開", name];
+    }
+}
+
+- (void)toggleOverview {
+    if (!self.overviewWindow) {
+        self.overviewWindow = [[NxOverviewWindow alloc] init];
+        self.overviewWindow.controller = self;
+        self.overviewWindow.view.controller = self;
+        [self.window addChildWindow:self.overviewWindow ordered:NSWindowAbove];
+        NSRect mf = self.window.frame;
+        NSRect bf = self.overviewWindow.frame;
+        bf.origin.x = mf.origin.x + 12;
+        bf.origin.y = NSMaxY(mf) - NSHeight(bf) - 46;
+        [self.overviewWindow setFrame:bf display:YES];
+    }
+    if (self.overviewWindow.isVisible) {
+        [self.overviewWindow orderOut:nil];
+    } else {
+        [self.overviewWindow.view reloadItems];
+        [self.overviewWindow orderFront:nil];
+    }
+}
+
+/* ---- / コマンド (coding 中に「/」で呼ぶ) ----
+   表は <root>/gui/editor/slash.tsv。1 行 = 名前 \t 種類 \t 展開/コマンド \t 説明。
+   ins はセルのその行を展開で置き換え、cmd は root で既存のコマンドを
+   1 行実行する (ビルドや vibe も呼ぶ先は既存の経路)。 */
+- (BOOL)trySlashInTextView:(NxCodeTextView *)tv {
+    if (!_project || !tv) return NO;
+    NSRange sel = tv.selectedRange;
+    NSInteger lineInCell = NxLineIndex(tv.string, sel.location);
+    NSInteger start = NxLineStart(tv.string, lineInCell);
+    NSRange lr = [tv.string lineRangeForRange:NSMakeRange(start, 0)];
+    NSInteger end = NSMaxRange(lr);
+    NSString *line = [tv.string substringWithRange:NSMakeRange(start, end - start)];
+    if (![line hasPrefix:@"/"]) return NO;
+
+    NSString *body = [line substringFromIndex:1];
+    NSArray *tok = [body componentsSeparatedByString:@" "];
+    NSString *name = tok.firstObject ?: @"";
+    NSString *args = tok.count > 1
+        ? [body substringFromIndex:name.length + 1] : @"";
+    const nxedit::SlashCmd *hit = nullptr;
+    for (const nxedit::SlashCmd &s : _project->slash())
+        if ([name isEqualToString:[NSString stringWithUTF8String:s.name.c_str()]]) {
+            hit = &s;
+            break;
+        }
+    if (!hit) {
+        NSMutableString *list = [NSMutableString string];
+        for (const nxedit::SlashCmd &s : _project->slash())
+            [list appendFormat:@"/%s ", s.name.c_str()];
+        self.status.stringValue = [NSString stringWithFormat:@"未知の /%@ — 使える: %@",
+                                   name, list];
+        NSBeep();
+        return YES;
+    }
+
+    if (hit->kind == "cmd") {
+        // cmd 行の %s は残りの引数で置き換える (vibe --spec <語> など)
+        NSString *cmdLine = [NSString stringWithUTF8String:hit->body.c_str()];
+        cmdLine = [cmdLine stringByReplacingOccurrencesOfString:@"%s" withString:args];
+        [self runRootLine:cmdLine];
+        return YES;
+    }
+
+    // ins: その行を展開で置き換える (\n は本物の改行に)
+    NSString *exp = [NSString stringWithUTF8String:hit->body.c_str()];
+    exp = [exp stringByReplacingOccurrencesOfString:@"\\n" withString:@"\n"];
+    [tv replaceCharactersInRange:NSMakeRange(start, end - start) withString:exp];
+    return YES;
+}
+
+/* root で 1 行実行。呼ぶ先は既存のコマンド (build.sh / bin/neodax-ui) で、
+   ここは「1 行を動かす」だけの受け皿。出力は状態欄に出す。 */
+- (void)runRootLine:(NSString *)line {
+    if (!_project) return;
+    NSString *dir = [NSString stringWithUTF8String:_project->root().c_str()];
+    NSTask *t = [[NSTask alloc] init];
+    t.executableURL = [NSURL fileURLWithPath:@"/bin/bash"];
+    t.arguments = @[@"-c", line];
+    t.currentDirectoryURL = [NSURL fileURLWithPath:dir];
+    NSPipe *pipe = [NSPipe pipe];
+    t.standardOutput = pipe;
+    t.standardError = pipe;
+    self.status.stringValue = [NSString stringWithFormat:@"実行中: %@", line];
+    [t launchAndReturnError:nil];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        NSData *d = [pipe.fileHandleForReading readDataToEndOfFile];
+        [t waitUntilExit];
+        NSString *out = [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding] ?: @"";
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.status.stringValue = [NSString stringWithFormat:@"%@%@",
+                out.length ? out : @"(出力なし)",
+                t.terminationStatus == 0 ? @"" : @"\n(異常終了)"];
+        });
+    });
 }
 
 /* 検証は「人が呼ぶ」ものではなく「ノードが変わったら勝手に走る」もの。

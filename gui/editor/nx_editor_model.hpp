@@ -51,6 +51,18 @@ struct Symbol {
     int name_length = 0;
 };
 
+// / コマンド (coding 中に「/」で呼ぶ)。データは <root>/gui/editor/slash.tsv。
+//   1 行 = 名前 \t 種類 \t 展開/コマンド \t 説明
+//   種類 ins = セルに差し込む (展開を入れる)
+//   種類 cmd = 作業フォルダで実行する (build / vibe など。実行経路は既存の
+//              コマンドを呼ぶだけなので、ここでは新しい実行器を作らない)
+struct SlashCmd {
+    std::string name;                   // "for" ("/for" の / の後)
+    std::string kind;                   // ins / cmd
+    std::string body;                   // ins: 挿入する文字列 / cmd: 実行する 1 行
+    std::string desc;                   // 総覧に出す説明
+};
+
 class Project {
 public:
     // map_path が空なら `<root>` に対して java-review を実行して map を作る。
@@ -61,6 +73,7 @@ public:
     const std::vector<Node> &nodes() const { return nodes_; }
     const std::vector<SourceFile> &files() const { return files_; }
     const std::vector<Symbol> &symbols() const { return symbols_; }
+    const std::vector<SlashCmd> &slash() const { return slash_; }
 
     const SourceFile *file_by_id(int id) const;
     const SourceFile *file_by_path(const std::string &path) const;
@@ -93,9 +106,11 @@ private:
     std::vector<SourceFile> files_;
     std::vector<Node> nodes_;
     std::vector<Symbol> symbols_;
+    std::vector<SlashCmd> slash_;
 
     void scan_files();
     void scan_symbols();
+    void load_slash();
     bool load_map_text(const std::string &text, std::string &err);
     std::string run_review_map(std::string &err) const;
 };

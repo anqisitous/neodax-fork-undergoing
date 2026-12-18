@@ -192,6 +192,7 @@ std::string nx_jump_svg(const char *html_path) {
     o << "</g>\n";
     for (const nx_jump_el_t &e : g_last) {
         if (e.text.empty()) continue;
+        static int drawn = 0; drawn++;   /* clipPath の通し番号 */
         double h = std::max(10.0, e.size_px * 1.6);
         double px, py, pw;
         if (ly <= 24 + SUMH) { px = X; py = ly; pw = COL; ly += h + 4; }
@@ -204,7 +205,11 @@ std::string nx_jump_svg(const char *html_path) {
           << "  <rect x='" << px << "' y='" << py << "' width='" << pw
           << "' height='" << h << "' fill='" << fill
           << "' stroke='#6c7482'/>\n"
-          << "  <text x='" << (px + 6) << "' y='" << (py + e.size_px)
+          << "  <clipPath id='c" << drawn << "'><rect x='" << px
+          << "' y='" << py << "' width='" << pw << "' height='" << h
+          << "'/></clipPath>\n"
+          << "  <text clip-path='url(#c" << drawn << ")' x='" << (px + 6)
+          << "' y='" << (py + e.size_px)
           << "' font-size='" << e.size_px << "' fill='#e6e9ef'>"
           << esc(e.text) << "</text>\n"
           << "</g>\n";

@@ -222,7 +222,39 @@ bool Project::open(const std::string &root, const std::string &map_path, std::st
     }
 
     scan_symbols();
+    load_slash();
     return true;
+}
+
+/* / コマンドの表を読む。<root>/gui/editor/slash.tsv。
+   1 行 = 名前 \t 種類 \t 展開/コマンド \t 説明。無くても黙って良い
+   (無い場合は総覧の「手順」が空になるだけ)。 */
+void Project::load_slash() {
+    slash_.clear();
+    fs::path p = fs::path(root_) / "gui" / "editor" / "slash.tsv";
+    std::ifstream in(p);
+    if (!in) return;
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        std::vector<std::string> col;
+        std::string cur;
+        for (char c : line) {
+            if (c == '\t') { col.push_back(cur); cur.clear(); }
+            else cur += c;
+        }
+        col.push_back(cur);
+        if (col.size() < 3) continue;
+        SlashCmd s;
+        std::string name = col[0];
+        if (!name.empty() && name[0] == '/') name = name.substr(1);
+        s.name = name;
+        s.kind = col[1];
+        s.body = col[2];
+        s.desc = col.size() > 3 ? col[3] : "";
+        if (s.name.empty() || s.body.empty()) continue;
+        slash_.push_back(s);
+    }
 }
 
 void Project::scan_files() {

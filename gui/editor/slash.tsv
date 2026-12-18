@@ -1,0 +1,18 @@
+# slash.tsv — coding 中に「/」で呼ぶコマンドの表 (editor が読む)
+#
+# 1 行 4 列 (TAB 区切り):
+#   名前 \t 種類 \t 展開/コマンド \t 説明
+# 種類 ins = セルのその行を展開で置き換える
+# 種類 cmd = 作業フォルダ (root) で既存のコマンドを 1 行実行する
+#            (新しい実行器は作らない。呼ぶ先は既存の bin/neodax-ui / build.sh)
+# 増やすのは 1 行足すだけ。
+for	ins	for (int i = 0; i < n; i++) {\n    \n}	繰り返し
+if	ins	if (cond) {\n    \n}	条件分岐
+while	ins	while (cond) {\n    \n}	ループ
+fn	ins	void name() {\n    \n}	関数の枠
+guard	ins	if (!x) return;\n	早抜け
+build	cmd	bash gui/build.sh ui	neodax-ui を作り直す
+build-all	cmd	bash gui/build.sh	全部を作り直す
+vibe	cmd	./bin/neodax-ui vibe --spec %s --draft	要件から案を作る (%s は残りの引数)
+plan	cmd	./bin/neodax-ui plan --state	状態から計画を出す
+tabs	cmd	./bin/neodax-ui tabs	タブ一覧を状態から出す
