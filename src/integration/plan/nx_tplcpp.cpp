@@ -3593,6 +3593,79 @@ static std::string nx_circuit_grammar(const std::string &spec,
     return out;
 }
 
+/* ===== 回路の分岐の手直し (削除 / 交換 / スキップ) =====
+ *
+ * 実行経路は変えない。読み込んだ段 (nodes) を組む前に、
+ * データ (~/.neodax/circuit.tsv) の操作を適用するだけ。
+ * 1 行 1 操作、行指向で差分が読める:
+ *
+ *   削除 <段名>            その step を回路から除く。
+ *                          requires がそれを見ていたら、その向きも外す
+ *                          (残すと段が決まらない)
+ *   交換 <段名A> <段名B>   2 つの段の本体 (desc と makes = do: の中身)
+ *                          を入れ替える。段の位置と requires はそのまま
+ *   スキップ <段名>        段の順序と配線はそのまま。実行だけしない
+ *                          (生成 C++ で skip と明示する)
+ *
+ * データなので消しても経路は残る。迷ったら残す。
+ */
+static std::set<std::string> nx_circuit_apply_edits(std::vector<nx_the2_wf::Node> &nodes,
+                                                    FILE *out) {
+    std::set<std::string> skipped;
+    const char *home = std::getenv("HOME");
+    const std::string path = std::string(home && *home ? home : ".") +
+                             "/.neodax/circuit.tsv";
+    std::ifstream in(path);
+    if (!in) return skipped;   /* データが無ければ何もしない */
+    auto find_node = [&](const std::string &name) -> int {
+        for (size_t i = 0; i < nodes.size(); ++i)
+            if (nodes[i].name == name) return (int)i;
+        return -1;
+    };
+    std::string line;
+    while (std::getline(in, line)) {
+        while (!line.empty() && (line.back() == '\n' || line.back() == '\r'))
+            line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        std::istringstream is(line);
+        std::string op, a, b;
+        is >> op >> a >> b;
+        if (op == "削除" || op == "スキップ") {
+            int i = find_node(a);
+            if (i < 0) {
+                std::fprintf(out, "EDIT\t見つからない\t%s\t%s\n", op.c_str(), a.c_str());
+                continue;
+            }
+            if (op == "スキップ") {
+                skipped.insert(a);
+                std::fprintf(out, "EDIT\tスキップ\t%s\n", a.c_str());
+            } else {
+                /* 削除: requires の向きも外す */
+                nodes.erase(nodes.begin() + i);
+                for (auto &n : nodes)
+                    n.requires.erase(
+                        std::remove(n.requires.begin(), n.requires.end(), a),
+                        n.requires.end());
+                skipped.erase(a);
+                std::fprintf(out, "EDIT\t削除\t%s\n", a.c_str());
+            }
+        } else if (op == "交換") {
+            int ia = find_node(a), ib = find_node(b);
+            if (ia < 0 || ib < 0) {
+                std::fprintf(out, "EDIT\t見つからない\t%s\t%s\t%s\n",
+                             op.c_str(), a.c_str(), b.c_str());
+                continue;
+            }
+            std::swap(nodes[(size_t)ia].desc, nodes[(size_t)ib].desc);
+            std::swap(nodes[(size_t)ia].makes, nodes[(size_t)ib].makes);
+            std::fprintf(out, "EDIT\t交換\t%s\t%s\n", a.c_str(), b.c_str());
+        } else {
+            std::fprintf(out, "EDIT\t知らない操作\t%s\n", op.c_str());
+        }
+    }
+    return skipped;
+}
+
 extern "C" int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out) {
     if (!v || !out) return -1;
     const std::string spec_raw = v->spec ? v->spec : "";
@@ -3615,6 +3688,9 @@ extern "C" int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out) {
     nx_the2_wf::read_spec(spec, state, goals, nodes, notes);
     for (const std::string &n : notes) std::fprintf(out, "%s\n", n.c_str());
 
+    /* 分岐の手直しはデータで足す (~/.neodax/circuit.tsv)。組む前に適用。 */
+    const std::set<std::string> skipped = nx_circuit_apply_edits(nodes, out);
+
     std::vector<int> level;
     const int circ = nx_circuit_levels(nodes, level);
     if (circ != 0)
@@ -3635,7 +3711,11 @@ extern "C" int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out) {
                  (int)width, (int)nodes.size());
     for (const auto &w : waves) {
         std::fprintf(out, "LEVEL\t%d\tgates=%d", w.first, (int)w.second.size());
-        for (int i : w.second) std::fprintf(out, "\t%s", nodes[(size_t)i].name.c_str());
+        for (int i : w.second) {
+            const std::string &nm = nodes[(size_t)i].name;
+            std::fprintf(out, "\t%s%s", nm.c_str(),
+                         skipped.count(nm) ? " [skip]" : "");
+        }
         std::fprintf(out, "\n");
         for (int i : w.second)
             for (const std::string &r : nodes[(size_t)i].requires)
@@ -3664,11 +3744,18 @@ extern "C" int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out) {
                 /* 書き方だけを出す: gate 名と前提 (wire)。日本語の説明は
                    spec (読み方のデータ) 側に置いたまま、C++ に混ぜない */
                 std::fprintf(f, "/* gate %s (段 %d)\n", n.name.c_str(), lv);
+                if (!n.desc.empty()) std::fprintf(f, "   %s\n", n.desc.c_str());
+                for (const auto &kv : n.makes)
+                    std::fprintf(f, "   do: %s=%s\n", kv.first.c_str(), kv.second.c_str());
                 for (const std::string &r : n.requires)
                     std::fprintf(f, "   requires: %s\n", r.c_str());
                 std::fprintf(f, " */\n");
                 std::fprintf(f, "static bool gate_%s() {\n", n.name.c_str());
-                std::fprintf(f, "    return true; // TODO: 本体\n}\n\n");
+                if (skipped.count(n.name))
+                    std::fprintf(f, "    return true; // スキップ (circuit.tsv)\n");
+                else
+                    std::fprintf(f, "    return true; // TODO: 本体\n");
+                std::fprintf(f, "}\n\n");
             }
         }
         std::fprintf(f, "int run() {\n");
