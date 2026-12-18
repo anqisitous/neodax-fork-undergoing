@@ -29,3 +29,8 @@ neodax-ui
 # スクリーンショットはこのフォルダに置く (プライバシーのため追跡しない。AGENTS.md 参照)
 # それ以外の画像 (アイコン等) は従来どおりコミットしてよい
 screenshots/
+
+# tools/amb の生成物 (ambgen が出す amb.cpp とバイナリ)
+tools/amb/amb
+tools/amb/ambgen
+tools/amb/amb.cpp

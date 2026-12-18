@@ -64,6 +64,7 @@ static std::string nx_trim(const std::string &s) {
 #include "integration/plan/nx_vibe_wf.h"
 #include "integration/plan/nx_cmd.h"
 #include "integration/plan/nx_jump.hpp"
+#include "integration/plan/nx_view.hpp"
 
 /* neodax の検索 (ABD 安全化済み) */
 extern "C" int nx_seek(const char *, const char *, const char *, int, int, int, int, FILE *);
@@ -4149,6 +4150,8 @@ static NSPoint nx_approval_node_pos(NSRect b) {
 @property (nonatomic, strong) NSTextView *log;
 @property (nonatomic, strong) NSButton *modeButton;
 @property (nonatomic, strong) NSButton *relatedButton;
+@property (nonatomic, strong) NSTextField *viewField;
+@property (nonatomic, strong) NSButton *viewButton;
 @end
 
 @implementation NxEmulatorController
@@ -4162,11 +4165,28 @@ static NSPoint nx_approval_node_pos(NSRect b) {
                              NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
                     backing:NSBackingStoreBuffered
                       defer:NO];
-    self.window.title = @"AE エミュレータ (neodax とは別フレーム)";
+    self.window.title = @"エミュレータ (view: app / html / pdf / pptx / txt)";
     [self.window setFrameOrigin:NSMakePoint(1080, 120)];
     NSView *cv = self.window.contentView;
 
     nx_vcap_load();   /* 別アプリの仮想キャプチャがあれば既定に上書き */
+
+    /* view の読み込み (txt / html / pdf / pptx)。拡張子で種類を決める。
+       AE に限らない。読んだ widget は既存の表 kNxWidgets に流し込むだけ。 */
+    self.viewField = [[NSTextField alloc]
+        initWithFrame:NSMakeRect(12, NSHeight(cv.bounds) - 32, 500, 22)];
+    self.viewField.placeholderString = @"view のパス (txt / html / pdf / pptx) を入れて Enter";
+    self.viewField.target = self;
+    self.viewField.action = @selector(loadView:);
+    [cv addSubview:self.viewField];
+    self.viewButton = [[NSButton alloc]
+        initWithFrame:NSMakeRect(520, NSHeight(cv.bounds) - 32, 128, 22)];
+    self.viewButton.title = @"view を読む";
+    self.viewButton.bezelStyle = NSBezelStyleRounded;
+    self.viewButton.target = self;
+    self.viewButton.action = @selector(loadView:);
+    [cv addSubview:self.viewButton];
+
     self.emu = [[NxEmulatorView alloc] initWithFrame:NSMakeRect(12, 170, 410, 386)];
     self.emu.mode = 0;
     self.emu.hot = -1;
@@ -4215,6 +4235,43 @@ static NSPoint nx_approval_node_pos(NSRect b) {
     self.emu.log = self.log;
 
     [self.window makeKeyAndOrderFront:nil];
+}
+
+- (void)loadView:(id)sender {
+    /* view (txt / html / pdf / pptx) を読み、emulator の表に載せる。
+       読み込みの実体は nx_view (src/integration/plan) が 1 か所で持つ。 */
+    NSString *path = self.viewField.stringValue;
+    if (!path.length) { NSBeep(); return; }
+    std::vector<nxview::Widget> ws;
+    std::string err;
+    if (!nxview::load(path.UTF8String, ws, err)) {
+        self.report.stringValue = [NSString stringWithUTF8String:err.c_str()];
+        return;
+    }
+    kNxWidgetCount = 0;
+    for (const nxview::Widget &w : ws) {
+        if (kNxWidgetCount >= 64) break;
+        NxWidget *e = &kNxWidgets[kNxWidgetCount++];
+        e->rect = NSMakeRect(w.x, w.y, w.w, w.h);
+        strncpy(e->name, w.name.c_str(), sizeof(e->name) - 1);
+        e->cmd[0] = 0;
+    }
+    /* emulator の表示域 (410x386) に収める */
+    double maxx = 1, maxy = 1;
+    for (int i = 0; i < kNxWidgetCount; i++) {
+        if (kNxWidgets[i].rect.origin.x + kNxWidgets[i].rect.size.width  > maxx) maxx = kNxWidgets[i].rect.origin.x + kNxWidgets[i].rect.size.width;
+        if (kNxWidgets[i].rect.origin.y + kNxWidgets[i].rect.size.height > maxy) maxy = kNxWidgets[i].rect.origin.y + kNxWidgets[i].rect.size.height;
+    }
+    double sx = 400.0 / maxx, sy = 380.0 / maxy;
+    if (sx > 1) sx = 1; if (sy > 1) sy = 1;
+    for (int i = 0; i < kNxWidgetCount; i++)
+        kNxWidgets[i].rect = NSMakeRect(kNxWidgets[i].rect.origin.x * sx,
+                                        kNxWidgets[i].rect.origin.y * sy,
+                                        kNxWidgets[i].rect.size.width  * sx,
+                                        kNxWidgets[i].rect.size.height * sy);
+    [self.emu setNeedsDisplay:YES];
+    self.report.stringValue = [NSString stringWithFormat:@"view: %@ (%d widget)",
+        [path lastPathComponent], kNxWidgetCount];
 }
 
 - (void)toggleMode:(id)sender {
@@ -4761,6 +4818,22 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             v.wf_version = wf->version;
             v.wf_path = wf->path;
             return wf->analyze(&v, stdout);
+        } else if (strcmp(cmd, "view") == 0) {
+            /* emulator が載せる view を読み、widget 列を TSV で出す。
+               種類は nx_view が拡張子で判定する (呼ぶ側で決めない)。 */
+            const char *file = flag(argc, argv, "--file");
+            if (!file) { fprintf(stderr, "view: --file <path> が要る\n"); return 2; }
+            std::vector<nxview::Widget> ws;
+            std::string err;
+            if (!nxview::load(file, ws, err)) {
+                fprintf(stderr, "view: %s\n", err.c_str());
+                return 1;
+            }
+            printf("KIND\t%s\n", nxview::kind_name(nxview::kind_from_path(file)));
+            for (const nxview::Widget &w : ws)
+                printf("W\t%s\t%.0f\t%.0f\t%.0f\t%.0f\t%s\n",
+                       w.name.c_str(), w.x, w.y, w.w, w.h, w.text.c_str());
+            return 0;
         } else if (strcmp(cmd, "jump") == 0) {
             /* 実 HTML 例 → 文字サイズの事実 → ジャンプ率 → 部品付き SVG。
                抽出と報告の実体は plan/nx_jump.cpp が 1 か所で持つ。 */
