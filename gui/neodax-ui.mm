@@ -65,6 +65,7 @@ static std::string nx_trim(const std::string &s) {
 #include "integration/plan/nx_cmd.h"
 #include "integration/plan/nx_jump.hpp"
 #include "integration/plan/nx_view.hpp"
+#include "integration/plan/nx_amb.hpp"
 
 /* neodax の検索 (ABD 安全化済み) */
 extern "C" int nx_seek(const char *, const char *, const char *, int, int, int, int, FILE *);
@@ -4818,6 +4819,35 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             v.wf_version = wf->version;
             v.wf_path = wf->path;
             return wf->analyze(&v, stdout);
+        } else if (strcmp(cmd, "call") == 0) {
+            /* 特定の関数を直接実行。フローの整形 (skip などの検証操作) を
+               毎回挟まない。skip は必要なときだけ --skip でデータ指定。 */
+            if (argc < 4) {
+                fprintf(stderr, "call: 使い方: call amb <topic> [dim_N=v …] [--dims dims.tsv] [--skip skip.tsv]\n");
+                return 2;
+            }
+            const char *fn = argv[2];
+            if (strcmp(fn, "amb") != 0) {
+                fprintf(stderr, "call: 未知の関数 %s (今は amb だけ)\n", fn);
+                return 2;
+            }
+            const char *topic = argv[3];
+            const char *dims = flag(argc, argv, "--dims");
+            const char *skip = flag(argc, argv, "--skip");
+            if (!dims) dims = "tools/amb/dims.tsv";
+            std::vector<nxamb::Dim> ds = nxamb::load_dims(dims, skip);
+            if (ds.empty()) { fprintf(stderr, "call: dims が読めない: %s\n", dims); return 1; }
+            std::map<std::string, nxamb::Unc> answers;
+            for (int i = 4; i < argc; i++) {
+                std::string a = argv[i];
+                if (a.rfind("--", 0) == 0) continue;   /* オプションは飛ばす */
+                size_t eq = a.find('=');
+                if (eq == std::string::npos) continue;
+                answers[a.substr(0, eq)] =
+                    (nxamb::Unc)atoi(a.substr(eq + 1).c_str());
+            }
+            nxamb::run(topic, ds, answers, stdout);
+            return 0;
         } else if (strcmp(cmd, "view") == 0) {
             /* emulator が載せる view を読み、widget 列を TSV で出す。
                種類は nx_view が拡張子で判定する (呼ぶ側で決めない)。 */
