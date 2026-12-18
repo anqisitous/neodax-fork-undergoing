@@ -40,3 +40,5 @@ decl	k	size_t g_k = 1;
 文	指 @1 を 1 増やす。	$1++;
 句	列 @1 の @2 番目	$1[$2]
 文	1 を返して良しとする。	return true;
+名	c	c
+decl	c	long long c = 0;
