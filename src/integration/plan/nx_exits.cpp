@@ -1,9 +1,8 @@
 // nx_exits — 出口 (fork / _exit / 待ち / グループ kill) の呼び出し箇所を静的に集める。
 //
 // 目的:
-//   子プロセスを作る場所が増えるたびに「待つ」「殺す」の書き方が分岐し、
-//   片方だけ抜け穴になる。ここで fork() を起点に、その前後 window 行に
-//   グループ kill と wait があるかを機械的に並べ、非対称を 1 望で見せる。
+//   fork() を起点に、その前後 window 行で見える事実 (group kill / wait / detach / exec)
+//   を TSV で並べる。判定は事実だけ。window 外は見ていない。
 //
 // 出力は TSV (kind / file / line / 属性)。状態を型に持たず、
 // 呼ぶたびにファイルを読み直すだけの検査関数として置く。
@@ -12,6 +11,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <cctype>
 #include <string>
 #include <vector>
 #include <dirent.h>
@@ -61,6 +61,38 @@ bool in_code(const std::string &line, size_t at) {
     return (quotes % 2) == 0;
 }
 
+/* 関数らしい行を上へ探す (事実としての囲み)。class/namespace は辿らない。 */
+static std::string enclosing(const std::vector<std::string> &lines, size_t i) {
+    for (size_t k = i + 1; k-- > 0 && i - k < 200; ) {
+        const std::string &l = lines[k];
+        size_t p = l.find('(');
+        if (p == std::string::npos) continue;
+        if (l.find(';') != std::string::npos) continue;
+        if (l.find("if(") != std::string::npos || l.find("if (") != std::string::npos) continue;
+        if (l.find("for(") != std::string::npos || l.find("for (") != std::string::npos) continue;
+        if (l.find("while(") != std::string::npos || l.find("while (") != std::string::npos) continue;
+        if (l.find("switch(") != std::string::npos || l.find("switch (") != std::string::npos) continue;
+        // take token before '('
+        size_t e = p;
+        while (e > 0 && (l[e-1]==' '||l[e-1]=='\t')) --e;
+        size_t b = e;
+        while (b > 0 && (std::isalnum((unsigned char)l[b-1]) || l[b-1]=='_' || l[b-1]==':')) --b;
+        if (e <= b) continue;
+        std::string name = l.substr(b, e-b);
+        // 呼び出し行っぽいものは飛ばす (定義っぽさ: 行末が { か ) 単体で続く)
+        bool deflike = (l.find('{') != std::string::npos) || (l.find(") {") != std::string::npos);
+        // 先頭カラム寄りの宣言/定義を優先
+        if (!deflike) {
+            // よくある呼び出し名は除外
+            const char *calls[] = {"snprintf","fprintf","printf","std::to_string","return","sizeof",NULL};
+            bool skip=false; for(int c=0; calls[c]; ++c) if(name==calls[c]) {skip=true;break;}
+            if (skip) continue;
+        }
+        return name;
+    }
+    return "-";
+}
+
 void scan_file(const std::string &path, const char *shown, FILE *out, int &sites, int &holes) {
     std::vector<std::string> lines = read_lines(path);
     for (size_t i = 0; i < lines.size(); ++i) {
@@ -78,17 +110,22 @@ void scan_file(const std::string &path, const char *shown, FILE *out, int &sites
         }
         ++sites;
         const char *kind = detach ? "fork-detach" : "fork";
-        const bool ok = waits || detach;
-        if (!ok) ++holes;
-        std::fprintf(out, "%s\t%s\t%zu\tgroup_kill=%d\tsetpgid=%d\twait=%d\texec=%d\t%s\n",
+        const char *verdict;
+        if (detach) verdict = "DETACH_SEEN";
+        else if (waits) verdict = "WAIT_SEEN";
+        else verdict = "NO_WAIT_NO_DETACH_IN_WINDOW";
+        if (!waits && !detach) ++holes;
+        std::fprintf(out, "%s\t%s\t%zu\tgroup_kill=%d\tsetpgid=%d\twait=%d\texec=%d\twindow=%d\t%s\tenclosing=%s\n",
                      kind, shown, i + 1, group_kill ? 1 : 0, setpgid ? 1 : 0,
-                     waits ? 1 : 0, exec ? 1 : 0, ok ? "ok" : "HOLE");
+                     waits ? 1 : 0, exec ? 1 : 0, kWindow, verdict,
+                     enclosing(lines, i).c_str());
     }
     for (size_t i = 0; i < lines.size(); ++i) {
         size_t at = lines[i].find("_exit(");
         if (at == std::string::npos) at = lines[i].find("exit(");
         if (at == std::string::npos || !in_code(lines[i], at)) continue;
-        std::fprintf(out, "exit\t%s\t%zu\t-\t-\t-\t-\t-\n", shown, i + 1);
+        std::fprintf(out, "exit\t%s\t%zu\t-\t-\t-\t-\t-\tenclosing=%s\n", shown, i + 1,
+                     enclosing(lines, i).c_str());
     }
 }
 
@@ -119,6 +156,6 @@ extern "C" int nx_exit_sites(const char *root, FILE *out) {
     while (base.size() > 1 && base.back() == '/') base.pop_back();
     int sites = 0, holes = 0;
     walk(base, base, out, sites, holes);
-    std::fprintf(out, "SUMMARY\tfork=%d\tholes=%d\n", sites, holes);
+    std::fprintf(out, "SUMMARY\tfork=%d\tno_wait_no_detach_in_window=%d\twindow=%d\n", sites, holes, kWindow);
     return holes ? 1 : 0;
 }

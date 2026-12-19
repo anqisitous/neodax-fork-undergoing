@@ -39,6 +39,7 @@
 #include <errno.h>
 #include <dirent.h>
 #include <set>
+#include <unordered_map>
 #include <fstream>
 #include <sstream>
 
@@ -1750,51 +1751,80 @@ static int cmd_vcap(int argc, char **argv) {
 static int cmd_jobs(int argc, char **argv) {
     const char *cat = flag(argc, argv, "--cat");
     const char *wait = flag(argc, argv, "--wait");
+    const int watch = has_flag(argc, argv, "--watch");
+    const char *rounds_s = flag(argc, argv, "--rounds");
+    const char *interval_s = flag(argc, argv, "--interval-ms");
+    int rounds = rounds_s ? atoi(rounds_s) : 20;
+    int interval_ms = interval_s ? atoi(interval_s) : 500;
+    if (rounds < 1) rounds = 1;
+    if (interval_ms < 50) interval_ms = 50;
     const int list = has_flag(argc, argv, "--list") || (!cat && !wait);
 
     const char *dir = nx_jobs_dir();
-    char cmd[1400];
-    snprintf(cmd, sizeof cmd, "ls -1 '%s' 2>/dev/null | sort", dir);
-    FILE *p = popen(cmd, "r");
-    if (!p) return 1;
-    std::vector<std::string> ids;
-    char line[256];
-    while (std::fgets(line, sizeof line, p)) {
-        size_t n = std::strlen(line);
-        while (n && (line[n - 1] == '\n')) line[--n] = 0;
-        if (n && (!cat || std::strcmp(line, cat) == 0) && (!wait || std::strcmp(line, wait) == 0))
-            ids.push_back(line);
-    }
-    pclose(p);
+    auto snapshot = [&]() {
+        char cmd[1400];
+        snprintf(cmd, sizeof cmd, "ls -1 '%s' 2>/dev/null | sort", dir);
+        FILE *p = popen(cmd, "r");
+        std::vector<std::string> ids;
+        if (!p) return ids;
+        char line[256];
+        while (std::fgets(line, sizeof line, p)) {
+            size_t n = std::strlen(line);
+            while (n && (line[n - 1] == '\n')) line[--n] = 0;
+            if (n && (!cat || std::strcmp(line, cat) == 0) && (!wait || std::strcmp(line, wait) == 0))
+                ids.push_back(line);
+        }
+        pclose(p);
+        return ids;
+    };
+    auto is_done = [&](const std::string &id)->bool {
+        char rcp[1200]; snprintf(rcp, sizeof rcp, "%s/%s/rc", dir, id.c_str());
+        struct stat st; return stat(rcp, &st) == 0;
+    };
 
-    int pending = 0;
-    for (const auto &id : ids) {
-        char rcp[1200];
-        snprintf(rcp, sizeof rcp, "%s/%s/rc", dir, id.c_str());
-        struct stat st;
-        const int done = stat(rcp, &st) == 0;
-        if (!done) pending++;
-        if (list) printf("JOB\t%s\t%s\n", id.c_str(), done ? "done" : "running");
-        if (cat || wait) {
-            if (!done && wait) {
-                /* 見に行く側が待つ。待つのはここだけで、走らせた側は待たない。 */
-                for (int i = 0; i < 6000 && stat(rcp, &st) != 0; i++) usleep(100000);
+    std::unordered_map<std::string,std::string> prev;
+    for (int round = 0; round < (watch ? rounds : 1); ++round) {
+        std::vector<std::string> ids = snapshot();
+        int pending = 0;
+        for (const auto &id : ids) {
+            const bool done = is_done(id);
+            if (!done) pending++;
+            const char *state = done ? "done" : "running";
+            if (list) {
+                auto it = prev.find(id);
+                const char *mark = (it == prev.end()) ? "NEW" : (it->second == state ? "SAME" : "CHANGED");
+                printf("JOB\t%s\t%s\t%s\n", id.c_str(), state, mark);
             }
-            char op[1200];
-            snprintf(op, sizeof op, "%s/%s/out", dir, id.c_str());
-            if (FILE *f = fopen(op, "r")) {
-                std::printf("--- %s\n", id.c_str());
-                char buf[4096]; size_t got;
-                while ((got = fread(buf, 1, sizeof buf, f)) > 0) fwrite(buf, 1, got, stdout);
-                fclose(f);
+            prev[id] = state;
+            if (cat || (wait && done)) {
+                char op[1200]; snprintf(op, sizeof op, "%s/%s/out", dir, id.c_str());
+                if (FILE *f = fopen(op, "r")) {
+                    std::printf("--- %s\n", id.c_str());
+                    char buf[4096]; size_t got;
+                    while ((got = fread(buf, 1, sizeof buf, f)) > 0) fwrite(buf, 1, got, stdout);
+                    fclose(f);
+                }
+                char rcp[1200]; snprintf(rcp, sizeof rcp, "%s/%s/rc", dir, id.c_str());
+                FILE *rf = fopen(rcp, "r"); int rc = -1;
+                if (rf) { if (fscanf(rf, "%d", &rc) != 1) rc = -1; fclose(rf); }
+                std::printf("### %s rc=%d\n", id.c_str(), rc);
             }
-            FILE *rf = fopen(rcp, "r");
-            int rc = -1;
-            if (rf) { if (fscanf(rf, "%d", &rc) != 1) rc = -1; fclose(rf); }
-            std::printf("### %s rc=%d\n", id.c_str(), rc);
+        }
+        if (list) std::printf("SUMMARY\tjobs=%zu\trunning=%d\tround=%d\n", ids.size(), pending, round);
+        if (!watch) break;
+        if (pending == 0) break; /* 自動で止まる */
+        usleep(interval_ms * 1000);
+    }
+    if (wait && !watch) {
+        /* 既存: wait 単体は上で1回だけ見た。running なら待つ。 */
+        std::vector<std::string> ids = snapshot();
+        for (const auto &id : ids) {
+            if (cat && id != cat) continue;
+            char rcp[1200]; snprintf(rcp, sizeof rcp, "%s/%s/rc", dir, id.c_str());
+            struct stat st;
+            for (int i = 0; i < 6000 && stat(rcp, &st) != 0; i++) usleep(100000);
         }
     }
-    if (list) std::printf("SUMMARY\tjobs=%zu\trunning=%d\n", ids.size(), pending);
     return 0;
 }
 
@@ -4867,6 +4897,30 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
                 printf("W\t%s\t%.0f\t%.0f\t%.0f\t%.0f\t%s\n",
                        w.name.c_str(), w.x, w.y, w.w, w.h, w.text.c_str());
             return 0;
+        } else if (strcmp(cmd, "readtree") == 0) {
+            /* webfetch/index/ローカル文脈を探索木にして読み順文章を出す (hex既定) */
+            const char *q = flag(argc, argv, "--query");
+            if (!q) {
+                for (int i=2;i<argc;i++) if (argv[i][0] != '-') { q = argv[i]; break; }
+            }
+            if (!q) { fprintf(stderr, "readtree: --query <語> が要る\n"); return 2; }
+            const char *bin = "kotoba-explore-llm/readtree";
+            std::vector<char*> av;
+            av.push_back((char*)bin);
+            av.push_back((char*)q);
+            const char *pass[] = {"--index","--file","--dir","--plan","--nx-same","--limit","--offset","--exclude-source","--include-source","--out",NULL};
+            for (int p=0; pass[p]; ++p) {
+                const char *v = flag(argc, argv, pass[p]);
+                if (v) { av.push_back((char*)pass[p]); av.push_back((char*)v); }
+            }
+            if (has_flag(argc, argv, "--hex")) av.push_back((char*)"--hex");
+            if (has_flag(argc, argv, "--dec")) av.push_back((char*)"--dec");
+            av.push_back(NULL);
+            pid_t pid = fork();
+            if (pid == 0) { execv(bin, av.data()); execvp(bin, av.data()); _exit(127); }
+            if (pid < 0) { perror("fork"); return 1; }
+            int st = 0; waitpid(pid, &st, 0);
+            return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
         } else if (strcmp(cmd, "jump") == 0) {
             /* 実 HTML 例 → 文字サイズの事実 → ジャンプ率 → 部品付き SVG。
                抽出と報告の実体は plan/nx_jump.cpp が 1 か所で持つ。 */

@@ -37,7 +37,7 @@ int main(int argc, char **argv) {
         if (!std::strcmp(argv[i], "--out") && i + 1 < argc) out = argv[++i];
 
     Grid g(100, 40);          // 100 桁 × 40 行。5x7 字 + dot=4 で 2404x1284px。
-    const int DOT = 4;
+    const int DOT = 8;
 
     // ===== タイトルバー =====
     strip(g, 0, 0, 100, " neodax editor   [grid raster mock]   no cocoa views ",
