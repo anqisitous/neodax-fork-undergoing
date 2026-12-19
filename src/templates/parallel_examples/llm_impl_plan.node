@@ -1,0 +1,36 @@
+# llm.impl.plan — LLM実装の計画 (circuit/spec/jp_prompt/cpp/state)
+# ldb plan 不要。planが受け取るもの: goal, target(where/how), constraints, facts。
+node seek.former        par=4 label=既存実装のwhere/howをseek
+node decide.circuit     par=2 label=circuit(ノード流/データ)を使うか
+node decide.spec        par=2 label=spec(境界/形式)を使うか
+node decide.state       par=2 label=state(事実/永続)を使うか
+node decide.jp_prompt   par=2 label=日本語プロンプト(入力正規化)を使うか
+node decide.cpp         par=2 label=cpp(実行体)を使うか
+node order.emit         par=1 label=選んだ順序を宣言する
+node req.no_new_path    par=2 label=実行経路を増やさずデータで選ぶ
+node req.iface_first    par=2 label=interfaceを実装前に宣言
+node req.hex_grad       par=2 label=出力hex既定・graduationはnext_offset
+node req.verify_neodax  par=2 label=検証はneodaxの事実
+node verify.neodax      par=1 label=neodaxで事実確認
+link seek.former next decide.circuit
+link seek.former next decide.spec
+link seek.former next decide.state
+link seek.former next decide.jp_prompt
+link seek.former next decide.cpp
+link decide.circuit   next order.emit
+link decide.spec      next order.emit
+link decide.state     next order.emit
+link decide.jp_prompt next order.emit
+link decide.cpp       next order.emit
+link order.emit next req.no_new_path
+link order.emit next req.iface_first
+link order.emit next req.hex_grad
+link order.emit next req.verify_neodax
+link req.no_new_path   next verify.neodax
+link req.iface_first   next verify.neodax
+link req.hex_grad      next verify.neodax
+link req.verify_neodax next verify.neodax
+# default order: circuit -> spec -> state -> jp_prompt -> cpp
+# plan input: goal,target,constraints,facts
+kind ai
+revert llm_impl_plan

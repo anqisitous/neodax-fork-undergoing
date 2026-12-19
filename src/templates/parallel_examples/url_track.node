@@ -1,0 +1,12 @@
+# url.track — URL参照を並列に追う
+node scan.src     par=6 label=src を並列走査
+node scan.gui     par=6 label=gui を並列走査
+node scan.docs    par=2 label=docs を並列走査
+node extract.url  par=4 label=URL文字列を抽出
+node classify     par=2 label=http/https/file を分類
+node report       par=1 label=事実を宣言する
+link scan.src  next extract.url
+link scan.gui  next extract.url
+link scan.docs next extract.url
+link extract.url next classify
+link classify    next report

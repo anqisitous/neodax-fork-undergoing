@@ -1,0 +1,16 @@
+# exit.audit — 出口サイトを並列に集め、事実で束ねる
+node scan.sources    par=6 label=ソースを並列に走査
+node scan.fork       par=4 label=fork 窓の事実を集める
+node scan.exit       par=4 label=_exit/exit を集める
+node scan.enclosing  par=4 label=囲み名を上向きに拾う
+node merge.facts     par=1 label=事実を1表に束ねる
+node check.window    par=2 label=窓内の wait/detach/setpgid/group_kill を照合
+node report.tsv      par=1 label=TSV を宣言する
+link scan.sources next scan.fork
+link scan.sources next scan.exit
+link scan.sources next scan.enclosing
+link scan.fork      next merge.facts
+link scan.exit      next merge.facts
+link scan.enclosing next merge.facts
+link merge.facts    next check.window
+link check.window   next report.tsv
