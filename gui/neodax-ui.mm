@@ -5116,7 +5116,14 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
         } else if (strcmp(cmd, "plan") == 0) {
             const char *rev = flag(argc, argv, "--commit");
             if (rev || has_flag(argc, argv, "--commit")) {
-                return nx_plan_analyze_commit(rev ? rev : "HEAD", stdout) == 0 ? 0 : 1;
+                int rc = nx_plan_analyze_commit(rev ? rev : "HEAD", stdout);
+                if (rc == 2) { /* エラー時は自動で repair に流す（確認プロセスなし） */
+                    std::fprintf(stderr, "plan: error -> auto repair\n");
+                    const char *st2 = flag(argc, argv, "--state");
+                    st2 = state_or_default(st2, "repair");
+                    if (st2) return nx_plan_repair(st2, stdout) == 0 ? 0 : 1;
+                }
+                return rc == 0 ? 0 : 1;
             }
             const char *st = flag(argc, argv, "--state");
             st = state_or_default(st, "plan");
