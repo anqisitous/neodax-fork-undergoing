@@ -1,3 +1,0 @@
-wikipedia	ja.wikipedia.org/w/api.php?action=opensearch&search=%s&limit=5&format=json	ok:opensearch API
-ddg	html.duckduckgo.com/html/?q=%s	ok:応答が語で変わる (15039 vs 32426),フォームあり
-bing	www.bing.com/search?format=rss&q=%s	ok:応答が語で変わる (6155 vs 6196),フォーム要素は見つからず(API型)
