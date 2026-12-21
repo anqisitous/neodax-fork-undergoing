@@ -1152,11 +1152,17 @@ extern "C" int nx_plan_analyze_commit(const char *rev, FILE *out) {
     std::fprintf(out, "PLAN\tstep inspect\tcommit=%s\tdo: git show --name-only %s\n", r.c_str(), r.c_str());
     for (auto &it : byfile) {
         if (it.second <= 0) continue;
-        std::fprintf(out, "PLAN\tstep review\tfile=%s\tadded=+%d\tdo: 追加分を確認し不要なら削除\n", it.first.c_str(), it.second);
+        std::fprintf(out, "PLAN\tstep review\tfile=%s\tadded=+%d\n", it.first.c_str(), it.second);
+        std::fprintf(out, "PLAN\t  q.delete_ok\t?\tcodeを削除していいか\n");
+        std::fprintf(out, "PLAN\t  q.where\t?\t削除する場合、現行ファイルに削除する場所があるか\n");
+        std::fprintf(out, "PLAN\t  q.add\t?\t削除する場合追加で何か書くcodeは何か\n");
+        std::fprintf(out, "PLAN\t  q.overlap\t?\t既存のcommitと追加箇所が被っているか\n");
+        std::fprintf(out, "PLAN\t  do.delete\tgit restore --source=HEAD^ -- %s\t# 不要なら削除(復元点あり)\n", it.first.c_str());
+        std::fprintf(out, "PLAN\t  do.add\t# 追加が要るなら: 1行1単位のデータ(node/spec/cmd)を残す。実行器は増やさない\n");
     }
     std::fprintf(out, "PLAN\tstep integrate\tdo: 残すものを1ファイルへ統合し重複を消す\n");
-    std::fprintf(out, "PLAN\tstep justify\tdo: planに削除の申し開きを書く\n");
-    std::fprintf(out, "PLAN\tstep verify\tdo: git diff --stat\n");
+    std::fprintf(out, "PLAN\tstep justify\tdo: planに削除の申し開きを書く (delete-ok/add/overlap)\n");
+    std::fprintf(out, "PLAN\tstep verify\tdo: git diff --stat && ./bin/neodax-ui plan --commit %s\n", r.c_str());
     std::fprintf(out, "VERDICT=%s\n", total > 0 ? "NEEDS_FIX" : "HEALTHY");
     return total > 0 ? 1 : 0;
 }
