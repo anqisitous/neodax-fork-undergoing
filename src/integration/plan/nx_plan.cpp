@@ -1086,3 +1086,77 @@ extern "C" int nx_plan_analyze_case(const char *kind, const char *path,
     }
     return rc;
 }
+
+static int nx_git_preserve(const std::string &label, FILE *out) {
+    /* 復元できるように先に現在状態を commit する (plan 実行前の保存) */
+    int rc = std::system("git rev-parse --is-inside-work-tree >/dev/null 2>&1");
+    if (rc != 0) { std::fprintf(out, "PRESERVE\tskip\tnot a git worktree\n"); return 0; }
+    std::system("git add -A >/dev/null 2>&1");
+    /* 変更が無ければ空コミットは作らない */
+    int dirty = std::system("git diff --cached --quiet -- 2>/dev/null");
+    if (dirty == 0) {
+        std::fprintf(out, "PRESERVE\tskip\tno changes (already committed)\n");
+        return 0;
+    }
+    std::string msg = "preserve: before plan --commit " + label;
+    std::string cmd = "git commit -m " + std::string("'") + msg + "' >/dev/null 2>&1";
+    int c = std::system(cmd.c_str());
+    if (c != 0) { std::fprintf(out, "PRESERVE\tfail\tgit commit failed\n"); return -1; }
+    std::fprintf(out, "PRESERVE\tok\t%s\n", msg.c_str());
+    return 0;
+}
+
+extern "C" int nx_plan_analyze_commit(const char *rev, FILE *out) {
+    if (!out) out = stdout;
+    const std::string r = (rev && rev[0]) ? rev : "HEAD";
+    std::fprintf(out, "## plan --commit %s\n", r.c_str());
+    /* plan 自身の実行前に現状態を保存 */
+    if (nx_git_preserve(r, out) != 0) {
+        std::fprintf(out, "VERDICT=UNKNOWN\nreason=preserve failed\n");
+        return 2;
+    }
+    std::fprintf(out, "# workflow: delete-added (1 line 1 unit, data)\n");
+    std::fprintf(out, "# fact: source=git show --unified=0 %s\n", r.c_str());
+
+    /* 事実: 追加されたファイル/行 */
+    std::string cmd = "git show --unified=0 --format= " + r + " -- 2>/dev/null";
+    FILE *p = popen(cmd.c_str(), "r");
+    if (!p) { std::fprintf(out, "VERDICT=UNKNOWN\nreason=git show failed\n"); return 2; }
+    char buf[4096];
+    std::string cur;
+    int adds = 0;
+    std::vector<std::pair<std::string,int>> byfile;
+    while (fgets(buf, sizeof buf, p)) {
+        std::string line(buf);
+        while (!line.empty() && (line.back()=='\n'||line.back()=='\r'||line.back()=='\t'||line.back()==' ')) line.pop_back();
+        if (line.rfind("+++ b/", 0) == 0) {
+            if (!cur.empty()) byfile.push_back({cur, adds});
+            cur = line.substr(6); adds = 0;
+        } else if (!line.empty() && line[0] == '+' && line.rfind("+++", 0) != 0) {
+            adds++;
+        } else if (line.rfind("+++ /dev/null", 0) == 0) {
+            if (!cur.empty()) byfile.push_back({cur, adds});
+            cur.clear(); adds = 0;
+        }
+    }
+    if (!cur.empty()) byfile.push_back({cur, adds});
+    pclose(p);
+
+    int total = 0;
+    for (auto &it : byfile) { total += it.second; std::fprintf(out, "FACT\tadded\t%s\t+%d\n", it.first.c_str(), it.second); }
+    std::fprintf(out, "FACT\ttotal_added\t+%d\tfiles=%zu\n", total, byfile.size());
+    std::fprintf(out, "PROBLEM\tadded_code_present\t+%d lines in %zu files (commit %s)\n", total, byfile.size(), r.c_str());
+
+    /* 計画: 1行1単位のワークフロー (データ)。実行器は増やさない。 */
+    std::fprintf(out, "# workflow delete-added (1 line 1 unit)\n");
+    std::fprintf(out, "PLAN\tstep inspect\tcommit=%s\tdo: git show --name-only %s\n", r.c_str(), r.c_str());
+    for (auto &it : byfile) {
+        if (it.second <= 0) continue;
+        std::fprintf(out, "PLAN\tstep review\tfile=%s\tadded=+%d\tdo: 追加分を確認し不要なら削除\n", it.first.c_str(), it.second);
+    }
+    std::fprintf(out, "PLAN\tstep integrate\tdo: 残すものを1ファイルへ統合し重複を消す\n");
+    std::fprintf(out, "PLAN\tstep justify\tdo: planに削除の申し開きを書く\n");
+    std::fprintf(out, "PLAN\tstep verify\tdo: git diff --stat\n");
+    std::fprintf(out, "VERDICT=%s\n", total > 0 ? "NEEDS_FIX" : "HEALTHY");
+    return total > 0 ? 1 : 0;
+}

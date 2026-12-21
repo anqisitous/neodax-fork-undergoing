@@ -564,6 +564,7 @@ extern "C" int nx_plan_analyze_store(const char *state_path, FILE *out);
 extern "C" int nx_plan_repair(const char *state_path, FILE *out);
 extern "C" int nx_plan_analyze_case(const char *kind, const char *path,
                                     const char *case_name, FILE *out);
+extern "C" int nx_plan_analyze_commit(const char *rev, FILE *out);
 static void cmd_delete(const char *state_path, const char *tab_id,
                        const char *app, const char *store, const char *key,
                        int live, int no_store_sync, int force);
@@ -5113,6 +5114,10 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
                        has_flag(argc, argv, "--no-store-sync"),
                        has_flag(argc, argv, "--force"));
         } else if (strcmp(cmd, "plan") == 0) {
+            const char *rev = flag(argc, argv, "--commit");
+            if (rev || has_flag(argc, argv, "--commit")) {
+                return nx_plan_analyze_commit(rev ? rev : "HEAD", stdout) == 0 ? 0 : 1;
+            }
             const char *st = flag(argc, argv, "--state");
             st = state_or_default(st, "plan");
             if (!st) return 1;

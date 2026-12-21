@@ -76,7 +76,7 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
    書き込みは下のミニマル (node-*) か修復 (fix/apply) が持つ。 */
 { "advise",    "判定",        "判定", "--state --id --count",    "壊れているかだけ判定。変更しない",            NULL, NULL },
 { "check",     "閉じ残し",    "判定", "--state",                "(advise --count と同じ。統合済み)",            "advise", NULL },
-{ "plan",      "計画",        "判定", "--state",                "事実 → 問題 → 計画",                          NULL, NULL },
+{ "plan",      "計画",        "判定", "--state --commit",       "事実 → 問題 → 計画 (--commit で差分起点)",      NULL, NULL },
 { "case",      "場合分け",    "判定", "--path --kind --case",   "条件ごとの分岐を出す",                        NULL, NULL },
 { "splice",    "観測→判定",   "判定", "--state --key --show --bake --keep --header", "観測を TSV で渡し検査コードに判定させる (--header で折り返しの式を対象)", NULL, NULL },
 { "aefix",     "ae 自発修復", "判定", "--facts --app --rounds", "ae の問題を浅く並列に解析し指針を出す (変更しない)", NULL, NULL },
