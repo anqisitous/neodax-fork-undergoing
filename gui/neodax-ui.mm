@@ -4572,7 +4572,7 @@ static void nx_llm_cleanup(const std::string &work) {
     rmdir(work.c_str());
 }
 
-static int nx_llm_command(int argc, char **argv) {
+static int nx_llm_command(int argc, char **argv, FILE *out) {
     const char *prompt = flag(argc, argv, "--prompt");
     const char *file = flag(argc, argv, "--file");
     const char *dir_arg = flag(argc, argv, "--dir");
@@ -4652,13 +4652,64 @@ static int nx_llm_command(int argc, char **argv) {
             char buf[8192];
             size_t got;
             while ((got = fread(buf, 1, sizeof buf, in)) > 0)
-                if (fwrite(buf, 1, got, stdout) != got) { rc = 1; break; }
+                if (fwrite(buf, 1, got, out) != got) { rc = 1; break; }
             fclose(in);
         }
     }
 
     if (keep) fprintf(stderr, "llm: workspace=%s\n", work.c_str());
     else nx_llm_cleanup(work);
+    return rc;
+}
+
+/* 構造化 spec の先頭の宣言を判定する。自然言語の要求は essay へ委譲する。 */
+static bool nx_vibe_spec_is_structured(const std::string &spec) {
+    std::istringstream in(spec);
+    std::string line;
+    while (std::getline(in, line)) {
+        const std::string t = nx_trim(line);
+        if (t.empty() || t[0] == '#') continue;
+        if (t == "state" || t == "goal" || t == "step" || t == "remind" ||
+            t.compare(0, 6, "state ") == 0 || t.compare(0, 6, "state\t") == 0 ||
+            t.compare(0, 5, "goal ") == 0 || t.compare(0, 5, "goal\t") == 0 ||
+            t.compare(0, 5, "step ") == 0 || t.compare(0, 5, "step\t") == 0 ||
+            t.compare(0, 7, "remind ") == 0 || t.compare(0, 7, "remind\t") == 0)
+            return true;
+    }
+    return false;
+}
+
+/* 自然言語の vibe --spec は、llm と同じ essay 経路を使う。
+   構造化 spec の vibe は下の従来の workflow dispatch を使う。 */
+static int nx_vibe_essay_command(const char *spec_arg, bool spec_from_file,
+                                 const char *out_path) {
+    std::vector<std::string> args;
+    args.push_back("neodax-ui");
+    args.push_back("llm");
+    args.push_back(spec_from_file ? "--file" : "--prompt");
+    args.push_back(spec_arg ? spec_arg : "");
+    std::vector<char *> argv;
+    for (std::string &s : args) argv.push_back((char *)s.c_str());
+    argv.push_back(NULL);
+
+    FILE *out = stdout;
+    const bool to_file = out_path && *out_path;
+    if (to_file && spec_from_file && spec_arg && std::strcmp(spec_arg, out_path) == 0) {
+        fprintf(stderr, "vibe: input and output are the same file: %s\n", out_path);
+        return 1;
+    }
+    if (to_file) {
+        out = fopen(out_path, "wb");
+        if (!out) {
+            fprintf(stderr, "vibe: cannot write %s\n", out_path);
+            return 1;
+        }
+    }
+    const int rc = nx_llm_command((int)args.size(), argv.data(), out);
+    if (to_file && fclose(out) != 0 && rc == 0) {
+        fprintf(stderr, "vibe: cannot finish %s\n", out_path);
+        return 1;
+    }
     return rc;
 }
 
@@ -4924,6 +4975,7 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             std::memset(&v, 0, sizeof(v));
             const char *specArg = flag(argc, argv, "--spec");
             std::string specText;
+            bool spec_from_file = false;
             if (specArg) {
                 FILE *sf = fopen(specArg, "rb");
                 if (sf) {
@@ -4931,9 +4983,11 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
                     size_t got;
                     while ((got = fread(b, 1, sizeof b, sf)) > 0) specText.append(b, got);
                     fclose(sf);
+                    spec_from_file = true;
                     v.spec = specText.c_str();
                 } else {
-                    v.spec = specArg;
+                    specText = specArg;
+                    v.spec = specText.c_str();
                 }
             }
             v.ns = flag(argc, argv, "--ns");
@@ -4963,6 +5017,11 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             if (draftArg) return nx_vibe_wf_draft(&v, flag(argc, argv, "--workflow"), draftArg, stdout);
             if (judgeArg) return nx_vibe_wf_judge(&v, flag(argc, argv, "--workflow"), judgeArg, stdout);
             if (adoptArg) return nx_vibe_wf_adopt(&v, flag(argc, argv, "--workflow"), adoptArg, stdout);
+
+            /* 自然言語の spec は llm と同じ essay 経路へ委譲する。
+               構造化 spec と明示された --workflow は従来の vibe を使う。 */
+            if (!nx_vibe_spec_is_structured(specText) && !flag(argc, argv, "--workflow"))
+                return nx_vibe_essay_command(specArg, spec_from_file, v.out);
 
             /* どのワークフローで組むか。名前と版の判定は
                nx_vibe_wf_find だけが持つ (if 連鎖を書かない)。
@@ -5031,7 +5090,7 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
                        w.name.c_str(), w.x, w.y, w.w, w.h, w.text.c_str());
             return 0;
         } else if (strcmp(cmd, "llm") == 0) {
-            return nx_llm_command(argc, argv);
+            return nx_llm_command(argc, argv, stdout);
         } else if (strcmp(cmd, "readtree") == 0) {
             /* webfetch/index/ローカル文脈を探索木にして読み順文章を出す (hex既定) */
             const char *q = flag(argc, argv, "--query");

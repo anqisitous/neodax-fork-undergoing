@@ -22,7 +22,7 @@
 //
 // 取得の実装: 自前のブラウザ部品 browser.mm (Foundation の NSURLSession)。
 // **curl は使わない** (dig だけ子プロセス)。ネットに繋がらないときは
-// context.tsv を書かず、既存動作は壊さない。
+// context.tsv には書かず、取得済みの断片を failed.tsv に残して essay --failed へ渡す。
 //
 // 使い方: make webfetch && ./webfetch
 #include <algorithm>
@@ -588,9 +588,10 @@ static std::map<string,std::set<string>> load_site_tags();
 static int tag_overlap(const std::map<string,std::set<string>>& tags,
                        const string& host,const std::map<string,int>& qtf);
 // A レコードが引けた名前だけクロール候補にし、結果は dns_names.tsv に残す。
+// 行は 名前 / Aまたは(Aなし) / 理由 / hex(語) / hex(seed_url) の5列 (旧3列も残る)。
 // crawl でも直接 URL でも同じ経路を通す。
 static void dns_discover(const string& seed_url,vector<string>& frontier,
-                         vector<Page>& pages){
+                         vector<Page>& pages,const string& term){
     string dwhy;
     // 所要の計測 (dns_walk と A レコード引きを分ける。遅いのが一番の問題なので)
     auto dns_t0=std::chrono::steady_clock::now();
@@ -606,8 +607,9 @@ static void dns_discover(const string& seed_url,vector<string>& frontier,
         size_t e=ip.find('\n'); if(e==string::npos) e=ip.size();
         string first=ip.substr(0,e);
         bool is_ip=!first.empty()&&first.find_first_not_of("0123456789.")==string::npos;
-        if(df) std::fprintf(df,"%s\t%s\t%s\n",nm.c_str(),
-            is_ip?first.c_str():"(Aなし)",dwhy.c_str());
+        if(df) std::fprintf(df,"%s\t%s\t%s\t%s\t%s\n",nm.c_str(),
+            is_ip?first.c_str():"(Aなし)",dwhy.c_str(),
+            hex_encode(term).c_str(),hex_encode(seed_url).c_str());
         if(!is_ip) continue;
         frontier_back(frontier,pages,"https://"+nm+"/");
         dns_added++;
@@ -861,7 +863,7 @@ static vector<Page> crawl(const string& seed,const string& term,
         // 島対策 1: リンクで辿れないページも sitemap 経由で候補に足す
         add_sitemap_urls(seed,frontier,pages);
         // 島対策 2 (低レベル): DNS 階層の名前からホストを列挙する
-        dns_discover(seed,frontier,pages);
+        dns_discover(seed,frontier,pages,term);
     };
     // 打ち切ったときの残りを hex で足して保存する (読み済みは除く)
     auto save_rest=[&]{
@@ -1219,6 +1221,8 @@ static void chains_log(const string& term,const vector<Page>& pages,
     if(kf) fclose(kf);
 }
 
+struct FetchFragment { string context, source, reason; };
+
 int main(int argc,char** argv){
     // --scan: 早い走査 (シード 1 枚だけ。フロントエンド部品をスキップする)
     bool scan=false;
@@ -1284,6 +1288,24 @@ int main(int argc,char** argv){
     // 検索源の一覧は語ループの前 1 回だけ (並列に読ませない)
     vector<SearchSite> sites=load_sites(false);
     { for(auto& r:load_reference_sites(&ref_tag_by_host)) sites.push_back(r); }
+    // 失敗しても取得済みの断片を残す (failed.tsv: 語・断片・出典・理由を hex で)。
+    auto record_failure=[&](const string& term,const string& partial,
+                            const string& source,const string& reason){
+        std::lock_guard<std::mutex> lk(io_mu);
+        FILE* f=fopen("failed.tsv","ab");
+        if(!f) return;
+        string clip=partial.size()>4000?partial.substr(0,4000):partial;
+        std::fprintf(f,"%s\t%s\t%s\t%s\n",hex_encode(term).c_str(),
+            hex_encode(clip).c_str(),hex_encode(source).c_str(),hex_encode(reason).c_str());
+        fclose(f);
+    };
+    auto record_fragments=[&](const string& term,const string& ctx,
+                              const string& src,const string& why,
+                              const vector<FetchFragment>& fragments){
+        if(fragments.empty()){ record_failure(term,ctx,src,why); return; }
+        for(const auto& f:fragments)
+            record_failure(term,f.context,f.source,f.reason);
+    };
     auto process_word=[&](const std::pair<string,string>& q)->char{
       // 戻り値: 0=文脈を追加, 1=失敗, 2=既存で飛ばす
       {
@@ -1293,12 +1315,13 @@ int main(int argc,char** argv){
         auto q_t0=std::chrono::steady_clock::now();
 
         string ctx, src, why;
+        vector<FetchFragment> fragments;
         long search_ms=0,crawl_ms=0;   // 段ごとの所要 (検索段・取得段)
         if(!q.second.empty()){
             // 直接 URL が最優先 (queries.tsv の 2 列目)。
             // DNS の発見も同じ経路で走らせ、結果は dns_names.tsv に残る
             vector<string> dns_frontier; vector<Page> dns_pages;
-            dns_discover(q.second,dns_frontier,dns_pages);
+            dns_discover(q.second,dns_frontier,dns_pages,q.first);
             string html=fetch_html(q.second,nullptr,nullptr);
             ctx=strip_boilerplate(html);
             src=q.second; why="direct:url";
@@ -1400,6 +1423,15 @@ int main(int argc,char** argv){
                 int hits=rank_pages(pages,q.first,site_tags,&best,&why);
                 // 鎖を chains.tsv に落とし、採用ページの鎖に語のタグを付ける
                 chains_log(q.first,pages,best?best->url:string());
+                // 出典ごとの本文断片を全部残す (後で同じ語に grouped する)。
+                {
+                    const Page* fragment=best;
+                    if(!fragment) for(const auto& pg:pages)
+                        if(!pg.text.empty()){ fragment=&pg; break; }
+                    if(fragment&&!fragment->text.empty())
+                        fragments.push_back({fragment->text,fragment->url,
+                            s.name+":"+why+" (取得済みの断片)"});
+                }
                 if(!best||hits==0){ why=s.name+":"+why; return false; }
                 ctx=best->text; src=best->url;
                 if(context_ok(ctx,&subst)){
@@ -1448,6 +1480,7 @@ int main(int argc,char** argv){
                 got_ctx=true;
             }
             if(!got_ctx){
+                record_fragments(q.first,ctx,src,why,fragments);
                 std::printf("[取得できず] %s (%s)\n",
                     q.first.c_str(),why.c_str());
                 log_fact("webfetch","取得できず",
@@ -1459,6 +1492,7 @@ int main(int argc,char** argv){
         // 実質のない文脈は書かない (ネット断でも従来動作を壊さない)
         int subst=0;
         if(!context_ok(ctx,&subst)){
+            record_fragments(q.first,ctx,src,why,fragments);
             std::printf("[取得できず] %s (実質 %d 文字)\n",q.first.c_str(),subst);
             log_fact("webfetch","実質不足",
                 q.first+" は取れたが中身が薄い (実質 "+jp_mo(subst)+")");
@@ -1526,6 +1560,21 @@ int main(int argc,char** argv){
             std::fprintf(qf,"%s\t%s\n",hex_encode(queries[i].first).c_str(),
                 hex_encode(queries[i].second).c_str());
         fclose(qf);
+    }
+    // 失敗語をそのまま捨てず、既存の essay 経路でローカルの材料から書く。
+    // essay が無い・失敗したときは failed.tsv を残して次回に回す。
+    bool have_failed=false;
+    { FILE* ff=fopen("failed.tsv","rb"); if(ff){ have_failed=true; fclose(ff); } }
+    if(have_failed){
+        std::fflush(stdout);
+        std::fflush(stderr);
+        int frc=std::system("./essay --failed");
+        if(frc!=0)
+            log_fact("webfetch","失敗語のessay",
+                "essay --failed が失敗した (failed.tsv は残す)");
+        else
+            log_fact("webfetch","失敗語のessay",
+                "failed.tsv の語を essay.txt に書いた");
     }
     log_fact("webfetch","queries.tsv を整理した",
         "queries.tsv のうち処理できたのは "+jp_ken(processed)+"、残したのは "

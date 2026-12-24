@@ -1,6 +1,7 @@
 // essay.cpp — 単体の論述生成器。vibe なしで 1 回のコンパイルで回る。
 // 構成: fetch(キャッシュ付き) → 助詞セグ(助詞保持) → 文法規則学習(文末形/助詞接続)
 //       → 文節遷移の探索木 → interest スコアで種を選び → ビームで文を閉じる。
+#include <arpa/inet.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -518,6 +519,70 @@ static string jp_braces(const string& s){
     return o;
 }
 
+// 通常の () ネストを意味解釈せず、そのままインデントで整形する。
+static string nest_trim(const string& s){
+    size_t b=0,e=s.size();
+    while(b<e&&(s[b]==' '||s[b]=='\t'||s[b]=='\r')) b++;
+    while(e>b&&(s[e-1]==' '||s[e-1]=='\t'||s[e-1]=='\r')) e--;
+    return s.substr(b,e-b);
+}
+
+static bool nest_format_line(const string& input,string& out,string& error){
+    out.clear();
+    int depth=0;
+    string cur;
+    auto flush=[&]{
+        string t=nest_trim(cur);
+        if(!t.empty()){
+            out.append((size_t)depth*2,' ');
+            out+=t; out+='\n';
+        }
+        cur.clear();
+    };
+    for(char c:input){
+        if(c=='('){
+            if(!nest_trim(cur).empty()) cur+='(';
+            else{
+                cur.clear();
+                cur.append((size_t)depth*2,' '); cur+='(';
+            }
+            flush();
+            depth++;
+        }else if(c==')'){
+            if(depth==0){ error="余分な ) です"; return false; }
+            flush();
+            depth--;
+            cur.append((size_t)depth*2,' '); cur+=')'; flush();
+        }else cur+=c;
+    }
+    flush();
+    if(depth!=0){ error=std::to_string(depth)+" 個の ( が閉じていません"; return false; }
+    return true;
+}
+
+static int nest_flow(const string& text){
+    if(text.empty()) return 0;
+    size_t p=0;
+    int line_no=0,rc=0;
+    while(true){
+        size_t e=text.find('\n',p);
+        string line=text.substr(p,e==string::npos?text.size():e-p);
+        if(!line.empty()&&line.back()=='\r') line.pop_back();
+        line_no++;
+        if(line.empty()) std::printf("\n");
+        else{
+            string formatted,error;
+            if(!nest_format_line(line,formatted,error)){
+                std::fprintf(stderr,"nest: %d 行目: %s\n",line_no,error.c_str());
+                rc=1;
+            }else std::fputs(formatted.c_str(),stdout);
+        }
+        if(e==string::npos||e+1>=text.size()) break;
+        p=e+1;
+    }
+    return rc;
+}
+
 // @ は記号 (穴の印)。読み方はスペースを無視する (「@2 とする」も「@2とする」も同じ)。
 static string jp_nospace(const string& s){
     string o;
@@ -914,7 +979,179 @@ static int circuit_flow(const char* path){
     return miss==0?0:2;
 }
 
+// webfetch が失敗語の断片を failed.tsv に残したときの入口。
+// Web を再取得せず、terms.tsv とローカルコーパスだけで essay.txt に書く。
+struct FailedEssayRow { string term, context, source, reason; };
+
+static string failed_clip(string s,size_t max){
+    size_t nl=s.find('\n');
+    if(nl!=string::npos) s=s.substr(0,nl);
+    if(s.size()>max){
+        size_t n=max;
+        while(n>0&&((unsigned char)s[n]&0xC0)==0x80) n--;
+        s=s.substr(0,n);
+    }
+    return s;
+}
+
+static string failed_local_excerpt(const string& corpus,const string& term){
+    size_t p=corpus.find(term);
+    if(p==string::npos) return "";
+    size_t b=corpus.rfind('\n',p);
+    size_t e=corpus.find('\n',p);
+    if(e==string::npos) e=corpus.size();
+    return failed_clip(corpus.substr(b==string::npos?0:b+1,e-(b==string::npos?0:b+1)),1200);
+}
+
+static vector<string> failed_split(const string& line){
+    vector<string> c;
+    size_t p=0;
+    while(true){
+        size_t t=line.find('\t',p);
+        if(t==string::npos){ c.push_back(line.substr(p)); break; }
+        c.push_back(line.substr(p,t-p)); p=t+1;
+    }
+    return c;
+}
+
+struct FailedDnsRow { string term, name, ip, seed, reason; };
+
+static bool failed_dns_ipv4(const string& ip){
+    if(ip.empty()||ip=="(Aなし)") return false;
+    unsigned char buf[4];
+    return inet_pton(AF_INET,ip.c_str(),buf)==1;
+}
+
+static vector<FailedDnsRow> failed_dns_rows(){
+    vector<FailedDnsRow> out;
+    std::ifstream in("dns_names.tsv");
+    string line;
+    while(std::getline(in,line)){
+        if(!line.empty()&&line.back()=='\r') line.pop_back();
+        if(line.empty()||line[0]=='#') continue;
+        vector<string> c=failed_split(line);
+        // 旧形式の3列は失敗語との対応が取れないので対象外。
+        if(c.size()<5) continue;
+        FailedDnsRow r;
+        r.name=c[0]; r.ip=c[1]; r.reason=c[2];
+        r.term=hex_maybe(c[3]); r.seed=hex_maybe(c[4]);
+        if(r.term.empty()||!failed_dns_ipv4(r.ip)) continue;
+        out.push_back(r);
+    }
+    return out;
+}
+
+static int failed_essay_flow(){
+    std::ifstream in("failed.tsv");
+    if(!in) return -1;   // failed.tsv が無ければ通常の essay を続ける
+    vector<FailedEssayRow> rows;
+    string line;
+    while(std::getline(in,line)){
+        if(!line.empty()&&line.back()=='\r') line.pop_back();
+        if(line.empty()||line[0]=='#') continue;
+        vector<string> c=failed_split(line);
+        FailedEssayRow r;
+        if(c.size()>=4){
+            r.term=hex_maybe(c[0]); r.context=hex_maybe(c[1]);
+            r.source=hex_maybe(c[2]); r.reason=hex_maybe(c[3]);
+        }else if(c.size()==3){
+            r.term=hex_maybe(c[0]); r.context=hex_maybe(c[1]); r.source=hex_maybe(c[2]);
+        }else if(c.size()==2){
+            r.term=hex_maybe(c[0]); r.context=hex_maybe(c[1]);
+        }else if(c.size()==1) r.term=hex_maybe(c[0]);
+        if(!r.term.empty()) rows.push_back(r);
+    }
+    in.close();
+    if(rows.empty()){ std::remove("failed.tsv"); return 0; }
+
+    std::map<string,string> explanations;
+    { std::ifstream tf("terms.tsv"); string l;
+      while(std::getline(tf,l)){
+        if(!l.empty()&&l.back()=='\r') l.pop_back();
+        if(l.empty()||l[0]=='#') continue;
+        size_t t1=l.find('\t'); if(t1==string::npos) continue;
+        size_t t2=l.find('\t',t1+1); if(t2==string::npos) continue;
+        explanations[l.substr(t1+1,t2-t1-1)]=l.substr(t2+1);
+      } }
+    string corpus;
+    auto read_corpus=[&](const char* path){
+        FILE* f=fopen(path,"rb"); if(!f) return;
+        char b[65536]; size_t n;
+        while((n=fread(b,1,sizeof b,f))>0) corpus.append(b,n);
+        fclose(f);
+    };
+    read_corpus("corpus_chat.txt");
+    read_corpus("corpus_cpp.txt");
+
+    vector<FailedDnsRow> dns_rows=failed_dns_rows();
+    struct Group { string term; vector<FailedEssayRow> rows; };
+    vector<Group> groups;
+    for(const auto& r:rows){
+        bool found=false;
+        for(auto& g:groups) if(g.term==r.term){
+            g.rows.push_back(r); found=true; break;
+        }
+        if(!found){ Group g; g.term=r.term; g.rows.push_back(r); groups.push_back(g); }
+    }
+
+    std::ofstream out("essay.txt",std::ios::app);
+    if(!out){ log_fact("essay","失敗語のessay","essay.txt を開けない"); return 1; }
+    for(const auto& g:groups){
+        string section=g.term+"について、取得できた情報から書く。\n";
+        bool has_info=false;
+        auto ex=explanations.find(g.term);
+        if(ex!=explanations.end()){
+            section+="　"+ex->second+"\n"; has_info=true;
+        }
+        std::set<string> seen_fragment;
+        for(const auto& r:g.rows){
+            string fragment=r.context;
+            bool local=fragment.empty();
+            if(local) fragment=failed_local_excerpt(corpus,g.term);
+            if(fragment.empty()) continue;
+            string key=(local?"local:":"source:")+r.source+"\n"+fragment;
+            if(!seen_fragment.insert(key).second) continue;
+            section+="　取得済みの情報";
+            if(!r.source.empty()) section+=" ("+r.source+")";
+            section+=": "+failed_clip(fragment,1600)+"\n";
+            has_info=true;
+        }
+        string dns_section;
+        int dns_count=0;
+        std::set<string> seen_dns;
+        for(const auto& d:dns_rows){
+            if(d.term!=g.term) continue;
+            if(!seen_dns.insert(d.name+"\n"+d.ip).second) continue;
+            if(dns_count>=8) break;
+            dns_section+="　DNSで有効な名前: "+d.name+" ("+d.ip+")";
+            if(!d.seed.empty()) dns_section+=" ["+d.seed+"]";
+            dns_section+="\n";
+            dns_count++;
+        }
+        if(!has_info&&dns_section.empty())
+            section+="　既存データに説明がなかった。失敗語として残す。\n";
+        section+=dns_section;
+        out<<section;
+        std::printf("%s",section.c_str());
+        log_fact("essay","失敗語のessay",g.term+" の essay を essay.txt に書いた");
+    }
+    out.close();
+    if(!out){ log_fact("essay","失敗語のessay","essay.txt の書き込みに失敗した"); return 1; }
+    if(std::remove("failed.tsv")!=0){
+        log_fact("essay","失敗語のessay","failed.tsv を消せない (次回も再試行する)");
+        return 1;
+    }
+    return 0;
+}
+
 int main(int argc,char**argv){
+    // 通常の () ネストを、意味解釈せずインデントで整形する。
+    if(argc>2&&std::strcmp(argv[1],"--nest")==0) return nest_flow(argv[2]);
+    // webfetch の失敗語をローカルの材料だけで essay にする。
+    if(argc>1&&std::strcmp(argv[1],"--failed")==0){
+        int rc=failed_essay_flow();
+        return rc<0?0:rc;
+    }
     // 別フロー: 日本語 → cpp。jp2cpp.tsv の表を読んで訳す。
     if(argc>2&&std::strcmp(argv[1],"--to-cpp")==0){
         if(argc>3&&std::strcmp(argv[3],"--circuit")==0) return circuit_flow(argv[2]);
