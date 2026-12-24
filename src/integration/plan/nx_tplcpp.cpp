@@ -3835,3 +3835,260 @@ extern "C" int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out) {
     }
     return 0;
 }
+
+/* ===== amb: 曖昧さの回路 (1 変数に次元を複数設定し、話題ごとに逐次更新) =====
+ *
+ * 書き方は既存の印だけ。新しい記号は覚えさせない:
+ *   bool 物が grain 物ごとに動いて自身で全てコントロールできないものか
+ *   | 事前に決まったプロットが無く、決めていくしかないため予想できる、静的な環境か
+ *   | …
+ *
+ *   先頭語 = 変数の名前。行の残り = 第 1 の次元 (問い)。
+ *   | で始まる行 = その変数の次の次元。1 行 = 1 次元。
+ *   | は the1 の本体継続と同じ印で、「前の行の単位を伸ばす」という意味。
+ *   同名の変数は 1 つに寄せる (次元は後に足すだけ)。
+ *   分岐の手直しは circuit.tsv の スキップ / 削除 を次元の名前に当てる
+ *   (gate 側と同じデータ、同じ語)。生成 C++ は tools/amb と同じ形:
+ *   f_<変数番号>_<次元番号>(Amb&, Unc) を順に呼び、1 変数に写しを渡していく。
+ */
+
+namespace nx_amb_wf {
+
+struct Dim { std::string name; std::string ask; };
+struct Var {
+    std::string name;
+    std::vector<Dim> dims;
+    std::set<std::string> used;   /* 次元名の枝番用 (変数の中で一意) */
+};
+
+/* spec を読む。先頭語の行で変数を開き、| の行で次元を足す。 */
+static void read_spec(const std::string &spec, std::vector<Var> &vars,
+                      std::vector<std::string> &notes) {
+    std::istringstream is(spec);
+    std::string line;
+    while (std::getline(is, line)) {
+        while (!line.empty() && (line.back() == ' ' || line.back() == '\r')) line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        if (line[0] == '|') {   /* 次元の継続行 (the1 の本体継続と同じ印) */
+            if (vars.empty()) {
+                notes.push_back("FINDING\t| の次元に受け先の変数が無い (先頭語の行を先に書く)");
+                continue;
+            }
+            std::string ask = line.substr(1);
+            while (!ask.empty() && ask.front() == ' ') ask.erase(ask.begin());
+            if (ask.empty()) continue;
+            Var &var = vars.back();
+            Dim d;
+            d.name = nx_jp_pick_name(ask, var.used);
+            d.ask = ask;
+            var.dims.push_back(d);
+            continue;
+        }
+        const size_t sp = line.find(' ');
+        const std::string head = sp == std::string::npos ? line : line.substr(0, sp);
+        std::string rest = sp == std::string::npos ? "" : line.substr(sp + 1);
+        while (!rest.empty() && rest.front() == ' ') rest.erase(rest.begin());
+        /* 旧い書き方 (bool<…><…>) は読まず、分け方を伝える。 */
+        if (head.find('<') != std::string::npos) {
+            notes.push_back("FINDING\t<> で並べた書き方は読まない (先頭語の行と | の行に分ける)");
+            continue;
+        }
+        if (head == "state" || head == "goal" || head == "step" || head == "remind") {
+            notes.push_back("DROP\t" + head + "\tamb は変数と次元だけを読む");
+            continue;
+        }
+        /* 同名は 1 つに寄る。 */
+        Var *var = NULL;
+        for (Var &x : vars) if (x.name == head) { var = &x; break; }
+        if (!var) {
+            vars.emplace_back();
+            var = &vars.back();
+            var->name = head;
+        } else {
+            notes.push_back("MERGE\t" + head + "\t同名の変数に寄せた (次元は後に足す)");
+        }
+        if (!rest.empty()) {
+            Dim d;
+            d.name = nx_jp_pick_name(rest, var->used);
+            d.ask = rest;
+            var->dims.push_back(d);
+        }
+    }
+}
+
+/* circuit.tsv の スキップ / 削除 を次元の名前に当てる (データで足す。実行経路は変えない)。
+   gate の交換など、次元に当たらない語は gate 側の読み手のものなので黙って飛ばさない:
+   名前が次元に当たった行だけを扱う。 */
+static std::set<std::string> apply_edits(std::vector<Var> &vars, FILE *out) {
+    std::set<std::string> skipped;
+    const char *home = std::getenv("HOME");
+    const std::string path = std::string(home && *home ? home : ".") + "/.neodax/circuit.tsv";
+    std::ifstream in(path);
+    if (!in) return skipped;
+    auto find_dim = [&vars](const std::string &name) -> Dim * {
+        for (Var &var : vars)
+            for (Dim &d : var.dims)
+                if (d.name == name) return &d;
+        return NULL;
+    };
+    std::string line;
+    while (std::getline(in, line)) {
+        while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        std::istringstream is(line);
+        std::string op, a;
+        is >> op >> a;
+        if (op != "スキップ" && op != "削除") continue;
+        if (!find_dim(a)) continue;
+        if (op == "スキップ") {
+            skipped.insert(a);
+            std::fprintf(out, "EDIT\tスキップ\t%s\n", a.c_str());
+        } else {
+            for (Var &var : vars) {
+                const auto it = std::remove_if(var.dims.begin(), var.dims.end(),
+                                               [&a](const Dim &x) { return x.name == a; });
+                var.dims.erase(it, var.dims.end());
+            }
+            std::fprintf(out, "EDIT\t削除\t%s\n", a.c_str());
+        }
+    }
+    return skipped;
+}
+
+} // namespace nx_amb_wf
+
+extern "C" int nx_vibe_code_amb(const nx_vibe_t *v, FILE *out) {
+    if (!v || !out) return -1;
+    const std::string spec = v->spec ? v->spec : "";
+    const std::string ns = (v->ns && *v->ns) ? v->ns : "nx_amb";
+
+    std::vector<nx_amb_wf::Var> vars;
+    std::vector<std::string> notes;
+    nx_amb_wf::read_spec(spec, vars, notes);
+    const std::set<std::string> skipped = nx_amb_wf::apply_edits(vars, out);
+
+    std::fprintf(out, "WF\tamb\n");
+    int dims_all = 0;
+    bool ok = !vars.empty();
+    for (const nx_amb_wf::Var &var : vars) {
+        std::fprintf(out, "VAR\t%s\tdims=%d\n", var.name.c_str(), (int)var.dims.size());
+        if (var.dims.empty()) {
+            ok = false;
+            std::fprintf(out, "FINDING\t変数 %s に次元が無い (| の行を足す)\n", var.name.c_str());
+        }
+        for (const nx_amb_wf::Dim &d : var.dims) {
+            ++dims_all;
+            std::fprintf(out, "\tSLOT\t%s%s\t%s\n", d.name.c_str(),
+                         skipped.count(d.name) ? " [skip]" : "", d.ask.c_str());
+        }
+    }
+    for (const std::string &n : notes) std::fprintf(out, "%s\n", n.c_str());
+    std::fprintf(out, "VERDICT\t%s\tvars=%d\tdims=%d\n", ok ? "OK" : "NG",
+                 (int)vars.size(), dims_all);
+    if (!ok) return 1;
+
+    /* 生成 C++ (--out)。tools/amb と同じ形。変数が複数のときは
+       スロットの鍵を <変数名>.<次元名> にして 1 つの Amb に寄せる。 */
+    if (v->out && *v->out) {
+        std::FILE *f = std::fopen(v->out, "wb");
+        if (!f) { std::fprintf(out, "FINDING\t書けない: %s\n", v->out); return 1; }
+        auto cstr = [](const std::string &s) {
+            std::string o = "\"";
+            for (unsigned char c : s) {
+                if (c == '"' || c == '\\') { o += '\\'; o += (char)c; }
+                else if (c == '\n') o += "\\n";
+                else if (c == '\t') o += "\\t";
+                else o += (char)c;
+            }
+            o += "\"";
+            return o;
+        };
+        const bool multi = vars.size() > 1;
+        std::fprintf(f, "// generated by neodax vibe --workflow amb\n");
+        std::fprintf(f, "// ===== NX TEMPLATE =====\n// id: vibe.amb.%s\n// kind: generated\n"
+                        "// ===== /NX TEMPLATE =====\n\n", ns.c_str());
+        std::fprintf(f, "#include <cstdio>\n#include <cstdlib>\n#include <map>\n"
+                        "#include <string>\n#include <vector>\n\n");
+        std::fprintf(f, "namespace %s {\n\n", ns.c_str());
+        std::fprintf(f, "enum class Unc { Unknown = 0, Yes = 1, No = 2 };\n\n");
+        std::fprintf(f, "// 1 つの変数に複数の引数の型 (次元) を設定する回路の本体\n");
+        std::fprintf(f, "struct Amb {\n");
+        std::fprintf(f, "    std::map<std::string, Unc> slots;      // 次元ごとの曖昧さの状態\n");
+        std::fprintf(f, "    std::map<std::string, std::string> args; // 次元ごとの型の設定\n");
+        std::fprintf(f, "};\n\n");
+        int vi = 0;
+        for (const nx_amb_wf::Var &var : vars) {
+            int di = 0;
+            for (const nx_amb_wf::Dim &d : var.dims) {
+                const std::string key = multi ? var.name + "." + d.name : d.name;
+                const std::string kl = cstr(key);
+                const std::string ka = cstr(key + "_型");
+                const char *kc = kl.c_str();
+                const char *ka2 = ka.c_str();
+                std::fprintf(f, "// f_%d_%d: %s = %s\n", vi, di, d.name.c_str(), d.ask.c_str());
+                if (skipped.count(d.name)) {
+                    std::fprintf(f, "static void f_%d_%d(Amb &a, Unc v) {\n", vi, di);
+                    std::fprintf(f, "    (void)v;   // スキップ (circuit.tsv): 答えを受け取らない\n");
+                    std::fprintf(f, "    // 結果は引数の写し (今の状態をそのまま返す)\n");
+                    std::fprintf(f, "    Unc cur = a.slots.count(%s) ? a.slots[%s] : Unc::Unknown;\n",
+                                 kc, kc);
+                    std::fprintf(f, "    a.args[%s] = cur == Unc::Unknown ? \"未確定\"\n", ka2);
+                    std::fprintf(f, "        : cur == Unc::Yes ? \"肯定\" : \"否定\";\n");
+                    std::fprintf(f, "}\n\n");
+                } else {
+                    std::fprintf(f, "static void f_%d_%d(Amb &a, Unc v) {\n", vi, di);
+                    std::fprintf(f, "    a.slots[%s] = v;   // 逐次更新 (前の関数の結果を引き継ぐ)\n", kc);
+                    std::fprintf(f, "    a.args[%s] = v == Unc::Unknown ? \"未確定\"\n", ka2);
+                    std::fprintf(f, "        : v == Unc::Yes ? \"肯定\" : \"否定\";\n");
+                    std::fprintf(f, "}\n\n");
+                }
+                ++di;
+            }
+            ++vi;
+        }
+        std::fprintf(f, "static void run(const std::string &topic,\n");
+        std::fprintf(f, "                 const std::map<std::string, Unc> &answers) {\n");
+        std::fprintf(f, "    Amb a;   // 話題ごとの 1 変数\n");
+        std::fprintf(f, "    a.args[\"topic\"] = topic;\n");
+        vi = 0;
+        for (const nx_amb_wf::Var &var : vars) {
+            int di = 0;
+            for (const nx_amb_wf::Dim &d : var.dims) {
+                const std::string key = multi ? var.name + "." + d.name : d.name;
+                const std::string kl = cstr(key);
+                std::fprintf(f, "    {\n");
+                std::fprintf(f, "        Unc v = Unc::Unknown;\n");
+                std::fprintf(f, "        auto it = answers.find(%s);\n", kl.c_str());
+                std::fprintf(f, "        if (it != answers.end()) v = it->second;\n");
+                std::fprintf(f, "        f_%d_%d(a, v);\n", vi, di);
+                std::fprintf(f, "    }\n");
+                ++di;
+            }
+            ++vi;
+        }
+        std::fprintf(f, "    std::printf(\"topic=%%s\\n\", topic.c_str());\n");
+        std::fprintf(f, "    for (const auto &kv : a.slots)\n");
+        std::fprintf(f, "        std::printf(\"  %%s = %%d (%%s)\\n\", kv.first.c_str(),\n");
+        std::fprintf(f, "                    (int)kv.second,\n");
+        std::fprintf(f, "                    a.args[kv.first + std::string(\"_型\")].c_str());\n");
+        std::fprintf(f, "}\n\n} // namespace %s\n\n", ns.c_str());
+        /* main は名前空間の外 (グローバルの main が要る)。 */
+        std::fprintf(f, "int main(int argc, char **argv) {\n");
+        std::fprintf(f, "    using namespace %s;\n", ns.c_str());
+        std::fprintf(f, "    std::string topic = argc > 1 ? argv[1] : \"(無題)\";\n");
+        std::fprintf(f, "    std::map<std::string, Unc> answers;\n");
+        std::fprintf(f, "    for (int i = 2; i < argc; ++i) {\n");
+        std::fprintf(f, "        std::string arg = argv[i];\n");
+        std::fprintf(f, "        size_t eq = arg.find('=');\n");
+        std::fprintf(f, "        if (eq == std::string::npos) continue;\n");
+        std::fprintf(f, "        answers[arg.substr(0, eq)] =\n");
+        std::fprintf(f, "            (Unc)std::atoi(arg.substr(eq + 1).c_str());\n");
+        std::fprintf(f, "    }\n");
+        std::fprintf(f, "    run(topic, answers);\n");
+        std::fprintf(f, "    return 0;\n");
+        std::fprintf(f, "}\n");
+        std::fclose(f);
+        std::fprintf(out, "VIBE\t%s\n", v->out);
+    }
+    return 0;
+}

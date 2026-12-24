@@ -25,6 +25,7 @@ const nx_vibe_wf_ent_t kBuiltin[] = {
     { "the1", 1, nx_vibe_code,      NULL, "総当たり + 幅優先 (既存)" },
     { "the2", 1, nx_vibe_code_the2, NULL, "依存の順 + 観測事実 (新規)" },
     { "circuit", 1, nx_vibe_code_circuit, NULL, "gate を段で直列につなぎ、同じ段は並列。C++ は最後" },
+    { "amb", 1, nx_vibe_code_amb, NULL, "曖昧さの回路: 1 変数に次元を複数設定し、話題ごとに逐次更新" },
 };
 const int kBuiltinCount = (int)(sizeof kBuiltin / sizeof kBuiltin[0]);
 
@@ -151,6 +152,8 @@ struct Bits {
     std::vector<std::string> keep;                 /* state/goal/step の行 */
     std::vector<std::pair<std::string, std::string>> want;  /* 目的の k=v */
     std::vector<std::string> have;                 /* 既に作れる k */
+    std::vector<std::string> steps;                /* 段の名前 */
+    std::vector<std::pair<std::string, std::string>> needs;  /* 前提の名前, 使う段 */
     std::string last_step;                         /* 直前の段の名前 */
 };
 
@@ -186,6 +189,19 @@ Bits read_bits(const std::string &spec) {
             /* 段の名前は "step <名前> ..." の 1 語目。次の段の requires に使う。 */
             const std::size_t sp2 = rest.find(' ');
             b.last_step = sp2 == std::string::npos ? rest : rest.substr(0, sp2);
+            b.steps.push_back(b.last_step);
+            /* requires: の後ろ (do: か > まで) の語を、前提の名前として持つ。 */
+            const std::size_t rp = rest.find("requires:");
+            if (rp != std::string::npos) {
+                std::string r = rest.substr(rp + 9);
+                const std::size_t cut = r.find("do:");
+                const std::size_t gt = r.find('>');
+                if (cut != std::string::npos && (gt == std::string::npos || cut < gt)) r = r.substr(0, cut);
+                else if (gt != std::string::npos) r = r.substr(0, gt);
+                std::istringstream rs(r);
+                std::string w;
+                while (rs >> w) b.needs.push_back({w, b.last_step});
+            }
             add_keys(rest, b.have);
         } else if (head == "remind") {
             /* 展開済みの写しなので、案には残さない。 */
@@ -314,6 +330,8 @@ std::string sketch(const char *nm, int ver) {
     o += "# link nx_vibe_wf_find    calls  nx_vibe_code\n";
     o += "# link nx_vibe_wf_find    calls  nx_vibe_code_the2\n";
     o += "# link nx_vibe_wf_find    calls  nx_vibe_code_idea\n";
+    o += "# link nx_vibe_wf_find    calls  nx_vibe_code_circuit\n";
+    o += "# link nx_vibe_wf_find    calls  nx_vibe_code_amb\n";
     o += "# link nx_vibe_wf_find    calls  nx_vibe_wf_draft\n";
     o += "# link nx_vibe_wf_find    calls  nx_vibe_wf_judge\n";
     o += "# link nx_vibe_wf_find    calls  nx_vibe_wf_adopt\n";
@@ -322,6 +340,8 @@ std::string sketch(const char *nm, int ver) {
     o += "# node nx_vibe_code          [2]組む 総当たり+幅優先\n";
     o += "# node nx_vibe_code_the2     [2]組む 依存の順\n";
     o += "# node nx_vibe_code_idea     [2]組む 案を base へ渡す\n";
+    o += "# node nx_vibe_code_circuit  [2]組む gate を段で直列、同段は並列\n";
+    o += "# node nx_vibe_code_amb      [2]組む 曖昧さの回路 (1 変数に次元を複数)\n";
     o += "# node nx_the2_wf_read_spec  [3]読む spec から nodes/goals/state\n";
     o += "# node nx_the2_wf_topo       [4]並べる 満たせる順\n";
     o += "# node nx_tplcpp_emit_cpp    [6]出す --out のときだけ C++\n";
@@ -439,6 +459,14 @@ int nx_vibe_wf_draft(const nx_vibe_t *v, const char *name, const char *path, FIL
         prev = name;
     }
 
+    /* k=v を書かないときは段そのものが単位。前提に挙げて、どの段にも
+       無い名前を段として埋める (値は作らない。名前だけの段)。 */
+    for (const auto &nd : b.needs) {
+        if (known(b.steps, nd.first) || known(b.have, nd.first) || known(made, nd.first)) continue;
+        fill.push_back("step " + nd.first);
+        made.push_back(nd.first);
+    }
+
     std::string text;
     text += "# neodax workflow idea — ビルドの外にある資料 (実装ではない)\n";
     text += "# name: " + std::string(nm) + "\n";
@@ -451,7 +479,8 @@ int nx_vibe_wf_draft(const nx_vibe_t *v, const char *name, const char *path, FIL
     text += sketch(nm, next_version(nm));
     text += "\n";
     text += comment_lines(b.keep);
-    text += "\n# 埋まっていない目的キー (ここだけが案の本体)\n";
+    text += std::string("\n# 埋まっていない") + (b.want.empty() ? "前提の段" : "目的キー") +
+            " (ここだけが案の本体)\n";
     text += join_lines(fill);
 
     if (path && *path) {

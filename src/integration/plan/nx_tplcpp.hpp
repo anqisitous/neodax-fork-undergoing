@@ -311,6 +311,12 @@ int nx_vibe_code_the2(const nx_vibe_t *v, FILE *out);
    日本語の説明のまま gate の本体に残す (曖昧さは原文で)。 */
 int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out);
 
+/* ワークフロー (amb) の入口。曖昧さの回路: 1 つの変数に引数の型 (次元) を
+   複数設定し、話題ごとに未確定/肯定/否定へ逐次更新する。
+   先頭語の行が変数 (行の残りが第 1 の次元)、| で始まる行がその次の次元。
+   1 行 = 1 次元。C++ は --out のときだけ出す。 */
+int nx_vibe_code_amb(const nx_vibe_t *v, FILE *out);
+
 /* 状態を 1 行ずつ並べた「机」を作る。引数はいま開いているもの。 */
 int nx_tplcpp_desk(const char *const *open, size_t n_open, const char *ns, FILE *out);
 

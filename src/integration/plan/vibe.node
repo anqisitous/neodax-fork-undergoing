@@ -5,6 +5,8 @@ node kBuiltin              [表] 実装と資料の版を持つ
 node nx_vibe_code          [2]組む 総当たり+幅優先
 node nx_vibe_code_the2     [2]組む 依存の順
 node nx_vibe_code_idea     [2]組む 案を base へ渡す
+node nx_vibe_code_circuit  [2]組む gate を段で直列、同段は並列
+node nx_vibe_code_amb      [2]組む 曖昧さの回路 (1 変数に次元を複数)
 node nx_the2_wf_read_spec  [3]読む spec から nodes/goals/state
 node nx_the2_wf_topo       [4]並べる 満たせる順
 node nx_tplcpp_emit_cpp    [6]出す --out のときだけ C++
