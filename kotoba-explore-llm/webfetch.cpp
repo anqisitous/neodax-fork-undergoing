@@ -96,7 +96,7 @@ static int substantive(const string& s){
 
 // 品質しきい値: 実質文字 80 未満、または異なり文字 20 未満 (雛形・同じ語の
 // 繰り返し) は文脈として落とす。
-static bool context_ok(const string& s,int* subst_out,int* distinct_out){
+static bool context_ok(const string& s,int* subst_out){
     int subst=0;
     bool seen[256]={false};
     int distinct=0;
@@ -110,7 +110,6 @@ static bool context_ok(const string& s,int* subst_out,int* distinct_out){
         i+=(size_t)len;
     }
     if(subst_out) *subst_out=subst;
-    if(distinct_out) *distinct_out=distinct;
     return subst>=80&&distinct>=20;
 }
 
@@ -281,15 +280,14 @@ static std::map<string,int> tokenize(const string& text){
 // XMLHttpRequest.open() で他のページ / API を非同期に受け取ることがある。
 // JS を実行しない代わりに、ソース中の通信先らしき文字列を静的に拾い、
 // **js_async.tsv (出元URL \t 通信先)** にデータとして保存する。
-// 同じホストの http(s) のものは戻り値として返し、クロール候補に足す。
+// 記録だけ行い、戻り値でクロール候補を増やさない。
 static string to_abs(const string& u,const string& base_url){
     if(u.compare(0,4,"http")==0) return u;
     if(!u.empty()&&u[0]=='/')
         return base_url.substr(0,base_url.find('/',8))+u;
     return "";
 }
-static vector<string> extract_async(const string& html,const string& base_url){
-    vector<string> out;
+static void extract_async(const string& html,const string& base_url){
     static std::set<string> logged;   // 同じ (出元, 通信先) は 1 回だけ記録
     static const char* keys[]={"fetch(",".open(","url:","endpoint","action=\"","src=\""};
     for(const char* k:keys){
@@ -314,18 +312,12 @@ static vector<string> extract_async(const string& html,const string& base_url){
             if(s.find("w3.org")!=string::npos) continue;   // XML 名前空間を除く
             string abs=to_abs(s,base_url);
             if(abs.empty()) continue;
-            bool dup=false;
-            for(const auto& o:out) if(o==abs){ dup=true; break; }
-            if(!dup){
-                out.push_back(abs);
-                if(logged.insert(base_url+"\t"+abs).second){
-                    FILE* jf=fopen("js_async.tsv","ab");
-                    if(jf){ std::fprintf(jf,"%s\t%s\n",base_url.c_str(),abs.c_str()); fclose(jf); }
-                }
+            if(logged.insert(base_url+"\t"+abs).second){
+                FILE* jf=fopen("js_async.tsv","ab");
+                if(jf){ std::fprintf(jf,"%s\t%s\n",base_url.c_str(),abs.c_str()); fclose(jf); }
             }
         }
     }
-    return out;
 }
 
 // ページ内のリンク抽出: href="..." を素取りし、絶対 URL に整える。
@@ -1314,7 +1306,7 @@ int main(int argc,char** argv){
             // 検索源は search_sites.tsv の判定 ok の行を順に試す。
             // 1 元が壊れても次の元で取れる (多源化)。一覧は 1 度だけ読む。
             bool got_ctx=false;
-            int subst=0,dist=0;
+            int subst=0;
             // 語が本文にない最良候補は予備として取っておく (全源が
             // 外れたときの落ち場)。ビットマップ画像のような**関連ページ**
             // は派生語ではないので、まずは語の載る文脈を優先する。
@@ -1410,7 +1402,7 @@ int main(int argc,char** argv){
                 chains_log(q.first,pages,best?best->url:string());
                 if(!best||hits==0){ why=s.name+":"+why; return false; }
                 ctx=best->text; src=best->url;
-                if(context_ok(ctx,&subst,&dist)){
+                if(context_ok(ctx,&subst)){
                     if(ctx.find(q.first)!=string::npos) return true;
                     if(fb_ctx.empty()){ fb_ctx=ctx; fb_src=src;
                         fb_why=s.name+":"+why+" (語は本文になし)";
@@ -1465,8 +1457,8 @@ int main(int argc,char** argv){
         }
 
         // 実質のない文脈は書かない (ネット断でも従来動作を壊さない)
-        int subst=0,dist=0;
-        if(!context_ok(ctx,&subst,&dist)){
+        int subst=0;
+        if(!context_ok(ctx,&subst)){
             std::printf("[取得できず] %s (実質 %d 文字)\n",q.first.c_str(),subst);
             log_fact("webfetch","実質不足",
                 q.first+" は取れたが中身が薄い (実質 "+jp_mo(subst)+")");

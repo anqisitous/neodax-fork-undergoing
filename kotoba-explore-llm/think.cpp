@@ -98,9 +98,6 @@ int main(){
         std::ofstream log2("think_log.txt",std::ios::app);
         // 対応表 (kanji_map.tsv: かな TAB 漢字)
         std::map<string,string> k2k;
-        if(FILE* f=fopen("kanji_map.tsv","rb")){ char b[4096]; size_t n; while((n=fread(b,1,sizeof(b),f))>0){ /* 小さいので一括 */ }
-            // 簡易に行読み
-        }
         { FILE* f=fopen("kanji_map.tsv","rb"); if(f){
             char line[512];
             while(fgets(line,sizeof(line),f)){

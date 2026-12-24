@@ -3404,6 +3404,7 @@ static const nx_cmd_t kNxCmds[] = {
     {"表示 (display)", "画面", "display",                "最も情報量の多いフレームを選んで出力"},
 
     /* --- 解析 --- */
+    {"llm生成 (prompt)", "解析", "llm|--prompt|日本的要求", "日本語の要求から生成C++を出力。--run で実行"},
     {"構造認識 (spec)", "解析", "spec|--file",           "--file の構造を認識"},
     {"クラス生成 (gen)","解析", "gen|--spec|all",         "spec から C++ クラスを生成"},
     {"検索 (seek)",    "解析", "seek|--include|*.md",   "安全化した再帰検索 (停止条件・非破壊・regex安全)"},
@@ -4530,6 +4531,137 @@ static int nx_cli_dispatch(int argc, char **argv) {
     return nx_cli_dispatch_public(argc, argv);
 }
 
+/* llm: GUI の readtree と同じく、既存の kotoba-explore-llm バイナリへ委譲する。
+   プロンプトは一時ファイルに書き、生成物とログも一時領域に隔離する。 */
+static std::string nx_llm_abs(const char *path) {
+    if (!path || !*path) return std::string();
+    char *p = realpath(path, NULL);
+    if (!p) return std::string();
+    std::string out(p);
+    free(p);
+    return out;
+}
+
+static int nx_llm_exec(const std::string &cwd, const std::vector<std::string> &args) {
+    if (args.empty()) return 2;
+    std::vector<char *> av;
+    for (const std::string &s : args) av.push_back((char *)s.c_str());
+    av.push_back(NULL);
+    pid_t pid = fork();
+    if (pid < 0) { perror("fork"); return 1; }
+    if (pid == 0) {
+        if (chdir(cwd.c_str()) != 0) _exit(126);
+        execvp(av[0], av.data());
+        _exit(127);
+    }
+    int st = 0;
+    while (waitpid(pid, &st, 0) < 0) {
+        if (errno == EINTR) continue;
+        perror("waitpid");
+        return 1;
+    }
+    return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+}
+
+static void nx_llm_cleanup(const std::string &work) {
+    const char *names[] = {
+        "prompt.jp", "to_cpp.cpp", "to_cpp_bin", "log.tsv",
+        "essay", "jp2cpp.tsv", "jp2gate.tsv", "jp2prose.tsv", NULL,
+    };
+    for (int i = 0; names[i]; ++i) unlink((work + "/" + names[i]).c_str());
+    rmdir(work.c_str());
+}
+
+static int nx_llm_command(int argc, char **argv) {
+    const char *prompt = flag(argc, argv, "--prompt");
+    const char *file = flag(argc, argv, "--file");
+    const char *dir_arg = flag(argc, argv, "--dir");
+    if ((prompt == NULL) == (file == NULL)) {
+        fprintf(stderr, "llm: --prompt <文> か --file <要求ファイル> のどちらか1つが必要です\n");
+        return 2;
+    }
+    if (prompt && !*prompt) {
+        fprintf(stderr, "llm: --prompt は空にできません\n");
+        return 2;
+    }
+
+    const std::string dir = nx_llm_abs(dir_arg ? dir_arg : "kotoba-explore-llm");
+    if (dir.empty()) {
+        fprintf(stderr, "llm: llm プロジェクト directory が見つかりません: %s\n",
+                dir_arg ? dir_arg : "kotoba-explore-llm");
+        return 1;
+    }
+    struct stat st;
+    if (stat((dir + "/essay").c_str(), &st) != 0 || !(st.st_mode & S_IXUSR)) {
+        fprintf(stderr, "llm: %s/essay が見つかりません (先に make -C %s essay)\n",
+                dir.c_str(), dir.c_str());
+        return 1;
+    }
+
+    char tmp[] = "/tmp/neodax-llm-XXXXXX";
+    char *made = mkdtemp(tmp);
+    if (!made) { perror("llm: mkdtemp"); return 1; }
+    const std::string work(made);
+    const bool keep = has_flag(argc, argv, "--keep") != 0;
+    auto fail = [&](const std::string &msg) -> int {
+        fprintf(stderr, "llm: %s\n", msg.c_str());
+        if (keep) fprintf(stderr, "llm: workspace=%s\n", work.c_str());
+        else nx_llm_cleanup(work);
+        return 1;
+    };
+
+    const char *required[] = {"essay", "jp2cpp.tsv", "jp2gate.tsv", "jp2prose.tsv", NULL};
+    for (int i = 0; required[i]; ++i) {
+        const std::string src = dir + "/" + required[i];
+        if (stat(src.c_str(), &st) != 0) return fail("required file is missing: " + src);
+        if (symlink(src.c_str(), (work + "/" + required[i]).c_str()) != 0)
+            return fail("cannot link: " + src);
+    }
+    FILE *log = fopen((work + "/log.tsv").c_str(), "wb");
+    if (!log) return fail("cannot create temporary log.tsv");
+    fclose(log);
+
+    std::string prompt_path;
+    if (file) {
+        prompt_path = nx_llm_abs(file);
+        if (prompt_path.empty()) return fail(std::string("prompt file not found: ") + file);
+        FILE *in = fopen(prompt_path.c_str(), "rb");
+        if (!in) return fail("cannot read prompt file: " + prompt_path);
+        fclose(in);
+    } else {
+        prompt_path = work + "/prompt.jp";
+        FILE *out = fopen(prompt_path.c_str(), "wb");
+        if (!out) return fail("cannot write temporary prompt.jp");
+        const std::string text(prompt);
+        if (!text.empty()) fwrite(text.data(), 1, text.size(), out);
+        if (text.empty() || text.back() != '\n') fputc('\n', out);
+        if (fclose(out) != 0) return fail("cannot finish temporary prompt.jp");
+    }
+
+    int rc = nx_llm_exec(work, {"./essay", "--to-cpp", prompt_path, "--circuit"});
+    const bool run = has_flag(argc, argv, "--run") != 0;
+    if (rc == 0 && run) {
+        rc = nx_llm_exec(work, {"c++", "-std=c++17", "-O2", "-Wall",
+                                "to_cpp.cpp", "-o", "to_cpp_bin"});
+        if (rc == 0) rc = nx_llm_exec(work, {"./to_cpp_bin"});
+    }
+    if (rc == 0 && !run) {
+        FILE *in = fopen((work + "/to_cpp.cpp").c_str(), "rb");
+        if (!in) rc = 1;
+        else {
+            char buf[8192];
+            size_t got;
+            while ((got = fread(buf, 1, sizeof buf, in)) > 0)
+                if (fwrite(buf, 1, got, stdout) != got) { rc = 1; break; }
+            fclose(in);
+        }
+    }
+
+    if (keep) fprintf(stderr, "llm: workspace=%s\n", work.c_str());
+    else nx_llm_cleanup(work);
+    return rc;
+}
+
 extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
     {
         if (argc < 2) { usage(); return 1; }
@@ -4898,6 +5030,8 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
                 printf("W\t%s\t%.0f\t%.0f\t%.0f\t%.0f\t%s\n",
                        w.name.c_str(), w.x, w.y, w.w, w.h, w.text.c_str());
             return 0;
+        } else if (strcmp(cmd, "llm") == 0) {
+            return nx_llm_command(argc, argv);
         } else if (strcmp(cmd, "readtree") == 0) {
             /* webfetch/index/ローカル文脈を探索木にして読み順文章を出す (hex既定) */
             const char *q = flag(argc, argv, "--query");

@@ -96,8 +96,6 @@ inline std::string chain_of(const std::string& sentence){
                 (unsigned char)ch[1]==0x81;
             const bool kata = ch.size()==3 && (unsigned char)ch[0]==0xE3 &&
                 (unsigned char)ch[1]>=0x82 && (unsigned char)ch[1]<=0x83;
-            const bool kanji = ch.size()==3 && (unsigned char)ch[0]>=0xE4 &&
-                (unsigned char)ch[0]<=0xE9;
             if(hira){ i+=(std::size_t)len; continue; }   /* 区切り */
             // 連なりを集める (カタカナ/漢字を混ぜない)
             const bool cls = kata;   // true=カタカナ連なり, false=漢字連なり

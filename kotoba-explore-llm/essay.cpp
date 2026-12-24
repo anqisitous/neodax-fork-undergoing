@@ -91,11 +91,10 @@ static int quick_essay(void){
         return string("");
     };
     FILE* f=fopen("quick_essay.txt","wb");
-    int made=0; int tagged=0;
+    int made=0;
     for(const auto& kv:next){
         string head=kv.first;
         if(junk_word(head)) continue;
-        string r=role(pos,head);
         string sent=head;
         string w=head;
         int steps=0;
@@ -116,7 +115,6 @@ static int quick_essay(void){
             }
         }
         if(steps==0) continue;  // 1 語だけの文は出さない
-        if(r!=""||role(pos,w)!="") tagged++;
         if(f) std::fprintf(f,"%s\n",sent.c_str());
         if(++made>=24) break;
     }
@@ -867,7 +865,6 @@ static int circuit_flow(const char* path){
           size_t t=line.find('\t'); if(t==string::npos) continue;
           prose[line.substr(0,t)]=line.substr(t+1);
       } fclose(pf); } }
-    int depth_all=0;
     for(size_t s=0;s<seg.size();s++){
         out<<"/* gate "<<seg[s].first<<" (段 "<<s<<")\n";
         if(prose.count(seg[s].first)) out<<"   "<<prose[seg[s].first]<<"\n";
@@ -904,7 +901,6 @@ static int circuit_flow(const char* path){
         }
         if(last.compare(0,6,"return")!=0) out<<"    return true;\n";
         out<<"}\n\n";
-        depth_all+=depth;
     }
     out<<"int run() {\n    bool ok = true;\n";
     for(size_t s=0;s<seg.size();s++)
@@ -912,7 +908,6 @@ static int circuit_flow(const char* path){
     out<<"    std::printf(\"circuit: %s\\n\", ok ? \"ok\" : \"ng\");\n    return ok ? 0 : 1;\n}\n\n";
     out<<"int main() { return run(); }\n";
     out.close();
-    (void)depth_all;
     log_fact("essay","gate 段の翻訳",string(path)+" の文 "+std::to_string(made)+" 本を "
         +std::to_string(seg.size())+" 段の circuit に訳した (不通 "+std::to_string(miss)+")");
     std::fprintf(stderr,"[circuit] 文 %d 本 → %d 段 → to_cpp.cpp (不通 %d)\n",made,(int)seg.size(),miss);
@@ -1036,7 +1031,6 @@ int main(int argc,char**argv){
     std::set<string> endings;                       // 文末形
     std::map<string,std::map<string,int>> ctrans;   // 文節 -> 次文節
     std::map<string,std::map<string,int>> cjoshi;   // 文節 -> 助詞
-    std::map<string,int> start_count;               // 文頭文節
     // 日本語比率: ひらがなを含む文だけ文法の学習に使う (規格書の英語は文法規則を汚す)
     auto ja_ratio=[&](const vector<Clause>& s)->double{
         int ja=0,total=0;
@@ -1050,7 +1044,6 @@ int main(int argc,char**argv){
     auto learn_sent=[&](const vector<Clause>& s){
         if(s.empty()||ja_ratio(s)<0.08) return;
         endings.insert(s.back().text);
-        start_count[s.front().text]++;
         for(size_t i=0;i+1<s.size();i++){
             ctrans[s[i].text][s[i+1].text]++;
             if(!s[i].joshi.empty()) cjoshi[s[i].text][s[i].joshi]++;
@@ -1634,7 +1627,6 @@ int main(int argc,char**argv){
     auto t_gen=std::chrono::steady_clock::now();   // 文の生成 (連鎖の前) まで
     // ---- 連鎖: 事実 -> 有用 -> ここでは -> 批判 -> 判断 (chain.tsv から) ----
     {
-        std::map<string,vector<std::pair<string,string>>> groups; // 事実 -> [(役割,文)...]
         std::vector<std::pair<string,string>> rows;               // (役割,文)
         {   FILE* f=fopen("chain.tsv","rb");
             if(f){ string b; char buf[1<<16]; size_t n;

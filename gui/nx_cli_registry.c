@@ -118,6 +118,7 @@ const nx_cli_cmd_t nx_cli_cmds[] = {
 { "view",      "view 読み込み", "解析", "--file",            "emulator が載せる view (txt/html/pdf/pptx) をウィジェット列に読み込む (拡張子で判定)", NULL, NULL },
 { "jump",      "ジャンプ率",  "解析", "--file --out --tsv",        "実 HTML 例から文字サイズを抽出し見出しのジャンプ率を出す (--out は部品付き SVG、--tsv は事実の追記先)", NULL, NULL },
 { "readtree",  "探索木読解",  "解析", "--query --index --file --dir --plan --nx-same --limit --offset --exclude-source --include-source --hex --dec --out", "検索→文脈探索木→読み順文章 (hex既定/graduation)。webfetch/index をソースにできる", NULL, NULL },
+{ "llm",      "llm生成",     "解析", "--prompt --file --dir --run --keep", "日本語の要求を既存の essay に渡し、生成C++を出力/実行", NULL, NULL },
 { "tpl-cpp",   "テンプレート", "解析", "--dir --svg --record --ng --out --ns --cpp", "cpp テンプレートの構成・annulus・学習",  NULL, NULL },
 { "ui-scan",   "UI 挙動抽出", "解析", "--path --dir --depth --include", "asar/JS から操作→コマンド→状態→永続を静的に抽出", NULL, NULL },
 { "ui-flow",   "UI アルゴリズム", "解析", "--dir --app --action --match --format --depth", "抽出済み ui.tsv から操作の流れを出す", NULL, NULL },
