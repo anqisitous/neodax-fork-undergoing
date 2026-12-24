@@ -1,0 +1,70 @@
+# neodax workflow idea — ビルドの外にある資料 (実装ではない)
+# name: the2
+# version: (取り込み時に決まる。案では指定しない)
+# base: the2
+# 元の要件の写し (参考。読むときは落ちる) と、
+# まだ作れない目的キーの段。取り込むかどうかは --judge が決める。
+
+# == 使う側ごとの対応 (ノード) ==
+# 1 か所に寄せない。使う側のファイルに書く。
+#
+# -- gui/vibe.node --
+# node nx_vibe_wf_find    [1]選ぶ 名前と版で手法を決める
+# node kBuiltin
+# node nx_vibe_code
+# node nx_vibe_code_the2
+# node nx_vibe_code_idea
+# node nx_vibe_wf_draft
+# node nx_vibe_wf_judge
+# node nx_vibe_wf_adopt
+# link nx_vibe_wf_find    reads  kBuiltin
+# link nx_vibe_wf_find    calls  nx_vibe_code
+# link nx_vibe_wf_find    calls  nx_vibe_code_the2
+# link nx_vibe_wf_find    calls  nx_vibe_code_idea
+# link nx_vibe_wf_find    calls  nx_vibe_wf_draft
+# link nx_vibe_wf_find    calls  nx_vibe_wf_judge
+# link nx_vibe_wf_find    calls  nx_vibe_wf_adopt
+#
+# -- src/integration/plan/vibe.node --
+# node kBuiltin              [表] 実装と資料の版を持つ
+# node nx_vibe_code          [2]組む 総当たり+幅優先
+# node nx_vibe_code_the2     [2]組む 依存の順
+# node nx_vibe_code_idea     [2]組む 案を base へ渡す
+# node nx_the2_wf_read_spec  [3]読む spec から nodes/goals/state
+# node nx_the2_wf_topo       [4]並べる 満たせる順
+# node nx_tplcpp_emit_cpp    [6]出す --out のときだけ C++
+# node nx_vibe_wf_draft      [7]案 資料を書く (ビルド外)
+# node nx_vibe_wf_judge      [8]判定 元と案を比べる (書かない)
+# node nx_vibe_wf_adopt      [9]取込 索引に足す
+# node nx_vibe_wf_idea_steps [新規] 案の # 以外を段にする
+# node nx_ui_node_new        [禁止] 書くのはミニマル
+# link nx_vibe_code          writes nx_tplcpp_emit_cpp
+# link nx_vibe_code_the2     calls  nx_the2_wf_read_spec
+# link nx_vibe_code_the2     calls  nx_the2_wf_topo
+# link nx_vibe_code_the2     writes nx_tplcpp_emit_cpp
+# link nx_vibe_code_idea     calls  nx_vibe_code
+# link nx_vibe_code_idea     calls  nx_vibe_code_the2
+# link nx_vibe_wf_judge      calls  nx_vibe_code_the2
+# link nx_vibe_wf_judge      never  nx_ui_node_new
+# link nx_vibe_wf_adopt      calls  nx_vibe_wf_judge
+# link nx_vibe_wf_adopt      never  nx_ui_node_new
+#
+# == 個別削ぎ落とし継承 ==
+# 汎用 = 具体が使わない残り。使わない実装を、出どころごと削って持ってくる。
+# 直すのは shaved / scope の 2 つ。shaved は 1 行 3 語 (link と同じ)。
+# 走る実装は base が決める。uses という別の欄は無い (base に統合)。
+# pool は neodax が持つので、案では直さない (食い違えば判定が止める):
+#   nx_vibe_code  in  src/integration/plan/nx_tplcpp.cpp
+#   nx_vibe_code_the2  in  src/integration/plan/nx_tplcpp.cpp
+#   nx_vibe_code_idea  in  src/integration/plan/nx_vibe_wf.cpp
+#
+# shaved: nx_vibe_code in src/integration/plan/nx_tplcpp.cpp
+# scope: nx_vibe_code_the2
+# scope: nx_vibe_code_idea
+# 注: 同じ実装を具体と汎用の両方で使うなら、scope と shaved の両方に書く
+#     (共通 = そのまま継承。shared として数える)。
+
+# webからscrapingし、コードやレイアウトデザインを学習し、それを自分なりの価値基準で咀嚼し良いものを取り入れるai。ユーザーが自然言語で送ったプロンプトから自ら処理を自分で組み立てcppコードを出力し日本語での説明も付属させることができる
+# 既存の自分で書いたコード資産やユーザーが指定したブラウザのurlから自動で関連検索を行わせろ。ユーザーが指定していないプロンプトからでもセグ木をくんで学習していいし、プロンプトから外れた検索も調べたいと思ったら納得するまでか、もしくは妥協して使えることを確認するまで調べろ。
+
+# 埋まっていない目的キー (ここだけが案の本体)
