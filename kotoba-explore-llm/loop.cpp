@@ -18,6 +18,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <atomic>
+#include <future>
+#include <mutex>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -107,47 +110,100 @@ int main(){
         log_fact("loop",cmd+" の実行",sentence); };
     long prev=0;
     long long t_start=epoch_ms();
-    bool killed=false;
-    for(int r=0;r<rounds&&!killed;r++){
-        int order=0;
+    std::atomic<bool> killed{false};
+    std::mutex log_mutex;
+
+    for(int r=0;r<rounds&&!killed.load();r++){
+        // order は複数の非同期タスクから更新されるため atomic にする
+        std::atomic<int> order{0};
+        std::vector<std::future<void>> tasks;
+
         for(const auto& l:lines){
             std::string cmd=l.substr(0,l.find(" ?queries"));
             if(cmd=="stop") break;
-            if(!want(l)) continue;   // 条件を満たさない巡は黙って飛ばす
-            order++;
-            // **killtime**: 締め切りを過ぎたら打ち切り。残り予算を子に
-            // 渡す (webfetch が環境変数 WEBFETCH_BUDGET_MS で受ける) ので、
-            // 親の締め切りと子の予算が掛け算にならない
+            if(!want(l)) continue;
+
+            if(killed.load()) break;
+
+            // 起動側でも確認し、期限切れ後に不要な async を増やさない
             long long remain=killtime_ms-(epoch_ms()-t_start);
             if(remain<=200){
-                std::fprintf(stderr,"killtime を過ぎたので止める。\n");
-                log_fact("loop","loop の killtime",
-                    "killtime "+jp_ms(killtime_ms)+"を過ぎたので、"
-                    +std::to_string(r+1)+" 巡目 "+std::to_string(order)
-                    +" 番目の "+cmd+" を実行せずに止まった");
-                killed=true;
+                bool expected=false;
+                if(killed.compare_exchange_strong(expected,true)){
+                    std::lock_guard<std::mutex> lock(log_mutex);
+                    std::fprintf(stderr,"killtime を過ぎたので止める。\n");
+                    log_fact("loop","loop の killtime",
+                        "killtime "+jp_ms(killtime_ms)+"を過ぎたので、"
+                        +std::to_string(r+1)+" 巡目の "+cmd
+                        +" を実行せずに止まった");
+                }
                 break;
             }
-            if(cmd=="webfetch"){
-                std::string budget=std::to_string(remain);
-                setenv("WEBFETCH_BUDGET_MS",budget.c_str(),1);
-            }
-            long long s0=epoch_ms();
-            std::fprintf(stderr,"%d 巡目: %s。\n",r+1,describe(cmd));
-            int rc=run(cmd);
-            long long ms=epoch_ms()-s0;
-            mlog(cmd,
-                cmd+" の "+std::to_string(r+1)+" 巡目 "+std::to_string(order)
-                +" 番目の実行が終わった。"+jp_ms(ms)+"掛かり、戻り値は "
-                +std::to_string(rc)+" だった");
-            report_log(prev);
-            if(rc!=0)
-                std::fprintf(stderr,"%s が動かなかった。上のログを見る。\n",cmd.c_str());
+
+            // 番号の採番は atomic。各 async タスクが独立して killtime を再確認する
+            const int task_order=order.fetch_add(1)+1;
+            tasks.emplace_back(std::async(std::launch::async,
+                [&, cmd, round=r+1, task_order](){
+                    if(killed.load()) return;
+
+                    // スレッドの実行開始時点で残り時間を再計算する
+                    const long long child_remain=
+                        killtime_ms-(epoch_ms()-t_start);
+                    if(child_remain<=200){
+                        bool expected=false;
+                        if(killed.compare_exchange_strong(expected,true)){
+                            std::lock_guard<std::mutex> lock(log_mutex);
+                            std::fprintf(stderr,"killtime を過ぎたので止める。\n");
+                            log_fact("loop","loop の killtime",
+                                "killtime "+jp_ms(killtime_ms)+"を過ぎたので、"
+                                +std::to_string(round)+" 巡目 "
+                                +std::to_string(task_order)+" 番目の "
+                                +cmd+" を実行せずに止まった");
+                        }
+                        return;
+                    }
+
+                    const long long s0=epoch_ms();
+                    {
+                        std::lock_guard<std::mutex> lock(log_mutex);
+                        std::fprintf(stderr,"%d 巡目: %s。\n",
+                                     round,describe(cmd));
+                    }
+
+                    // setenv はプロセス全体の環境を変更するため並列実行では使わず、
+                    // webfetch の子プロセスにだけ予算を渡す
+                    int rc;
+                    if(cmd=="webfetch"){
+                        const std::string budget=std::to_string(child_remain);
+                        const std::string command=
+                            "WEBFETCH_BUDGET_MS="+budget+
+                            " ./"+cmd+" > /dev/null 2>> loop_err.txt";
+                        rc=std::system(command.c_str());
+                    }else{
+                        rc=run(cmd);
+                    }
+
+                    const long long ms=epoch_ms()-s0;
+                    std::lock_guard<std::mutex> lock(log_mutex);
+                    log_fact("loop",cmd+" の実行",
+                        cmd+" の "+std::to_string(round)+" 巡目 "
+                        +std::to_string(task_order)
+                        +" 番目の実行が終わった。"+jp_ms(ms)
+                        +"掛かり、戻り値は "+std::to_string(rc)+" だった");
+                    report_log(prev);
+                    if(rc!=0)
+                        std::fprintf(stderr,
+                            "%s が動かなかった。上のログを見る。\n",
+                            cmd.c_str());
+                }));
         }
+
+        // その巡で起動した全タスクの完了を待ってから次の巡へ進む
+        for(auto& task:tasks) task.get();
     }
     log_fact("loop","loop の巡が終わった",
         "loop の巡が終わった。"+jp_ms(epoch_ms()-t_start)+"掛かった"
-        +(killed?" (killtime で打ち切り)":""));
+        +(killed.load()?" (killtime で打ち切り)":""));
     std::fprintf(stderr,"終わり。\n");
     return 0;
 }

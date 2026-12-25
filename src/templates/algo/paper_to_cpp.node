@@ -1,0 +1,37 @@
+# paper.to.cpp — 二つの独立した読み手の提示結果だけをまとめる
+#
+# この node フローは branch の骨格だけを持つ。各 branch の内部手順や
+# データ構造は相互に共有しない。外へ渡すのは Presenter の結果だけ。
+# 共通契約: 要件は書き換えない。同じ方法は2回まで試す。手段が未指定なら
+# 目的から別手段を選び、指定手段が使えなければ方法を切り替える。未達は
+# 理由・選んだ方法とともに run.tsv へ記録し、次の段へ渡す。
+node accept            par=1 label=URLと日本語の実装要件を受け取る
+node split             par=1 label=同じ要件を独立した二つの読み手へ渡す
+node vibe_branch       par=1 label=vibe分岐が自身のノード構造で読み結果と未達理由を返す
+node annulus_branch    par=1 label=annulus分岐が自身のring構造で読み結果と未達理由を返す
+node vibe_presenter    par=1 label=vibe分岐の要約と根拠をPresenterとして提示する
+node annulus_presenter par=1 label=annulus分岐の要約と根拠をPresenterとして提示する
+node collect           par=1 label=二つのPresenter結果を外形だけで合わせる
+node known_terms       par=1 label=登録済みの用語だけterms.tsvで照合する
+node unknown_terms     par=1 label=まだ説明のない専門語を一語ずつ抜き出す
+node lookup_each       par=1 label=未知語を一語ずつ別々に検索し出典を記録する
+node explain_each      par=1 label=調べた一語ごとに論文内の意味を日本語で説明する
+node essay_append      par=1 label=一語ごとの説明をessayへ順に加える
+node verify            par=1 label=要約・用語説明・コードの出典と前提を照合する
+node record            par=1 label=選んだ方法と未達理由をrun.tsvへ記録する
+node deliver           par=1 label=日本語要約・出典・C++コード・適用範囲を渡す
+link accept            next split
+link split             next vibe_branch
+link split             next annulus_branch
+link vibe_branch       next vibe_presenter
+link annulus_branch    next annulus_presenter
+link vibe_presenter    next collect
+link annulus_presenter next collect
+link collect           next known_terms
+link known_terms       next unknown_terms
+link unknown_terms     next lookup_each
+link lookup_each       next explain_each
+link explain_each      next essay_append
+link essay_append      next verify
+link verify            next record
+link record            next deliver

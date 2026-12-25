@@ -20,6 +20,7 @@
 #include "chain_layers.hpp"
 #include "kotoba_ring.hpp"
 #include "mixed_reading.hpp"
+#include "essay_categories.hpp"
 
 
 
@@ -770,7 +771,7 @@ static int to_cpp_flow(const char* path){
                 used_names.push_back(row.jp);
             break;
         }
-        if(!hit){ miss++; jp_ask_lookup(line,path);
+        if(!hit){ miss++; jp_ask_lookup(line,essay_categories::explore.data());
             log_fact("essay","日本語の翻訳","不通 "+line);
             std::fprintf(stderr,"[to-cpp] 不通: %s\n",line.c_str()); out<<"// ? "<<line<<"\n"; }
     }
@@ -1077,6 +1078,7 @@ static int failed_essay_flow(){
         if(!l.empty()&&l.back()=='\r') l.pop_back();
         if(l.empty()||l[0]=='#') continue;
         size_t t1=l.find('\t'); if(t1==string::npos) continue;
+        if(essay_categories::trigger(l.substr(0,t1))!=essay_categories::Signal::term) continue;
         size_t t2=l.find('\t',t1+1); if(t2==string::npos) continue;
         explanations[l.substr(t1+1,t2-t1-1)]=l.substr(t2+1);
       } }
@@ -1691,6 +1693,7 @@ int main(int argc,char**argv){
                 size_t e=b.find('\n',p); if(e==string::npos) e=b.size();
                 string line=b.substr(p,e-p); p=e+1;
                 size_t t=line.find('\t'); if(t==string::npos) continue;
+                if(essay_categories::trigger(line.substr(0,t))!=essay_categories::Signal::term) continue;
                 size_t t2=line.find('\t',t+1); term_expl[line.substr(t+1,t2-t-1)]=line.substr(t2+1);
             } } }
 
@@ -1909,16 +1912,21 @@ int main(int argc,char**argv){
                     string line=b.substr(p,e-p); p=e+1;
                     size_t t1=line.find('\t'); if(t1==string::npos) continue;
                     string role=line.substr(0,t1);
+                    const auto role_signal=essay_categories::trigger(role);
                     size_t t2=line.find('\t',t1+1);
                     string txt = t2==string::npos?line.substr(t1+1):line.substr(t2+1);
-                    if(role=="事実") rows.push_back({role,txt});
-                    else if(!rows.empty()) rows.push_back({role,txt});
+                    if(role_signal==essay_categories::Signal::explore){
+                        jp_ask_lookup(txt,"探究");
+                        continue;
+                    }
+                    if(role_signal==essay_categories::Signal::fact) rows.push_back({role,txt});
+                    else if(role_signal!=essay_categories::Signal::count&&!rows.empty()) rows.push_back({role,txt});
                 } } }
         // ---- 読み手ごとの判定 → 論のつながりで全文/圧縮を決めてから本文を組む ----
         // 群に分ける (1 群 = 事実 1 つ + それに続く役割の文)
         std::vector<std::vector<std::pair<string,string>>> grp;
         for(const auto& r:rows){
-            if(r.first=="事実"||grp.empty()) grp.push_back({r});
+            if(essay_categories::trigger(r.first)==essay_categories::Signal::fact||grp.empty()) grp.push_back({r});
             else grp.back().push_back(r);
         }
         // verdicts.tsv を 1 回読む (条件 TAB 結論)
@@ -1940,12 +1948,17 @@ int main(int argc,char**argv){
         for(const auto& g:grp){
             // 群の本文 (条件照合と構造検査の相手)
             string gt;
-            bool has_use=false, has_crit=false;
+            bool has_use=false, has_crit=false, has_envy=false;
+            string own_method, new_method;
             for(const auto& r:g){
                 gt+=r.second;
-                if(r.first=="有用") has_use=true;
-                if(r.first=="批判") has_crit=true;
+                const auto role=essay_categories::trigger(r.first);
+                if(role==essay_categories::Signal::useful) has_use=true;
+                if(role==essay_categories::Signal::critique) has_crit=true;
+                if(role==essay_categories::Signal::here) own_method=r.second;
+                if(role==essay_categories::Signal::jealousy){ has_envy=true; new_method=r.second; }
             }
+            if(own_method.empty()&&!g.empty()) own_method=g.front().second;
             // 判定を当てる (かっこ内の語が群の本文に載る条件だけ)
             string block;
             for(const auto& v:verdicts){
@@ -1957,6 +1970,10 @@ int main(int argc,char**argv){
                 any_verdict=true;
             }
             // 構造と判定の欠けは log に残す (見なかったことにしない)
+            if(has_envy)
+                log_fact("essay","嫉妬の比較",
+                    "既存の個性・手順「"+own_method+"」を基準に新しい方法「"+new_method+
+                    "」を比較し、有効な部分を既存手順に従う形で組み込む");
             if(!has_use){
                 log_fact("essay","構造の欠落",
                     g.front().second+" の群には有用を言う文が無く、読み手の得る利益が書かれていない");
@@ -1967,12 +1984,15 @@ int main(int argc,char**argv){
             // 論のつながり: 判断か批判を持つ群だけ全文で流す。持たない群は
             // 事実の 1 行に畳む (判断の付かない説明を羅列すると論が濁るため)。
             if(!essay2.empty()) essay2+="\n";
-            if(block.empty()&&!has_crit){
+            if(block.empty()&&!has_crit&&!has_envy){
                 essay2+=g.front().second+"\n";
                 folded++;
             } else {
                 for(const auto& r:g)
-                    essay2+=(r.first=="事実"?r.second:"　"+r.second)+"\n";
+                    essay2+=(essay_categories::trigger(r.first)==essay_categories::Signal::fact?r.second:"　"+r.second)+"\n";
+                if(has_envy)
+                    essay2+="　既存の個性・手順「"+own_method+"」を基準に新しい方法「"+new_method+
+                        "」を比べ、有効な部分を既存手順に従う補助手段として組み込む。\n";
                 if(!block.empty()) essay2+="\n　この群を読む人ごとの判断:\n"+block;
                 kept++;
             }
@@ -2025,7 +2045,7 @@ int main(int argc,char**argv){
     FILE* ef=fopen("essay.txt","wb");
     if(ef){ fwrite(essay.data(),1,essay.size(),ef); fclose(ef); }
 
-    // ---- 次に調べる語を**自分で**指定する (queries.tsv を上書き) ----
+    // ---- 次に調べる語を**自分で**指定する (既存の探究語を残して追加) ----
     // interest 上位の種のうち、まだ説明 (terms.tsv) も文脈 (精査通過) も
     // 持たない語を 3 つ選んで書く。webfetch がこのファイルを読み、
     // 既に context.tsv にある語は webfetch 側で飛ばされる。
@@ -2033,8 +2053,11 @@ int main(int argc,char**argv){
     {
         std::set<string> known=ctx_terms;
         for(const auto& kv:term_expl) known.insert(kv.first);
+        std::set<string> queued;
+        { std::ifstream qin("queries.tsv"); string q;
+          while(std::getline(qin,q)) if(!q.empty()) queued.insert(q); }
         int nq=0;
-        FILE* qf=fopen("queries.tsv","wb");
+        FILE* qf=fopen("queries.tsv","ab");
         if(qf){
             for(const auto& sp:seeds){
                 if(nq>=3) break;
@@ -2045,7 +2068,9 @@ int main(int argc,char**argv){
                 for(unsigned char ch:t)
                     if(ch>=0x80){ ascii_only=false; break; }
                 if(ascii_only) continue;                   // 日本語の語だけ
-                std::fprintf(qf,"%s\n",hex_encode(t).c_str());
+                const string encoded=hex_encode(t);
+                if(!queued.insert(encoded).second) continue;
+                std::fprintf(qf,"%s\n",encoded.c_str());
                 known.insert(t);
                 nq++;
             }

@@ -2,9 +2,7 @@
 #
 # 必要条件:
 #   - c++ (C++17)
-#   - macOS Foundation (自前ブラウザ部品 browser.mm: NSURLSession で取得。
-#     Safari / WebKit は使わない。curl はもう使わない)
-#   - dig  (webfetch の DNS ウォーク: AXFR / NSEC / A レコード確認)
+#   - macOS AppKit / WebKit (非表示 WKWebView で HTML を開き JavaScript を実行)
 #
 # webfetch は「調べたい語 → 取得した文脈」をデータとして落とす取得器。
 #   queries.tsv  (1 行 1 語, 任意で 2 列目に URL)
@@ -17,14 +15,17 @@
 CXX ?= c++
 CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra
 OBJCFLAGS ?= -x objective-c++ -std=c++17 -O2 -Wall -Wextra
-LDFLAGS ?= -framework Foundation
+LDFLAGS ?= -framework Foundation -framework AppKit -framework WebKit
 
-all: essay think kotoba_demo webfetch loop logscan
+all: essay think mend kotoba_demo webfetch loop logscan
 
-essay: essay.cpp kotoba_ring.hpp
+essay: essay.cpp essay_categories.hpp chain_layers.hpp kotoba_ring.hpp
 	$(CXX) $(CXXFLAGS) -I../src/integration/plan essay.cpp -o essay
 
-think: think.cpp
+mend: mend.cpp
+	$(CXX) $(CXXFLAGS) mend.cpp -o mend
+
+think: think.cpp essay_categories.hpp chain_layers.hpp
 	$(CXX) $(CXXFLAGS) think.cpp -o think
 
 kotoba_demo: kotoba_demo.cpp
@@ -44,4 +45,5 @@ logscan: logscan.cpp
 
 # 自律の巡: loop_plan.txt に版を書いてから: make loop && ./loop
 # 調べたい語を queries.tsv に書いてから: make webfetch && make essay
+# 修繕の巡: make mend && ./mend && ./think
 .PHONY: all

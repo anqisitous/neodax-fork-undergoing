@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 #include "chain_layers.hpp"
+#include "essay_categories.hpp"
 
 using std::string;
 static int u8len(unsigned char c){ return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4)); }
@@ -42,7 +43,7 @@ int main(){
     string verdict;
     if(con){
         // 場合ごとに明示する (verdicts.tsv)
-        verdict="場合分け: ";
+        verdict=string(essay_categories::case_split)+": ";
         FILE* vf=fopen("verdicts.tsv","rb");
         if(vf){ string b; char buf[1<<16]; size_t n;
             while((n=fread(buf,1,sizeof(buf),vf))>0) b.append(buf,n);
@@ -59,7 +60,7 @@ int main(){
     // --- store に必要情報を書く (then/now: 1 行 = 1 回の走査) ---
     {
         std::ofstream s("store.tsv",std::ios::app);
-        s<<"走査\t文数="<<sentences<<"\t弱点="<<weak<<"\t弱点率="
+        s<<essay_categories::scan<<"\t文数="<<sentences<<"\t弱点="<<weak<<"\t弱点率="
          <<(sentences?(double)weak/sentences:0);
         if(!verdict.empty()) s<<"\t判定=場合分けあり(verdicts.tsv参照)";
         s<<"\n";
@@ -70,22 +71,22 @@ int main(){
     std::ofstream log("think_log.txt",std::ios::app);
     if(despair){
         string msg="アルゴリズムが良いと思えない。手で書くしかない。効率いい実装は後回し。";
-        log<<"絶望\t"<<msg<<"\n"; printf("[絶望] %s\n",msg.c_str());
+        log<<essay_categories::despair<<"\t"<<msg<<"\n"; printf("[%.*s] %s\n",(int)essay_categories::despair.size(),essay_categories::despair.data(),msg.c_str());
         std::ofstream t("todo.tsv",std::ios::app);
         string step="手で最小実装を 1 つ動かす (essay の文末規則を 1 つだけ検証)";
-        t<<"進む\t"<<step<<"\n";
-        printf("[進む] %s\n",step.c_str());
-        if(!verdict.empty()){ log<<"思考\t"<<verdict<<"\n"; printf("[思考] %s\n",verdict.c_str()); }
+        t<<essay_categories::progress<<"\t"<<step<<"\n";
+        printf("[%.*s] %s\n",(int)essay_categories::progress.size(),essay_categories::progress.data(),step.c_str());
+        if(!verdict.empty()){ log<<essay_categories::thought<<"\t"<<verdict<<"\n"; printf("[%.*s] %s\n",(int)essay_categories::thought.size(),essay_categories::thought.data(),verdict.c_str()); }
     } else {
         string msg="弱点 "+std::to_string(weak)+"/"+std::to_string(sentences)+"。次の一歩: 根拠の数字を 1 つ足す";
-                log<<"進む\t"<<msg<<"\n"; printf("[進む] %s\n",msg.c_str());
+                log<<essay_categories::progress<<"\t"<<msg<<"\n"; printf("[%.*s] %s\n",(int)essay_categories::progress.size(),essay_categories::progress.data(),msg.c_str());
     }
 
     // --- 失敗を認める: 構造を保存 (次に同じ構造で書けるように) ---
     if(!fails.empty()){
         std::ofstream p("patterns.tsv",std::ios::app);
-        for(const auto& f:fails) p<<"失敗_"<<u8len((unsigned char)f[0])<<"文字頭\t"<<f<<"\n";
-        printf("[失敗] %zu 件の文構造を patterns.tsv に保存\n",fails.size());
+        for(const auto& f:fails) p<<essay_categories::failure<<"_"<<u8len((unsigned char)f[0])<<"文字頭\t"<<f<<"\n";
+        printf("[%.*s] %zu 件の文構造を patterns.tsv に保存\n",(int)essay_categories::failure.size(),essay_categories::failure.data(),fails.size());
     }
 
     // --- 読み替え手順: (1) ひらがなを漢字にして意味が通るか試す (2) 通らなければひらがなで読む ---
@@ -129,11 +130,11 @@ int main(){
             }
             bool in_corpus = !corpus.empty() && corpus.find(try_kanji)!=string::npos;
             if(in_corpus){
-                log2<<"読み替え\t漢字で通った: "<<f0<<" → "<<try_kanji<<"\n";
-                printf("[読み替え] 漢字で通った: %s → %s\n",f0.c_str(),try_kanji.c_str());
+                log2<<essay_categories::rewrite<<"\t漢字で通った: "<<f0<<" → "<<try_kanji<<"\n";
+                printf("[%.*s] 漢字で通った: %s → %s\n",(int)essay_categories::rewrite.size(),essay_categories::rewrite.data(),f0.c_str(),try_kanji.c_str());
             } else {
-                log2<<"読み替え\t漢字でも通らない、ひらがなのまま読む: "<<f0<<"\n";
-                printf("[読み替え] 漢字でも通らない、ひらがなのまま: %s\n",f0.c_str());
+                log2<<essay_categories::rewrite<<"\t漢字でも通らない、ひらがなのまま読む: "<<f0<<"\n";
+                printf("[%.*s] 漢字でも通らない、ひらがなのまま: %s\n",(int)essay_categories::rewrite.size(),essay_categories::rewrite.data(),f0.c_str());
             }
         }
     }
