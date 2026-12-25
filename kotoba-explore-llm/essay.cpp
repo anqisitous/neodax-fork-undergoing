@@ -696,7 +696,7 @@ static string jp_expr(const string& s,int depth){
 
 // わからない文を terms.tsv の語で引いて queries.tsv (hex 1 列) に繋ぐ。
 // 次の webfetch の巡が reference_sites.tsv (cpprefjp など) で文法を取り、
-// context.tsv に落とす。既にある語は繋がない (同じ巡で 2 度調べさせない)。
+// context.hex に落とす。既にある語は繋がない (同じ巡で 2 度調べさせない)。
 static void jp_ask_lookup(const string& line,const char* why){
     // 語の抽出: terms.tsv の用語で行に載る最長の語。載らなければ行の先頭の 1 語
     string term;
@@ -1233,25 +1233,18 @@ int main(int argc,char**argv){
     // 速い道: つながりの表があれば本文の学習を飛ばす (テキトー読み込ませ)
     if(!want_read && quick_essay()) return 0;
 
-    // ---- 文脈 (webfetch.cpp が書いた context.tsv) をデータとして読む ----
+    // ---- 文脈 (webfetch.cpp が書いた context.hex) をデータとして読む ----
     // 1 行 4 列: 語 \t 出典URL \t 文脈 (改行は "\n" の 2 文字) \t 選択理由。
     // 第 4 列は webfetch が残す選択根拠で、**文脈ではない**ので読み飛ばす。
     std::vector<std::pair<string,string>> contexts;   // (語, 文脈)
     {
-        FILE* xf=fopen("context.tsv","rb");
+        FILE* xf=fopen("context.hex","rb");
         if(xf){
-            char line[65536];
+            char line[131072];
             while(fgets(line,sizeof(line),xf)){
-                string l(line);
-                while(!l.empty()&&(l.back()=='\n'||l.back()=='\r')) l.pop_back();
-                size_t t1=l.find('\t'); if(t1==string::npos) continue;
-                size_t t2=l.find('\t',t1+1); if(t2==string::npos) continue;
-                string term=l.substr(0,t1);
-                size_t t3=l.find('\t',t2+1);
-                string ctx=(t3==string::npos)?l.substr(t2+1):l.substr(t2+1,t3-t2-1);
-                // エスケープを戻す
-                for(size_t p=0;(p=ctx.find("\\n",p))!=string::npos;)
-                    ctx.replace(p,2,"\n");
+                string term,url,title,ctx,reason;
+                if(!context_hex_read(line,term,url,title,ctx,reason)) continue;
+                if(!title.empty()) ctx=title+"\n"+ctx;
                 // タグ→鎖の 2 段で読む前に絞る (全文を理解して待たない)
                 ctx=chain_layers::filter_by_layers(term,ctx);
                 contexts.push_back({term,ctx});
@@ -2048,7 +2041,7 @@ int main(int argc,char**argv){
     // ---- 次に調べる語を**自分で**指定する (既存の探究語を残して追加) ----
     // interest 上位の種のうち、まだ説明 (terms.tsv) も文脈 (精査通過) も
     // 持たない語を 3 つ選んで書く。webfetch がこのファイルを読み、
-    // 既に context.tsv にある語は webfetch 側で飛ばされる。
+    // 既に context.hex にある語は webfetch 側で飛ばされる。
     // 検索語は人ではなく essay の interest が決める (自律の 1 歩)。
     {
         std::set<string> known=ctx_terms;

@@ -7,7 +7,7 @@
 # webfetch は「調べたい語 → 取得した文脈」をデータとして落とす取得器。
 #   queries.tsv  (1 行 1 語, 任意で 2 列目に URL)
 #     → webfetch が自前ブラウザ (browser.mm) で取得
-#     → context.tsv (1 行 4 列: 語 \t 出典URL \t 文脈 \t 選択理由)
+#     → context.hex (括弧階層、hex 葉: 語 → URL → タイトル/本文)
 #       → essay.cpp / think.cpp が文脈データとして読む (あれば使う, なくても動く)
 #
 # API キーは不要 (web 取得は browser.mm のみ)。キーを平文保存する箇所はない。

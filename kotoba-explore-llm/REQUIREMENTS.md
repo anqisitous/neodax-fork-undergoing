@@ -17,7 +17,7 @@
 ### R1. 鎖の永続化 (chains.tsv)
 - webfetch が鎖を作るが、今はメモリの中だけ。**chains.tsv に落とす**。
 - 形: `hex(語) \t hex(鎖) \t hex(出典URL)`。1 行 = 1 語 × 1 文の鎖。
-- 書く場所: webfetch.cpp の context.tsv を書いた直後 (`src/` は kotoba-explore-llm/webfetch.cpp:1362 付近)。
+- 書く場所: webfetch.cpp の context.hex を書いた直後。
 - 読む側 (essay.cpp / think.cpp) は**全文でなく鎖を読む**。
   理解は essay に任せ、取り込みは鎖の重なりで絞る (読む前の絞り込み)。
 
@@ -38,7 +38,7 @@
 ### R3. 語の並列化 (webfetch.cpp main ループ)
 - 現在は語ごとに直列 (1 語 ≈ 1.8s)。**2 語を同時に**走らせる。
 - `std::async(std::launch::async, ...)` で語ごとの処理を futures に投げ、
-  先に終わった方から context.tsv に書く (書き込みは直列化する)。
+  先に終わった方から context.hex に書く (書き込みは直列化する)。
 - 共有データ (frontier.tsv / site_tags.tsv / log.tsv への追記) は
   **mutex 1 本**で守る。読み専のもの (read_urls / site_tags) は守らない。
 - 時間予算 (budget_ms) は語単位で共有のまま (1 巡 3 秒以内は変えない)。

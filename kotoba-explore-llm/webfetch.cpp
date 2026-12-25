@@ -1,13 +1,11 @@
 // webfetch.cpp — 「調べたい語 → 取得した文脈」をデータとして落とす取得器。
 //
 // 役割: queries.tsv (1 行 = 1 語, 任意で 2 列目に URL) を読み、
-//       web から文脈を取って context.tsv に書く。**解釈はしない**。
+//       web から文脈を取って context.hex に書く。**解釈はしない**。
 //       文脈をどう使うかは既存の解釈器 (essay.cpp / think.cpp) が読む。
 //
-// データの形 (1 行 4 列, TAB 区切り):
-//   語 \t 出典URL \t 文脈 \t 選択理由
-//   (文脈中の改行は "\n" という 2 文字にエスケープ。選択理由は
-//    なぜそのページが選ばれたかの内訳 — 後から検査できるように)
+// context.hex: (語 (URL (タイトル) (本文)) (選択理由))。葉はすべて hex。
+// 括弧は依存階層だけを示し、タイトル・本文のラベル文は付けない。
 //
 // v4 — ミニ検索エンジン:
 //   1. Qiita/Ameba、または crawl_seeds.tsv の起点ページから検索欄を探す。
@@ -22,7 +20,7 @@
 //
 // 取得の実装: 自前のブラウザ部品 browser.mm (WKWebView)。
 // **curl / dig は使わない**。WebKit のブラウザ経由で取得する。
-// context.tsv には書かず、取得済みの断片を failed.tsv に残して essay --failed へ渡す。
+// context.hex には書かず、取得済みの断片を failed.tsv に残して essay --failed へ渡す。
 //
 // 使い方: make webfetch && ./webfetch
 #include <algorithm>
@@ -53,6 +51,27 @@ static std::mutex io_mu;
 static string strip_html(string h){
     string out; bool skip=false;
     for(size_t i=0;i<h.size();){
+        // title は別列で保存するため、本文には混ぜない。
+        if(h.compare(i,7,"<title>")==0 || h.compare(i,7,"<title ")==0){
+            size_t e=h.find("</title>",i);
+            if(e==string::npos) break;
+            i=e+8; continue;
+        }
+        // HTML のブロック境界を改行として残す。段落やリストを一文に潰さない。
+        if(h[i]=='<' && i+1<h.size()){
+            size_t n=i+1;
+            const bool closing=h[n]=='/';
+            if(closing) n++;
+            size_t e=n;
+            while(e<h.size()&&std::isalpha((unsigned char)h[e])) e++;
+            string tag=h.substr(n,e-n);
+            static const std::set<string> blocks={"p","div","section","article","main","h1","h2","h3","h4","h5","h6","li","ul","ol","blockquote","pre","table","tr","br"};
+            if(blocks.count(tag)){
+                out+='\n';
+                if(!closing&&tag.size()==2&&tag[0]=='h'&&tag[1]>='1'&&tag[1]<='6')
+                    out+=string((size_t)(tag[1]-'0'),'#')+" ";
+            }
+        }
         // ナビゲーション等の構造ブロックは中身ごと捨てる (サイト固有の
         // 文字列には依存しない。HTML の構造タグだけで判定する)
         if(h.compare(i,5,"<nav ")==0||h.compare(i,5,"<nav>")==0
@@ -79,6 +98,18 @@ static string strip_html(string h){
         i++;
     }
     return out;
+}
+
+static string extract_page_title(const string& html){
+    size_t p=html.find("<title");
+    if(p==string::npos) return "";
+    p=html.find('>',p);
+    if(p==string::npos) return "";
+    size_t e=html.find("</title>",p+1);
+    if(e==string::npos) return "";
+    string title=strip_html(html.substr(p+1,e-p-1));
+    size_t b=title.find_first_not_of(" \t\r\n"), z=title.find_last_not_of(" \t\r\n");
+    return b==string::npos?string():title.substr(b,z-b+1);
 }
 
 // 実質文字の数え方 (品質しきい値の共通部品):
@@ -130,7 +161,8 @@ static string strip_boilerplate(string h){
             if(sp&&t.size()) t+=' ';
             sp=false; t+=c;
         }
-        if(substantive(t)<20) continue;
+        // 短い段落や見出しも残す。文脈全体の品質は後段で判定する。
+        if(t.empty()) continue;
         // JS や JSON の断片の行は本文ではない (nav と同じく捨てる)
         if(t.find("function(")!=string::npos||t.find("window.")!=string::npos
            ||t.find("});")!=string::npos) continue;
@@ -677,7 +709,7 @@ static vector<SearchSite> load_sites(bool reprobe){
 
 // Wikipedia のエントリページ (シード) を OpenSearch API で引く。
 // 検索エンジンではなく、語の前方一致で title を直接引く API。
-// なぜ選ばれたかは why に残す (context.tsv の選択理由列に入る)。
+// なぜ選ばれたかは why に残す (context.hex の選択理由ノードに入る)。
 static string wiki_seed(const string& term,string* why){
     // 自前ブラウザ (browser.mm) で OpenSearch API を引く (curl はもう使わない)
     string raw=http_get("https://ja.wikipedia.org/w/api.php"
@@ -741,7 +773,7 @@ static string wiki_seed(const string& term,string* why){
 // URL のパーセントエンコード (語を q= に当てる) と復元
 // ---- ミニ検索エンジンの 1 体 (語ごとに作る) ----
 struct Page {
-    string url, text;
+    string url, title, text;
     std::map<string,int> tf;
     int inbound=0;
     vector<string> chains;   // 文ごとの鎖 (読む前の単語化。読むのは鎖で)
@@ -944,6 +976,7 @@ static vector<Page> crawl(const string& seed,const string& term,
             if(!read_urls.count(url)) frontier_log(url,"読",term);
             if(html.size()<200) continue;
             Page pg; pg.url=url;
+            pg.title=extract_page_title(html);
             pg.text=strip_boilerplate(html);
             if(pg.text.empty()) continue;
             pg.tf=tokenize(pg.text);
@@ -1307,13 +1340,13 @@ int main(int argc,char** argv){
       fclose(f); }
     if(queries.empty()){ std::printf("queries.tsv が空\n"); return 1; }
 
-    // then/now: context.tsv に同じ語の行があれば再取得しない
+    // then/now: context.hex に同じ語のノードがあれば再取得しない
     vector<string> have;
-    { FILE* f=fopen("context.tsv","rb");
-      if(f){ char line[4096];
+    { FILE* f=fopen("context.hex","rb");
+      if(f){ char line[131072];
           while(fgets(line,sizeof(line),f)){
-              string l(line); size_t t=l.find('\t');
-              if(t!=string::npos) have.push_back(l.substr(0,t));
+              string l(line); string term,url,title,body,reason;
+              if(context_hex_read(l,term,url,title,body,reason)) have.push_back(term);
           } fclose(f); } }
     auto already=[&](const string& term){
         for(const auto& h:have) if(h==term) return true; return false; };
@@ -1331,8 +1364,8 @@ int main(int argc,char** argv){
     FILE* idxf=fopen("index.tsv","wb");
     FILE* lnkf=fopen("links.tsv","wb");
 
-    FILE* of=fopen("context.tsv","ab");
-    if(!of){ std::printf("context.tsv を開けない\n"); return 1; }
+    FILE* of=fopen("context.hex","ab");
+    if(!of){ std::printf("context.hex を開けない\n"); return 1; }
     int got=0,miss=0;
     size_t processed=0;   // 処理し切った語の数 (残りは queries.tsv に残す)
     // 旧 2 秒予算の 3 倍 (6 秒)。語を処理し切れない場合は queries.tsv に残す。
@@ -1378,12 +1411,13 @@ int main(int argc,char** argv){
         // 語ごとの所要 (検索/取得を合算して 1 行で出す)
         auto q_t0=std::chrono::steady_clock::now();
 
-        string ctx, src, why;
+        string ctx, src, why, title;
         vector<FetchFragment> fragments;
         long search_ms=0,crawl_ms=0;   // 段ごとの所要 (検索段・取得段)
         if(!q.second.empty()){
             // 直接 URL が最優先 (queries.tsv の 2 列目)。
             string html=fetch_html(q.second,nullptr,nullptr);
+            title=extract_page_title(html);
             ctx=strip_boilerplate(html);
             src=q.second; why="direct:url";
         }else{
@@ -1437,7 +1471,7 @@ int main(int argc,char** argv){
             const Page* own_best=nullptr; string own_why;
             int own_hits=rank_pages(own_pages,q.first,site_tags,&own_best,&own_why);
             if(own_best&&own_hits>0&&context_ok(own_best->text,&subst)){
-                ctx=own_best->text; src=own_best->url;
+                ctx=own_best->text; src=own_best->url; title=own_best->title;
                 why="自前リンク検索:"+own_why; got_ctx=true;
                 std::printf("[自前検索] %s (%dページ, %s)\n",
                     q.first.c_str(),(int)own_pages.size(),src.c_str());
@@ -1551,7 +1585,7 @@ int main(int argc,char** argv){
                             s.name+":"+why+" (取得済みの断片)"});
                 }
                 if(!best||hits==0){ why=s.name+":"+why; return false; }
-                ctx=best->text; src=best->url;
+                ctx=best->text; src=best->url; title=best->title;
                 if(context_ok(ctx,&subst)){
                     if(ctx.find(q.first)!=string::npos) return true;
                     if(fb_ctx.empty()){ fb_ctx=ctx; fb_src=src;
@@ -1632,10 +1666,11 @@ int main(int argc,char** argv){
                 q.first+" は取れたが中身が薄い (実質 "+jp_mo(subst)+")");
             return 1; }
         if(ctx.size()>60000) ctx.resize(60000);   // 文脈も 60KB に制限
-        {   std::lock_guard<std::mutex> lk(io_mu);   // 並列の語が同じ context.tsv に書く
-            std::fprintf(of,"%s\t%s\t%s\t%s\n",
-                q.first.c_str(),src.c_str(),
-                tsv_escape(ctx).c_str(),tsv_escape(why).c_str());
+        {   std::lock_guard<std::mutex> lk(io_mu);   // 並列の語が同じ context.hex に書く
+            std::fprintf(of,"(%s (%s (%s) (%s)) (%s))\n",
+                hex_encode(q.first).c_str(),hex_encode(src).c_str(),
+                hex_encode(title).c_str(),hex_encode(ctx).c_str(),
+                hex_encode(why).c_str());
         }
         // 取れた実績をサイトのタグとして 1 行足す (次の語の順位づけに効く)。
         // reference サイトの狙い先 (site: フィルタのドメイン) に届いた
@@ -1712,6 +1747,6 @@ int main(int argc,char** argv){
         "queries.tsv のうち処理できたのは "+jp_ken(processed)+"、残したのは "
         +jp_ken((long)(queries.size()-processed))+"。文脈を追加できたのは "
         +jp_ken(got)+"、手に入らなかったのは "+jp_ken(miss)+"だった");
-    std::printf("context.tsv: %d 件追加, %d 件失敗 (index.tsv / links.tsv に索引を残した)\n",got,miss);
+    std::printf("context.hex: %d 件追加, %d 件失敗 (index.tsv / links.tsv に索引を残した)\n",got,miss);
     return 0;
 }

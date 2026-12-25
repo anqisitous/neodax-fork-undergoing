@@ -7,13 +7,13 @@
 //   loop_plan.txt の形 (1 行 1 コマンド, # で始まる行は注釈):
 //     #回数 3        ← 省略時は 1 回。版ファイル全体を N 回繰り返す
 //     essay          ← essay が interest から queries.tsv を自分で書く
-//     webfetch       ← webfetch が queries.tsv の語を取得し context.tsv へ
+//     webfetch       ← webfetch が queries.tsv の語を取得し context.hex へ
 //     essay          ← essay が文脈を精査 (セグ木) して学習する
 //     think          ← 読み替え判定 (文脈を判定材料に足す)
 //     stop           ← ここで止める
 //
 // ログは素の日本語の短い文だけ (分析で読む用)。語をどこから拾うか
-// (queries.tsv) と結果をどう使うか (context.tsv) は**データ**で決まる。
+// (queries.tsv) と結果をどう使うか (context.hex) は**データ**で決まる。
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
