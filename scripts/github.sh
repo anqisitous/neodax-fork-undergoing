@@ -6,14 +6,16 @@
 #
 #   bash scripts/github.sh [clone] [MSG] [FILE...]   add/commit/push
 #     - 先頭が clone のとき:
-#         clone URL [名前]              clone モード (2 個以下続くとき)
-#         clone FILE... (3 個以上)      メッセージ「提出」でそのパスだけ push
+#         clone URL [名前]              clone モード
+#         clone MSG FILE...             MSG とパス指定で commit/push
 #     - 先頭が clone 以外なら第 1 引数がメッセージ (省略時「提出」)、
-#       残りはパス (パス省略なら add -A)
+#       残りはパス。第 1 引数がリポジトリ内のパスなら、全引数をパスとし
+#       メッセージを「提出」にする (パス省略なら add -A)
 #     例: bash scripts/github.sh                          全部 / 「提出」
 #         bash scripts/github.sh "修正"                   全部 / メッセージ付き
 #         bash scripts/github.sh 提出 a.sh b.sh           その 2 ファイルだけ
-#         bash scripts/github.sh clone a.sh b.sh c.sh     その 3 ファイルだけ
+#         bash scripts/github.sh a.sh b.sh                その 2 ファイルだけ / 「提出」
+#         bash scripts/github.sh clone 提出 a.sh b.sh     a.sh と b.sh だけ / メッセージ「提出」
 #   bash scripts/github.sh clone URL [名前]  URL を clone (名前=アカウント名)
 #
 #   clone は第 3 引数のアカウント名を使う:
@@ -46,10 +48,10 @@ ensure_credential() {
 }
 
 if [ "${1:-}" = clone ]; then
-    # clone の後が 1 個 (URL 書き忘れ) は使い方を出して止める
-    [ $# -ge 2 ] || { echo "使い方: github.sh clone <URL> [名前] / github.sh clone FILE... (3 個以上)" >&2; exit 1; }
-    # clone の後が 2 個以下なら clone モード (URL [名前])、3 個以上はパス指定
-    if [ $# -le 3 ]; then
+    [ $# -ge 2 ] || { echo "使い方: github.sh clone <URL> [名前] / github.sh clone <MSG> FILE..." >&2; exit 1; }
+    case "$2" in
+      https://*|http://*|ssh://*|git://*|git@*)
+        [ $# -le 3 ] || { echo "使い方: github.sh clone <URL> [名前]" >&2; exit 1; }
         url=$2 name=${3:-}
         # 名前があれば URL に埋め込んで認証を固定する。なければキーチェーンの
         # 既定資格情報に任せる
@@ -69,13 +71,25 @@ if [ "${1:-}" = clone ]; then
         fi
         echo "==> 完了"
         exit 0
-    fi
-    # パス指定 push: メッセージ「提出」で第 2 引数以降をパスにする
-    msg=提出
-    shift
+        ;;
+      *)
+        # URL でなければ第 2 引数をメッセージ、以降を対象パスにする。
+        [ $# -ge 3 ] || { echo "使い方: github.sh clone <URL> [名前] / github.sh clone <MSG> FILE..." >&2; exit 1; }
+        msg=$2
+        shift 2
+        ;;
+    esac
 else
-    msg=${1:-提出}
-    if [ $# -gt 0 ]; then shift; fi
+    # 先頭引数がリポジトリ内のパスなら、メッセージ省略のパス指定として扱う。
+    # それ以外は従来どおり第 1 引数をメッセージにする。
+    if [ $# -gt 0 ] && {
+        [ -e "$1" ] || git ls-files --error-unmatch -- "$1" >/dev/null 2>&1
+    }; then
+        msg=提出
+    else
+        msg=${1:-提出}
+        if [ $# -gt 0 ]; then shift; fi
+    fi
 fi
 paths=("$@")
 
@@ -85,19 +99,22 @@ git rev-parse --show-toplevel >/dev/null || { echo "git リポジトリの外で
 ensure_credential "$(git remote get-url origin 2>/dev/null || echo '')"
 
 echo "==> git add"
-# 存在しない・追跡されていないパスは飛ばす (git add で止まらないように)。
+# 存在しない・追跡されていないパスは全体へフォールバックせず、エラーで止める。
 # 空配列は bash 3.2 + set -u で展開エラーになるので個数で分ける
 staged=()
-for p in ${paths[@]+"${paths[@]}"}; do
-    if [ -e "$p" ] || git ls-files --error-unmatch -- "$p" >/dev/null 2>&1; then
-        staged+=("$p")
-    else
-        echo "==> スキップ: $p (存在しないか追跡されていません)"
-    fi
-done
+if [ ${#paths[@]} -gt 0 ]; then
+    for p in "${paths[@]}"; do
+        if [ -e "$p" ] || git ls-files --error-unmatch -- "$p" >/dev/null 2>&1; then
+            staged+=("$p")
+        else
+            echo "==> エラー: $p (存在しないか追跡されていません)" >&2
+            exit 1
+        fi
+    done
+fi
 if [ ${#staged[@]} -gt 0 ]; then
     git add -- "${staged[@]}"
-else
+elif [ ${#paths[@]} -eq 0 ]; then
     git add -A
 fi
 
