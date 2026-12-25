@@ -10,6 +10,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "chain_layers.hpp"
 
 using std::string;
 static int u8len(unsigned char c){ return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4)); }
@@ -94,7 +95,20 @@ int main(){
         string corpus;
         if(FILE* f=fopen("corpus_cpp.txt","rb")){ char b[1<<16]; size_t n; while((n=fread(b,1,sizeof(b),f))>0) corpus.append(b,n); fclose(f); }
         // 文脈 (context.tsv: 語 \t 出典URL \t 文脈) があれば判定材料に足す
-        if(FILE* f=fopen("context.tsv","rb")){ char b[1<<16]; size_t n; while((n=fread(b,1,sizeof(b),f))>0) corpus.append(b,n); fclose(f); }
+        // 文脈 (context.tsv) は全文でなく、タグ→鎖の 2 段で絞った行だけ足す (essay と同じ表)
+        std::ifstream cx("context.tsv");
+        if(cx){
+            std::string l;
+            while(std::getline(cx,l)){
+                size_t t1=l.find('\t'); if(t1==std::string::npos) continue;
+                size_t t2=l.find('\t',t1+1); if(t2==std::string::npos) continue;
+                size_t t3=l.find('\t',t2+1);
+                std::string ctx=(t3==std::string::npos)?l.substr(t2+1):l.substr(t2+1,t3-t2-1);
+                for(size_t p=0;(p=ctx.find("\\n",p))!=std::string::npos;) ctx.replace(p,2,"\n");
+                corpus+=chain_layers::filter_by_layers(l.substr(0,t1),ctx);
+                corpus+='\n';
+            }
+        }
         std::ofstream log2("think_log.txt",std::ios::app);
         // 対応表 (kanji_map.tsv: かな TAB 漢字)
         std::map<string,string> k2k;

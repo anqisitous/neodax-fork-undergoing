@@ -21,8 +21,8 @@ LDFLAGS ?= -framework Foundation
 
 all: essay think kotoba_demo webfetch loop logscan
 
-essay: essay.cpp
-	$(CXX) $(CXXFLAGS) essay.cpp -o essay
+essay: essay.cpp kotoba_ring.hpp
+	$(CXX) $(CXXFLAGS) -I../src/integration/plan essay.cpp -o essay
 
 think: think.cpp
 	$(CXX) $(CXXFLAGS) think.cpp -o think

@@ -15,6 +15,8 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include "nx_presenter.hpp"
+#include "nx_ring.hpp"
 
 namespace fs = std::filesystem;
 
@@ -201,34 +203,6 @@ int find_node_any(const std::vector<std::string> &names, const std::string &own_
     return -1;
 }
 
-/* Tarjan SCC。同じ ring = 同じ annulus (同時に入れ替え可能なまとまり)。 */
-void scc(const std::vector<std::vector<int>> &adj, std::vector<int> &ring, int &nring) {
-    int n = (int)adj.size();
-    std::vector<int> idx(n, -1), low(n, 0), st;
-    std::vector<char> on(n, 0);
-    ring.assign(n, -1);
-    nring = 0;
-    int counter = 0;
-
-    std::function<void(int)> dfs = [&](int v) {
-        idx[v] = low[v] = counter++;
-        st.push_back(v); on[v] = 1;
-        for (int w : adj[v]) {
-            if (idx[w] < 0) { dfs(w); low[v] = std::min(low[v], low[w]); }
-            else if (on[w]) low[v] = std::min(low[v], idx[w]);
-        }
-        if (low[v] == idx[v]) {
-            while (true) {
-                int w = st.back(); st.pop_back(); on[w] = 0;
-                ring[w] = nring;
-                if (w == v) break;
-            }
-            nring++;
-        }
-    };
-    for (int i = 0; i < n; i++) if (idx[i] < 0) dfs(i);
-}
-
 std::string esc(const std::string &s) {
     std::string o;
     for (char c : s) {
@@ -376,104 +350,23 @@ static int build_graph(std::vector<RawTpl> &tpls, const std::string &graph_name,
         }
     }
 
-    /* 実行順: requires は「a が b を必要とする」= b を先に。 */
-    std::vector<std::vector<int>> need(nodes.size());
-    std::vector<int> indeg(nodes.size(), 0);
-    for (auto &e : edges) {
-        if (std::strcmp(e.kind, "requires") == 0) {
-            need[e.to].push_back(e.from); /* e.to の後に e.from */
-            indeg[e.from]++;
-        } else if (std::strcmp(e.kind, "converges") == 0) {
-            need[e.from].push_back(e.to); /* e.from の後に e.to (収束) */
-            indeg[e.to]++;
-        }
-    }
+    /* 順位・段・循環は nx_ring の統一した向きで求める (矢印の定義は nx_ring.hpp の arrow_of)。
+       既存の 3 通りの解釈を、ここの 1 か所に集める。 */
     std::vector<int> order;
-    std::vector<int> q;
-    for (size_t i = 0; i < nodes.size(); i++) if (indeg[i] == 0) q.push_back((int)i);
-    while (!q.empty()) {
-        int v = q.back(); q.pop_back();
-        order.push_back(v);
-        for (int w : need[v]) if (--indeg[w] == 0) q.push_back(w);
-    }
-    for (size_t i = 0; i < nodes.size(); i++) {
-        if (std::find(order.begin(), order.end(), (int)i) == order.end())
-            order.push_back((int)i); /* 循環はそのまま末尾 (annulus で可視化) */
-    }
-
-    /* 段 (ring) = 「どちらが上か」だけから決める。
-       辺の種類 (requires / converges / next / loops) は解釈に使わない。
-       from が to より下、という 1 方向だけを持つ。
-       上下が決まらない (環) ものは同じ段に潰す。 */
+    std::vector<int> ring;
     int nring = 0;
-    std::vector<int> ring(nodes.size(), 0);
     {
-        /* above[a] = a より下にあるノード (a が上) */
-        std::vector<std::vector<int>> above(nodes.size());
-        for (auto &e : edges) above[e.to].push_back(e.from);
-        /* 環を潰す: 自分に戻れるノード同士だけ同じ段にする。 */
-        std::vector<int> group(nodes.size());
-        for (size_t i = 0; i < nodes.size(); i++) group[i] = (int)i;
-        for (size_t s = 0; s < nodes.size(); s++) {
-            std::vector<char> vis(nodes.size(), 0);
-            std::vector<int> st(above[s].begin(), above[s].end());
-            bool back_to_s = false;
-            while (!st.empty()) {
-                int v = st.back(); st.pop_back();
-                if (v == (int)s) { back_to_s = true; break; }
-                if (vis[v]) continue;
-                vis[v] = 1;
-                for (int w : above[v]) st.push_back(w);
-            }
-            if (back_to_s)
-                for (size_t i = 0; i < nodes.size(); i++)
-                    if ((int)i == (int)s || vis[i]) group[i] = (int)s;
-        }
-        /* 段 = 最長経路。辺は「to が上」。段の値が大きいほど上。
-           環は同じ段なので増えない。 */
-        for (int guard = 0; guard < 256; guard++) {
-            bool changed = false;
-            for (auto &e : edges) {
-                if (group[e.from] != e.from || group[e.to] != e.to) continue;
-                if (ring[e.to] < ring[e.from] + 1) {
-                    ring[e.to] = ring[e.from] + 1;
-                    changed = true;
-                }
-            }
-            if (!changed) break;
-        }
-        for (size_t i = 0; i < nodes.size(); i++) ring[i] = ring[group[i]];
+        nx_ring::Graph rg;
+        const uint32_t mod = (uint32_t)nx_ring::add_module(rg);
+        for (size_t i = 0; i < nodes.size(); i++) nx_ring::add_node(rg, mod, 0, 0);
+        for (auto &e : edges)
+            nx_ring::add_edge(rg, nx_ring::make_id(mod, (uint32_t)e.from),
+                              nx_ring::make_id(mod, (uint32_t)e.to),
+                              nx_ring_meta::edge_kind_of(e.kind));
+        nx_ring::order(rg, order);
+        nx_ring::levels(rg, ring);
+        nring = nx_ring::cyclic_count(rg);
     }
-    for (size_t i = 0; i < nodes.size(); i++) nring = std::max(nring, ring[i] + 1);
-    /* ここまでの nring は「環の数」ではなく「段 (深さ) の最大値 + 1」。
-       stage と名付けて、環は別に数える。
-       環 = 有向辺を辿って自分に戻る経路が 1 本以上あるノードの集合
-       (自己ループを含む)。無向で繋がっているだけの鎖は環ではない。 */
-    std::vector<char> in_cycle(nodes.size(), 0);
-    {
-        /* 各ノードから幅優先で辿り、自分に戻れるかを見る。
-           ノード数は資産の規模 (数百) なので、この素直な形で足りる。 */
-        std::vector<std::vector<int>> out_edges(nodes.size());
-        for (auto &e : edges) {
-            if (std::strcmp(e.kind, "requires") == 0) out_edges[e.to].push_back(e.from);
-            else if (std::strcmp(e.kind, "converges") == 0) out_edges[e.from].push_back(e.to);
-            else out_edges[e.from].push_back(e.to);
-        }
-        for (size_t s = 0; s < nodes.size(); s++) {
-            std::vector<char> vis(nodes.size(), 0);
-            std::vector<int> st(out_edges[s].begin(), out_edges[s].end());
-            while (!st.empty()) {
-                int v = st.back(); st.pop_back();
-                if (v == (int)s) { in_cycle[s] = 1; break; }
-                if (vis[v]) continue;
-                vis[v] = 1;
-                for (int w : out_edges[v]) st.push_back(w);
-            }
-        }
-    }
-    int ncycle = 0;
-    for (size_t i = 0; i < nodes.size(); i++) if (in_cycle[i]) ncycle++;
-    nring = ncycle;
     (void)adj;
 
     out->nodes = (nx_tpl_node_t *)std::calloc(nodes.size(), sizeof(nx_tpl_node_t));
@@ -3548,6 +3441,77 @@ static std::string nx_jp_to_spec(const std::string &text) {
     return out;
 }
 
+/* 16 進の列 (nx_hex_enc の逆) を戻す。壊れた列は空を返す。 */
+static std::string nx_hex_dec(const std::string &h) {
+    auto v = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        return -1;
+    };
+    std::string o;
+    for (size_t i = 0; i + 1 < h.size(); i += 2) {
+        const int a = v(h[i]), b = v(h[i + 1]);
+        if (a < 0 || b < 0) return "";
+        o += (char)((a << 4) | b);
+    }
+    return o;
+}
+
+/* grammar.tsv を読み、先頭語 (復号済み) -> 出現数 を返す。
+   学習 (nx_grammar_learn) より前に読むこと (今回の行を数えない)。 */
+static std::map<std::string, int> nx_grammar_counts() {
+    std::map<std::string, int> out;
+    const std::string path = std::string(std::getenv("HOME") ? std::getenv("HOME") : ".")
+                             + "/.neodax/grammar.tsv";
+    std::ifstream f(path);
+    std::string l;
+    while (std::getline(f, l)) {
+        while (!l.empty() && (l.back() == '\r' || l.back() == '\n')) l.pop_back();
+        const size_t t = l.find('\t');
+        if (t == std::string::npos) continue;
+        const std::string head = nx_hex_dec(l.substr(0, t));
+        if (head.empty()) continue;
+        out[head] += std::atoi(l.c_str() + t + 1);
+    }
+    return out;
+}
+
+/* 語の集合: ASCII は 2 字以上の英数の語 (小文字)、日本語は隣り合う 2 字の組。
+   前提の補完で「鎖の重なり」を数える単位 (語で比べる)。 */
+static std::set<std::string> nx_tokens(const std::string &s) {
+    std::set<std::string> t;
+    std::vector<std::string> ja;
+    for (size_t i = 0; i < s.size();) {
+        const unsigned char c = (unsigned char)s[i];
+        if (c < 0x80) {
+            size_t j = i;
+            while (j < s.size() && std::isalnum((unsigned char)s[j])) j++;
+            if (j - i >= 2) {
+                std::string w = s.substr(i, j - i);
+                for (char &ch : w) ch = (char)std::tolower((unsigned char)ch);
+                t.insert(w);
+            }
+            i = (j > i) ? j : i + 1;
+        } else {
+            const size_t n = c < 0xE0 ? 2 : (c < 0xF0 ? 3 : 4);
+            if (i + n > s.size()) break;
+            ja.push_back(s.substr(i, n));
+            i += n;
+        }
+    }
+    for (size_t k = 0; k + 1 < ja.size(); k++) t.insert(ja[k] + ja[k + 1]);
+    return t;
+}
+
+/* 2 つの文の語の重なり (共通の語の数) */
+static int nx_token_overlap(const std::string &a, const std::string &b) {
+    const std::set<std::string> ta = nx_tokens(a), tb = nx_tokens(b);
+    int n = 0;
+    for (const std::string &x : ta) if (tb.count(x)) n++;
+    return n;
+}
+
 /* 曖昧な行を回路の形に寄せる (文法の学習は neodax 側)。
  *   - 「前提」「依存」「→」「requires」の語の後ろにある語を前提と解釈する
  *   - 知らない先頭語は gate の名前にする (学習もする)
@@ -3555,6 +3519,9 @@ static std::string nx_jp_to_spec(const std::string &text) {
 static std::string nx_circuit_grammar(const std::string &spec,
                                       std::vector<std::string> &learned) {
     static const char *dep_marks[] = { "前提", "依存", "requires", "requires:" };
+    const std::map<std::string, int> freq = nx_grammar_counts();   /* 学習の前に読む */
+    std::vector<std::pair<std::string, std::string>> gates;       /* 名前, 説明 */
+    std::vector<bool> gate_frequent;                              /* よく出る先頭語か */
     std::istringstream is(spec);
     std::string line, out;
     while (std::getline(is, line)) {
@@ -3565,7 +3532,21 @@ static std::string nx_circuit_grammar(const std::string &spec,
         const std::string known[] = { "step", "state", "goal", "remind" };
         bool known_head = false;
         for (const std::string &k : known) if (head == k) known_head = true;
-        if (known_head) { out += line + "\n"; continue; }
+        if (known_head) {
+            /* step の行は既出 gate として覚える (前提の語の重なりに使う) */
+            if (head == "step") {
+                const size_t s1 = line.find(' ');
+                if (s1 != std::string::npos) {
+                    const size_t s2 = line.find(' ', s1 + 1);
+                    const std::string nm = line.substr(s1 + 1, s2 == std::string::npos
+                                                       ? std::string::npos : s2 - s1 - 1);
+                    const std::string desc = s2 == std::string::npos ? "" : line.substr(s2 + 1);
+                    gates.push_back({nm, desc});
+                    gate_frequent.push_back(false);
+                }
+            }
+            out += line + "\n"; continue;
+        }
 
         /* 曖昧な行: そのまま gate に寄せる。先頭語 = 名前、残り = 説明。
            行中に前提を示す語があれば、その後ろの 1 語を前提にする。 */
@@ -3584,6 +3565,24 @@ static std::string nx_circuit_grammar(const std::string &spec,
                 break;
             }
         }
+        /* 前提の語が行内に無いときの補完:
+             (a) 既出 gate の名前・説明と語が 2 つ以上重なれば、その gate を前提にする
+             (b) それも無く、先頭語がよく出る (出現数 2 以上) なら、直前のよく出る語の gate と繋ぐ */
+        if (req.empty()) {
+            for (size_t g = gates.size(); g-- > 0 && req.empty();)
+                if (nx_token_overlap(rest, gates[g].first + " " + gates[g].second) >= 2)
+                    req = gates[g].first;
+        }
+        const auto fit = freq.find(head);
+        const bool frequent = fit != freq.end() && fit->second >= 2;
+        if (req.empty() && frequent) {
+            for (size_t g = gates.size(); g-- > 0;)
+                if (gate_frequent[g]) { req = gates[g].first; break; }
+        }
+        if (req == head) req.clear();   /* 自己ループは作らない */
+        gates.push_back({head, rest});
+        gate_frequent.push_back(frequent);
+
         nx_grammar_learn(head);
         learned.push_back(head);
         out += "step " + head + " " + rest;
@@ -3673,7 +3672,9 @@ extern "C" int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out) {
 
     /* 日本語の文章 → spec (neodax が spec を作る) → 文法の学習と寄せ */
     std::vector<std::string> learned;
-    const std::string spec = nx_circuit_grammar(nx_jp_to_spec(spec_raw), learned);
+    /* 書き方 (x : 型 = 関数(入力)) を spec 行に直してから読む。読む側は変えない */
+    const std::string spec = nx_circuit_grammar(
+        nx_jp_to_spec(nx_presenter::present_spec(spec_raw)), learned);
     if (!learned.empty()) {
         std::string heads;
         for (size_t i = 0; i < learned.size() && i < 5; ++i)

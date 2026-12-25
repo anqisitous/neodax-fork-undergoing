@@ -17,6 +17,9 @@
 #include "logfmt.hpp"
 #include "hexio.hpp"
 #include "chain.hpp"
+#include "chain_layers.hpp"
+#include "kotoba_ring.hpp"
+#include "mixed_reading.hpp"
 
 
 
@@ -28,6 +31,9 @@ using std::string;
 // 戻り値: 1 = 組めた (本文の学習を飛ばしてよい), 0 = 表がない (従来の道)
 static bool junk_word(const string& w){
     if(w.empty()) return true;
+    /* 1 字の断片は語ではない: ASCII は 2 字未満、日本語は 1 字 (3 バイト) */
+    if((unsigned char)w[0]<0x80) { if(w.size()<2) return true; }
+    else if(w.size()<=3) return true;
     if(w.size()>=3 && (unsigned char)w[0]==0xE3){ // ひらがな 1 字 (る/れ/ん/ら…)
         static const char* kana[]={"る","れ","ん","ら","り","の","は","が","を","に","と","で","た","な","い",0};
         for(int i=0;kana[i];i++) if(w==kana[i]) return true;
@@ -50,6 +56,7 @@ static int quick_essay(void){
     // つながりを全部読む (語 → 次の語)。品詞が付いていない語は橋として通す
     // (テキトー読み込ませ — 表にない語で止めて文を 1 つも組まないより速い)
     std::map<string,std::vector<string>> next;
+    std::vector<std::pair<string,string>> pairs;   /* フィルタ済みの対 (ring の入力) */
     int npairs=0;
     char line[8192];
     while(fgets(line,sizeof(line),kf)){
@@ -74,7 +81,7 @@ static int quick_essay(void){
             return true;
         };
         if(numeric(a)||numeric(b)) continue;
-        next[a].push_back(b); npairs++;
+        next[a].push_back(b); pairs.push_back({a,b}); npairs++;
     }
     fclose(kf);
     if(npairs==0) return 0;
@@ -91,10 +98,26 @@ static int quick_essay(void){
         for(const auto& c:it->second) if(!junk_word(c)&&c!=w) return c;
         return string("");
     };
+    // ring (annulus): つながりを辿って行き来できる語の塊。大きい塊の語を先に書く
+    // (塊の中の語は同じ話題なので、続けて文にすると読みやすい)
+    const kotoba_ring::Rings rings=kotoba_ring::compute(pairs);
+    std::vector<string> heads;
+    for(const auto& kv:next) heads.push_back(kv.first);
+    std::stable_sort(heads.begin(),heads.end(),[&](const string& x,const string& y){
+        const int rx=rings.ring_of.count(x)?rings.ring_of.at(x):-1;
+        const int ry=rings.ring_of.count(y)?rings.ring_of.at(y):-1;
+        const int sx=rings.size_of.count(rx)?rings.size_of.at(rx):0;
+        const int sy=rings.size_of.count(ry)?rings.size_of.at(ry):0;
+        if(sx!=sy) return sx>sy;          /* 大きい ring が先 */
+        return rx<ry;                     /* 同じ大きさなら ring の番号順 */
+    });
+    std::fprintf(stderr,"[リング] 語 %zu 個を %d 個の ring に分けた (最大 %d 語)\n",
+        rings.ring_of.size(),rings.count,
+        rings.size_of.empty()?0:std::max_element(rings.size_of.begin(),rings.size_of.end(),
+            [](const std::pair<const int,int>& a,const std::pair<const int,int>& b){return a.second<b.second;})->second);
     FILE* f=fopen("quick_essay.txt","wb");
     int made=0;
-    for(const auto& kv:next){
-        string head=kv.first;
+    for(const string& head:heads){
         if(junk_word(head)) continue;
         string sent=head;
         string w=head;
@@ -164,22 +187,6 @@ static void emit_an(const string& reqfile){
 // 読みの順: (1) 文タグ: 否定 (not) の鎖は読まない (対偶の深読みは次の巡)
 //           (2) 鎖: 検索語の鎖と重ならない文 (重なり 2 未満) は読まない
 // 1 行も残らなかった文脈は全部読む (鎖がない古いデータにも効くように)
-static string filter_ctx_by_chain(const string& term,const string& ctx){
-    const string tc=chain_of(term);
-    if(tc.empty()) return ctx;
-    string out; size_t p=0; int kept=0;
-    while(p<ctx.size()){
-        size_t e=ctx.find('\n',p); if(e==string::npos) e=ctx.size();
-        string l=ctx.substr(p,e-p); p=e+1;
-        if(l.empty()) continue;
-        const string c=chain_of(l);
-        if(c.empty()) continue;
-        if(c.find("not")!=string::npos) continue;      // 層 1: 文タグ=否定
-        if(chain_overlap(tc,c)<2) continue;            // 層 2: 鎖の重なり
-        out+=l+"\n"; kept++;
-    }
-    return kept>0 ? out : ctx;
-}
 using std::vector;
 
 static int u8len(unsigned char c){ return c<0x80?1:(c<0xE0?2:(c<0xF0?3:4)); }
@@ -1175,6 +1182,33 @@ int main(int argc,char**argv){
         translate_flow(argv[2],maxlines);   // 2 つめ: 制御文の翻訳と解説
         return rc;
     }
+    // 読みを分ける:
+    //   --skim : 飛ばし読み。つながり (回路で結ばれた語) だけを拾って文を組む。取得しない。
+    //   --read : 普通読み。文脈を全部読む。飛ばし読みを通さない。
+    //   無指定 : 従来どおり (つながりがあれば飛ばし読み、無ければ普通読み)。
+    const bool want_skim = argc>1 && std::strcmp(argv[1],"--skim")==0;
+    const bool want_read = argc>1 && std::strcmp(argv[1],"--read")==0;
+    if(want_skim) return quick_essay()?0:1;
+    // --mixed : 切れ目で区切り、言語ごとに普通読み (日本語) / 飛ばし読み (それ以外) に分ける
+    if(argc>1 && std::strcmp(argv[1],"--mixed")==0){
+        std::ifstream bf("corpus_cpp.txt",std::ios::binary);
+        if(!bf){ std::fprintf(stderr,"corpus_cpp.txt がない\n"); return 1; }
+        const string body((std::istreambuf_iterator<char>(bf)),std::istreambuf_iterator<char>());
+        const mixed_reading::Result r=mixed_reading::read_mixed(body);
+        auto dump=[](const char* path,const std::vector<string>& lines){
+            FILE* f=fopen(path,"wb"); if(!f) return;
+            for(string l:lines){                       /* 区間末尾の改行は 1 つにまとめる */
+                while(!l.empty()&&(l.back()=='\n'||l.back()=='\r')) l.pop_back();
+                std::fprintf(f,"%s\n",l.c_str());
+            }
+            fclose(f);
+        };
+        dump("mixed_read.txt",r.read_lines);
+        dump("mixed_skim.txt",r.skim_lines);
+        std::fprintf(stderr,"[切れ目] 普通読み %zu 区間 / 飛ばし読み %zu 区間 / 言語の切り替え %d 回\n",
+            r.read_lines.size(),r.skim_lines.size(),r.switches);
+        return 0;
+    }
     // 所要の計測 (遅いのが一番の問題なので、段ごとに出す)
     auto t0=std::chrono::steady_clock::now();
     // ---- fetch (then/now: キャッシュがあれば再取得しない) ----
@@ -1195,7 +1229,7 @@ int main(int argc,char**argv){
         if(cf){ char b[1<<16]; size_t n; while((n=fread(b,1,sizeof(b),cf))>0) body.append(b,n); fclose(cf); } }
 
     // 速い道: つながりの表があれば本文の学習を飛ばす (テキトー読み込ませ)
-    if(quick_essay()) return 0;
+    if(!want_read && quick_essay()) return 0;
 
     // ---- 文脈 (webfetch.cpp が書いた context.tsv) をデータとして読む ----
     // 1 行 4 列: 語 \t 出典URL \t 文脈 (改行は "\n" の 2 文字) \t 選択理由。
@@ -1217,7 +1251,7 @@ int main(int argc,char**argv){
                 for(size_t p=0;(p=ctx.find("\\n",p))!=string::npos;)
                     ctx.replace(p,2,"\n");
                 // タグ→鎖の 2 段で読む前に絞る (全文を理解して待たない)
-                ctx=filter_ctx_by_chain(term,ctx);
+                ctx=chain_layers::filter_by_layers(term,ctx);
                 contexts.push_back({term,ctx});
             }
             fclose(xf);

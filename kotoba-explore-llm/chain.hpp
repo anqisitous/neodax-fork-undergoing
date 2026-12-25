@@ -69,8 +69,10 @@ inline std::string chain_of(const std::string& sentence){
     std::vector<std::string> out;
     std::string word;   // ASCII 語 (小文字化)
     std::vector<std::string> mb;   // マルチバイトの 2 字組 (準備) → まとめて選ぶ
+    // 1 字の ASCII (a, b, c…) は断片なので語にしない (2 字以上だけ鎖に入れる)
     auto flush_word=[&]{
-        if(!word.empty()){ out.push_back(word); word.clear(); }
+        if(word.size()>=2) out.push_back(word);
+        word.clear();
     };
     // マルチバイトの連なりを語の単位で切って鎖に入れる:
     //   ひらがな = 区切り (機能語なので捨てる)
@@ -118,6 +120,7 @@ inline std::string chain_of(const std::string& sentence){
             }
             if(w.empty()){ i+=(std::size_t)len; continue; }   /* 記号は 1 字進める (無限ループ防止) */
             i=end;
+            if(w.size()<=3) continue;   /* 日本語 1 字 (3 バイト) は断片なので鎖に入れない */
             if(chain_generic().count(w)||chain_stopwords().count(w)) continue;
             bool neg=false;
             for(size_t np:negpos)

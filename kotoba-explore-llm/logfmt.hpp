@@ -9,6 +9,7 @@
 // 出せない。整形器は増やさない — 文の形を変えるときはこの 1 ファイルだけ触る。
 #ifndef KOTOBA_LOGFMT_HPP
 #define KOTOBA_LOGFMT_HPP
+#include <mutex>
 #include <cstdio>
 #include <ctime>
 #include <string>
@@ -27,8 +28,10 @@ inline std::string jp_uchiwake(long whole,long part,const char* unit){
 //   sentence = 完全な文 (末尾の「。」は機械的に付ける)
 inline void log_fact(const std::string& src,const std::string& topic,
                      std::string sentence){
+    static std::mutex log_mu;                   // 並列の語から同時に書かれる
     if(sentence.empty()) return;
     if(sentence.rfind("。")==std::string::npos) sentence+="。";
+    std::lock_guard<std::mutex> lk(log_mu);
     FILE* f=fopen("log.tsv","ab");
     if(!f) return;
     std::fprintf(f,"%ld\t%s\t%s\t%s\n",(long)time(nullptr),
