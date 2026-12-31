@@ -1,0 +1,43 @@
+KIND start
+UTC_MS 1798743216233
+ELAPSED_MS 9
+MODE run
+PID 63586
+INTERVAL_SECONDS 1
+###
+KIND sample
+UTC_MS 1798743216283
+ELAPSED_MS 59
+ASSESSMENT sleeping
+STDOUT_BYTES 7
+STDERR_BYTES 0
+NO_OUTPUT_CHANGE_SAMPLES 0
+PROCESS 63586 00:00 S+     0.0  0.0 sh -c for i in 1 2 3; do echo step-$i; sleep 0.7; done
+NOTE sleeping-with-no-output can be a normal wait; inspect the process output and open resources before calling it stuck
+###
+KIND sample
+UTC_MS 1798743217352
+ELAPSED_MS 1128
+ASSESSMENT sleeping
+STDOUT_BYTES 14
+STDERR_BYTES 0
+NO_OUTPUT_CHANGE_SAMPLES 0
+PROCESS 63586 00:01 S+     0.1  0.0 sh -c for i in 1 2 3; do echo step-$i; sleep 0.7; done
+NOTE sleeping-with-no-output can be a normal wait; inspect the process output and open resources before calling it stuck
+###
+KIND process_exit
+UTC_MS 1798743218407
+ELAPSED_MS 2182
+PID 63586
+SAMPLES 2
+###
+KIND command_exit
+UTC_MS 1798743218454
+ELAPSED_MS 2230
+PID 63586
+EXIT_CODE 0
+ELAPSED_TOTAL_MS 2219
+STDOUT_FILE analysis/project/observe/long.rest.stdout.rest
+STDERR_FILE analysis/project/observe/long.rest.stderr.rest
+IDX_FILE analysis/project/observe/long.rest.idx.tsv
+###

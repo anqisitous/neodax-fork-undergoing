@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -398,6 +399,7 @@ std::string sketch(const char *nm) {
 struct Metric {
     int rc = -1;
     int miss = 0, finding = 0, made = 0, want = 0;
+    long long ms = 0;   /* 実際実行時間。走らせた実測だけで、見積りや推定は混ぜない */
 };
 
 /* 判定は「見るだけ」。--out があっても書かない (写しを作って渡す)。 */
@@ -411,6 +413,8 @@ Metric measure(const nx_vibe_t *v, const std::string &spec, const char *workflow
     std::FILE *tmp = std::tmpfile();
     if (!tmp) return r;
     const char *impl = impl_of(workflow);
+    /* 実際実行時間: 走らせた壁時計だけを数える (steady で、出力解析の外側で) */
+    const auto t0 = std::chrono::steady_clock::now();
     if (std::strcmp(impl, "nx_vibe_code_the2") == 0)
         r.rc = nx_vibe_code_the2(&m, tmp);
     else if (std::strcmp(impl, "nx_vibe_code_circuit") == 0)
@@ -419,6 +423,8 @@ Metric measure(const nx_vibe_t *v, const std::string &spec, const char *workflow
         r.rc = nx_vibe_code_amb(&m, tmp);
     else
         r.rc = nx_vibe_code(&m, tmp);
+    r.ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::steady_clock::now() - t0).count();
     std::rewind(tmp);
     char buf[4096];
     while (std::fgets(buf, sizeof buf, tmp)) {
@@ -527,7 +533,10 @@ int nx_vibe_wf_draft(const nx_vibe_t *v, const char *name, const char *path, FIL
 }
 
 /* 案を既存のワークフローに統合してよいか判定する。
-   見るのは 3 つ: 読めるか / 問題が増えないか / 届く範囲が広がるか。 */
+   見るのは 4 つ: 読めるか / 問題が増えないか / 届く範囲が広がるか /
+   実際実行時間 (壁時計の実測。速い方を 2 回走わせて選ぶ)。
+   高速走査の実装局面は、この実測時間が選ぶ。推定や見積りは混ぜない。
+   取り込んでよいときだけ 0 を返す。 */
 int nx_vibe_wf_judge(const nx_vibe_t *v, const char *name, const char *path, FILE *out) {
     if (!v || !path || !*path) return -1;
     FILE *o = out ? out : stdout;
@@ -618,23 +627,34 @@ int nx_vibe_wf_judge(const nx_vibe_t *v, const char *name, const char *path, FIL
     }
 
     const std::string spec = v->spec ? v->spec : "";
-    const Metric base = measure(v, spec, nm);
-    const Metric mrg = measure(v, spec + "\n" + read_body(idea), nm);
+    Metric base = measure(v, spec, nm);
+    Metric mrg  = measure(v, spec + "\n" + read_body(idea), nm);
+    /* 実際実行時間は 2 回走らせて速い方を採用する。1 回だけだと
+       他処理の揺れを「実測」と書いてしまう。段の数などの計数は
+       同じ入力なら同じなので初回の実を検査に使う。 */
+    const Metric base2 = measure(v, spec, nm);
+    const Metric mrg2  = measure(v, spec + "\n" + read_body(idea), nm);
+    if (base2.ms >= 0 && base2.ms < base.ms) base.ms = base2.ms;
+    if (mrg2.ms  >= 0 && mrg2.ms  < mrg.ms)  mrg.ms  = mrg2.ms;
 
     const bool readable = mrg.rc >= 0;
     const bool no_worse = mrg.finding <= base.finding && mrg.miss <= base.miss;
     const bool wider = mrg.made > base.made || mrg.miss < base.miss;
+    /* 高速走査の局面: 実際実行時間で決める。案が元以下の壁時計で走ったか。 */
+    const bool faster = mrg.ms <= base.ms;
 
     std::fprintf(o, "JUDGE\t%s\t%s\n", name && *name ? name : "the1", path);
     std::fprintf(o, "JUDGE\t読める\t%d\n", readable ? 1 : 0);
-    std::fprintf(o, "JUDGE\t元\tmade=%d want=%d miss=%d finding=%d\n",
-                 base.made, base.want, base.miss, base.finding);
-    std::fprintf(o, "JUDGE\t案\tmade=%d want=%d miss=%d finding=%d\n",
-                 mrg.made, mrg.want, mrg.miss, mrg.finding);
+    std::fprintf(o, "JUDGE\t元\tmade=%d want=%d miss=%d finding=%d\t%dms\n",
+                 base.made, base.want, base.miss, base.finding, (int)base.ms);
+    std::fprintf(o, "JUDGE\t案\tmade=%d want=%d miss=%d finding=%d\t%dms\n",
+                 mrg.made, mrg.want, mrg.miss, mrg.finding, (int)mrg.ms);
     std::fprintf(o, "JUDGE\t悪くならない\t%d\n", no_worse ? 1 : 0);
     std::fprintf(o, "JUDGE\t届く範囲が広がる\t%d\n", wider ? 1 : 0);
+    std::fprintf(o, "JUDGE\t実際時間で速い\t%d\tbase=%lldms\tidea=%lldms\n",
+                 faster ? 1 : 0, base.ms, mrg.ms);
 
-    const bool ok = readable && no_worse && wider;
+    const bool ok = readable && no_worse && (wider || faster);
     std::fprintf(o, "JUDGE\t%s\n", ok ? "取り込める" : "取り込まない");
     return ok ? 0 : 1;
 }

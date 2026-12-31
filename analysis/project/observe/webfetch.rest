@@ -1,0 +1,23 @@
+KIND start
+UTC_MS 1798743210829
+ELAPSED_MS 9
+MODE run
+PID 63532
+INTERVAL_SECONDS 1
+###
+KIND process_exit
+UTC_MS 1798743210866
+ELAPSED_MS 46
+PID 63532
+SAMPLES 0
+###
+KIND command_exit
+UTC_MS 1798743210908
+ELAPSED_MS 88
+PID 63532
+EXIT_CODE 1
+ELAPSED_TOTAL_MS 78
+STDOUT_FILE analysis/project/observe/webfetch.rest.stdout.rest
+STDERR_FILE analysis/project/observe/webfetch.rest.stderr.rest
+IDX_FILE analysis/project/observe/webfetch.rest.idx.tsv
+###
