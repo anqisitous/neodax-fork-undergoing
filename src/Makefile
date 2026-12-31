@@ -96,6 +96,7 @@ CAT_CORE = \
 CAT_ATTACH = $(if $(wildcard integration/attach/*.c),$(patsubst %.c,$(LIB_DIR)/attach_%.o,$(notdir $(wildcard integration/attach/*.c))))
 CAT_SPEC = $(patsubst %.c,$(LIB_DIR)/spec_%.o,$(notdir $(wildcard integration/spec/*.c)))
 CAT_PLAN = $(patsubst %.cpp,$(LIB_DIR)/plan_%.o,$(notdir $(wildcard integration/plan/*.cpp)))
+CAT_PLAN += $(LIB_DIR)/plan_the2_presenter.o
 CAT_TRACK = $(LIB_DIR)/track_advise.o $(LIB_DIR)/track_search.o
 
 # OS 固有の操作 (mac / win) は os/ 配下に分かれている。
@@ -210,6 +211,8 @@ $(LIB_DIR)/spec_%.o: integration/spec/%.c | $(LIB_DIR)
 	$(CC) $(CFLAGS) $(CAT_INCLUDES) -c $< -o $@
 $(LIB_DIR)/plan_%.o: integration/plan/%.cpp | $(LIB_DIR)
 	$(CXX) $(CAT_CXXFLAGS) $(CAT_INCLUDES) -c $< -o $@
+$(LIB_DIR)/plan_the2_presenter.o: ../the2/presenter.cpp ../the2/presenter.hpp | $(LIB_DIR)
+	$(CXX) $(CAT_CXXFLAGS) $(CAT_INCLUDES) -c ../the2/presenter.cpp -o $@
 $(LIB_DIR)/track_advise.o: integration/track/advise.cpp | $(LIB_DIR)
 	$(CXX) $(CAT_CXXFLAGS) $(CAT_INCLUDES) -c $< -o $@
 $(LIB_DIR)/track_search.o: integration/track/search.cpp | $(LIB_DIR)

@@ -1,0 +1,56 @@
+# Presenter / existing workflow integration. Explicit file-level IN and OUT only.
+# Current built-in dispatch remains on its existing function path.
+
+IN workflow_name
+IN source_file
+IN requested_spec
+IN implementation_result
+OUT screen_data
+OUT pruning_candidates
+
+###
+IN workflow_name
+OUT impl_of
+OUT implementation_result
+link workflow_name -> impl_of
+link impl_of -> implementation_result
+
+###
+IN implementation_result
+OUT semantic_model
+link implementation_result -> semantic_model
+
+###
+IN semantic_model
+OUT screen_data
+link semantic_model -> the2.presenter
+link the2.presenter -> screen_data
+
+###
+IN original_spec
+IN proposed_spec
+IN workflow_name
+OUT pruning_candidates
+link workflow_name -> impl_of
+link original_spec -> measure
+link proposed_spec -> measure
+link impl_of -> measure
+link measure -> nx_vibe_wf_judge
+link nx_vibe_wf_judge -> pruning_candidates
+
+###
+IN screen_data
+IN html_view_observations
+OUT viewer_review_candidates
+link screen_data -> HTML_Viewer
+link HTML_Viewer -> html_view_observations
+link html_view_observations -> viewer_review_candidates
+
+###
+IN viewer_review_candidates
+OUT pruning_candidates
+link viewer_review_candidates -> nx_vibe_wf_judge
+
+# HTML_Viewer feedback is a proposed consumer contract: no connected HTML Viewer
+# evaluation writer exists in the current call graph. Judge emits PRUNE_CANDIDATE
+# / KEEP_CANDIDATE from workflow measurements today; no files are deleted.

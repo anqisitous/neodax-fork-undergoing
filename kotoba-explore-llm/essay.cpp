@@ -16,6 +16,7 @@
 #include <vector>
 #include "logfmt.hpp"
 #include "hexio.hpp"
+#include "query_rest.hpp"
 #include "chain.hpp"
 #include "chain_layers.hpp"
 #include "kotoba_ring.hpp"
@@ -694,7 +695,7 @@ static string jp_expr(const string& s,int depth){
     return jp_name(t);
 }
 
-// わからない文を terms.tsv の語で引いて queries.tsv (hex 1 列) に繋ぐ。
+// わからない文を terms.tsv の語で引いて queries.rest に繋ぐ。
 // 次の webfetch の巡が reference_sites.tsv (cpprefjp など) で文法を取り、
 // context.hex に落とす。既にある語は繋がない (同じ巡で 2 度調べさせない)。
 static void jp_ask_lookup(const string& line,const char* why){
@@ -713,18 +714,12 @@ static void jp_ask_lookup(const string& line,const char* why){
         size_t e=line.find(' ',s==string::npos?0:s);
         term=(s==string::npos)?line.substr(0,8):line.substr(s,(e==string::npos?line.size():e)-s);
     }
-    string hex; for(unsigned char c:term) hex+="0123456789ABCDEF"[c>>4&15], hex+="0123456789ABCDEF"[c&15];
     // 既にある語は繋がない
-    {   FILE* qf=fopen("queries.tsv","rb");
-        if(qf){ char qb[1<<10]; bool have=false;
-            while(std::fgets(qb,sizeof(qb),qf)){
-                string q=qb; while(!q.empty()&&(q.back()=='\n'||q.back()=='\r')) q.pop_back();
-                if(q==hex){ have=true; break; } }
-            fclose(qf); if(have) return; } }
-    FILE* qf=fopen("queries.tsv","ab");
-    if(qf){ std::fprintf(qf,"%s\n",hex.c_str()); fclose(qf);
-        log_fact("essay","文法を調べる",string(why)+" の不通から語 "+term+" を queries.tsv に繋いだ (次の webfetch が cpprefjp で引く)");
-        std::fprintf(stderr,"[調べる] %s を queries.tsv に繋いだ (%s)\n",term.c_str(),why); }
+    for(const QueryRest& q:query_rest_read()) if(q.term==term) return;
+    if(query_rest_append({term,""})){
+        log_fact("essay","文法を調べる",string(why)+" の不通から語 "+term+" を queries.rest に繋いだ (次の webfetch が検索する)");
+        std::fprintf(stderr,"[調べる] %s を queries.rest に繋いだ (%s)\n",term.c_str(),why);
+    }
 }
 
 static int to_cpp_flow(const char* path){
@@ -2047,29 +2042,21 @@ int main(int argc,char**argv){
         std::set<string> known=ctx_terms;
         for(const auto& kv:term_expl) known.insert(kv.first);
         std::set<string> queued;
-        { std::ifstream qin("queries.tsv"); string q;
-          while(std::getline(qin,q)) if(!q.empty()) queued.insert(q); }
+        for(const QueryRest& q:query_rest_read()) queued.insert(q.term);
         int nq=0;
-        FILE* qf=fopen("queries.tsv","ab");
-        if(qf){
-            for(const auto& sp:seeds){
-                if(nq>=3) break;
-                const string& t=sp.second;
-                if(t.size()<4||t.size()>40) continue;      // 語として短すぎ/長すぎ
-                if(known.count(t)) continue;
-                bool ascii_only=true;
-                for(unsigned char ch:t)
-                    if(ch>=0x80){ ascii_only=false; break; }
-                if(ascii_only) continue;                   // 日本語の語だけ
-                const string encoded=hex_encode(t);
-                if(!queued.insert(encoded).second) continue;
-                std::fprintf(qf,"%s\n",encoded.c_str());
-                known.insert(t);
-                nq++;
-            }
-            fclose(qf);
-            std::fprintf(stderr,"[次語] %d 件を queries.tsv に自分で指定した\n",nq);
+        for(const auto& sp:seeds){
+            if(nq>=3) break;
+            const string& t=sp.second;
+            if(t.size()<4||t.size()>40) continue;      // 語として短すぎ/長すぎ
+            if(known.count(t)) continue;
+            bool ascii_only=true;
+            for(unsigned char ch:t)
+                if(ch>=0x80){ ascii_only=false; break; }
+            if(ascii_only) continue;                   // 日本語の語だけ
+            if(!queued.insert(t).second) continue;
+            if(query_rest_append({t,""})){ known.insert(t); nq++; }
         }
+        std::fprintf(stderr,"[次語] %d 件を queries.rest に自分で指定した\n",nq);
     }
     emit_an("requirements.txt");
     return 0;

@@ -1308,7 +1308,8 @@ static bool vibe_solve(const std::map<std::string, std::string> &state,
 
 /* the1: いまのワークフロー。best() の総当たり → 届かなければ vibe_solve()。
    ここは中身を変えない。切り替えは、この関数の外で行う。 */
-extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
+static int nx_vibe_code_impl(const nx_vibe_t *v, FILE *out,
+                             the2_presenter::Screen *screen_out) {
     if (!v || !out) return -1;
     std::string spec = v->spec ? v->spec : "";
     std::string ns = (v->ns && *v->ns) ? v->ns : "nx_vibe";
@@ -1451,6 +1452,19 @@ extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
     for (size_t i = 0; v->writable && i < v->n_writable; i++) {
         std::string w = v->writable[i] ? v->writable[i] : "";
         if (!w.empty()) writable.insert(w);
+    }
+    if (screen_out) {
+        the2_presenter::Model model;
+        model.title = "the1 解析";
+        model.selected_strategy = "the1";
+        for (const NxVibePlan::Op &op : ops) {
+            the2_presenter::Node item;
+            item.id = op.name;
+            item.label = op.name;
+            item.area = the2_presenter::Area::model;
+            model.nodes.push_back(item);
+        }
+        *screen_out = the2_presenter::present(model);
     }
     /* 状態が引数で渡されていないなら、フロー/手順の前提から読み取る。
        手順が一度も作らないキーは「初めから goal と同じ」とみなす
@@ -1754,6 +1768,16 @@ extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
     return 0;
 }
 
+extern "C" int nx_vibe_code(const nx_vibe_t *v, FILE *out) {
+    return nx_vibe_code_impl(v, out, NULL);
+}
+
+extern "C" int nx_vibe_code_present(const nx_vibe_t *v, FILE *out,
+                                     the2_presenter::Screen *screen) {
+    if (!screen) return -1;
+    return nx_vibe_code_impl(v, out, screen);
+}
+
 /* the2: 新しいワークフロー。the1 と同じ段 (step / goal / state / remind) を
    受け取るが、次の 3 点で選び方が違う。the1 は書き換えない。
 
@@ -1914,7 +1938,8 @@ static int topo(const std::vector<Node> &nodes, std::vector<int> &order) {
 
 } // namespace nx_the2_wf
 
-extern "C" int nx_vibe_code_the2(const nx_vibe_t *v, FILE *out) {
+static int nx_vibe_code_the2_impl(const nx_vibe_t *v, FILE *out,
+                                  the2_presenter::Screen *screen_out) {
     if (!v || !out) return -1;
     const std::string spec_raw = v->spec ? v->spec : "";
     const std::string ns = (v->ns && *v->ns) ? v->ns : "nx_vibe";
@@ -1965,6 +1990,25 @@ extern "C" int nx_vibe_code_the2(const nx_vibe_t *v, FILE *out) {
         want = goals[0].second;
     } else if (!nodes.empty()) {
         want = nodes[0].makes;
+    }
+
+    if (screen_out) {
+        the2_presenter::Model model;
+        model.title = "the2 解析";
+        model.selected_strategy = "the2";
+        for (const nx_the2_wf::Node &n : nodes) {
+            the2_presenter::Node item;
+            item.id = n.name;
+            item.label = n.desc.empty() ? n.name : n.desc;
+            item.area = the2_presenter::Area::model;
+            model.nodes.push_back(item);
+            for (const std::string &required : n.requires)
+                model.edges.push_back({required, "requires", n.name});
+        }
+        model.findings = notes;
+        if (nx_the2_wf::topo(nodes, order) != 0)
+            model.findings.push_back("前提が循環している (満たせる順にできない)");
+        *screen_out = the2_presenter::present(model);
     }
 
     std::fprintf(out, "WF\tthe2\n");
@@ -2069,6 +2113,16 @@ extern "C" int nx_vibe_code_the2(const nx_vibe_t *v, FILE *out) {
         std::fprintf(out, "VIBE\t%s\n", v->out);
     }
     return 0;
+}
+
+extern "C" int nx_vibe_code_the2(const nx_vibe_t *v, FILE *out) {
+    return nx_vibe_code_the2_impl(v, out, NULL);
+}
+
+extern "C" int nx_vibe_code_the2_present(const nx_vibe_t *v, FILE *out,
+                                          the2_presenter::Screen *screen) {
+    if (!screen) return -1;
+    return nx_vibe_code_the2_impl(v, out, screen);
 }
 
 /* 拡張子から種類を返す。html/pdf/音声/楽譜の 4 つだけここで増やす。 */
@@ -3027,7 +3081,6 @@ extern "C" int nx_tplcpp_svg(const nx_tpl_graph_t *g, const char *path, FILE *ou
                     "viewBox=\"0 0 %d %d\">\n", W, H, W, H);
     std::fprintf(f, "<rect width=\"100%%\" height=\"100%%\" fill=\"#0f1115\"/>\n");
 
-    int cx = W / 2, cy = H / 2;
     /* 配置: リストの順 (g->order) のまま、左上から右へ、行が尽きたら下へ。
        位置は順番だけで決め、段は位置に使わない。
        上下の関係は「投げ縄」(辺を結ぶ括り) で表す。 */
@@ -3665,7 +3718,8 @@ static std::set<std::string> nx_circuit_apply_edits(std::vector<nx_the2_wf::Node
     return skipped;
 }
 
-extern "C" int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out) {
+static int nx_vibe_code_circuit_impl(const nx_vibe_t *v, FILE *out,
+                                     the2_presenter::Screen *screen_out) {
     if (!v || !out) return -1;
     const std::string spec_raw = v->spec ? v->spec : "";
     const std::string ns = (v->ns && *v->ns) ? v->ns : "nx_vibe";
@@ -3696,6 +3750,25 @@ extern "C" int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out) {
     const int circ = nx_circuit_levels(nodes, level);
     if (circ != 0)
         std::fprintf(out, "FINDING\t前提が循環している (段が決まらない)\n");
+
+    if (screen_out) {
+        the2_presenter::Model model;
+        model.title = "circuit 解析";
+        model.selected_strategy = "circuit";
+        model.findings = notes;
+        if (circ != 0)
+            model.findings.push_back("前提が循環している (段が決まらない)");
+        for (const nx_the2_wf::Node &n : nodes) {
+            the2_presenter::Node item;
+            item.id = n.name;
+            item.label = n.desc.empty() ? n.name : n.desc;
+            item.area = the2_presenter::Area::model;
+            model.nodes.push_back(item);
+            for (const std::string &required : n.requires)
+                model.edges.push_back({required, "requires", n.name});
+        }
+        *screen_out = the2_presenter::present(model);
+    }
 
     /* 段ごとに gate を集める。段の幅 = 並列に走る数。 */
     std::map<int, std::vector<int>> waves;
@@ -3835,6 +3908,16 @@ extern "C" int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out) {
         std::fprintf(out, "OUT\t%s\n", v->out);
     }
     return 0;
+}
+
+extern "C" int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out) {
+    return nx_vibe_code_circuit_impl(v, out, NULL);
+}
+
+extern "C" int nx_vibe_code_circuit_present(const nx_vibe_t *v, FILE *out,
+                                             the2_presenter::Screen *screen) {
+    if (!screen) return -1;
+    return nx_vibe_code_circuit_impl(v, out, screen);
 }
 
 /* ===== amb: 曖昧さの回路 (1 変数に次元を複数設定し、話題ごとに逐次更新) =====
@@ -3998,7 +4081,7 @@ extern "C" int nx_vibe_code_amb(const nx_vibe_t *v, FILE *out) {
             for (unsigned char c : s) {
                 if (c == '"' || c == '\\') { o += '\\'; o += (char)c; }
                 else if (c == '\n') o += "\\n";
-                else if (c == '\t') o += "\\t";
+                else if (c == '\t') o += "\t";
                 else o += (char)c;
             }
             o += "\"";
@@ -4092,4 +4175,51 @@ extern "C" int nx_vibe_code_amb(const nx_vibe_t *v, FILE *out) {
         std::fprintf(out, "VIBE\t%s\n", v->out);
     }
     return 0;
+}
+
+/* amb 用の表示入口。既存関数の出力をそのまま返し、表示用 Model は
+   その出力行から組み立てる。既存の amb 実装経路には分岐を足さない。 */
+extern "C" int nx_vibe_code_amb_present(const nx_vibe_t *v, FILE *out,
+                                          the2_presenter::Screen *screen) {
+    if (!v || !out || !screen) return -1;
+    FILE *captured = std::tmpfile();
+    if (!captured) return -1;
+    const int rc = nx_vibe_code_amb(v, captured);
+    std::rewind(captured);
+
+    the2_presenter::Model model;
+    model.title = "amb 解析";
+    model.selected_strategy = "amb";
+    std::string current_var;
+    char line[8192];
+    while (std::fgets(line, sizeof(line), captured)) {
+        std::fputs(line, out);
+        std::string row(line);
+        while (!row.empty() && (row.back() == '\n' || row.back() == '\r')) row.pop_back();
+        if (row.rfind("VAR\t", 0) == 0) {
+            const std::size_t end = row.find('\t', 4);
+            current_var = row.substr(4, end == std::string::npos ? end : end - 4);
+            the2_presenter::Node node;
+            node.id = "var:" + current_var;
+            node.label = "変数 " + current_var;
+            node.area = the2_presenter::Area::model;
+            model.nodes.push_back(node);
+        } else if (row.rfind("\tSLOT\t", 0) == 0) {
+            const std::size_t end = row.find('\t', 6);
+            const std::string slot = row.substr(6, end == std::string::npos ? end : end - 6);
+            the2_presenter::Node node;
+            node.id = "slot:" + current_var + ":" + slot;
+            node.label = slot;
+            node.area = the2_presenter::Area::model;
+            model.nodes.push_back(node);
+            model.edges.push_back({"var:" + current_var, "contains", node.id});
+        } else if (row.rfind("FINDING\t", 0) == 0) {
+            model.findings.push_back(row.substr(8));
+        } else if (row.rfind("VERDICT\t", 0) == 0) {
+            model.findings.push_back(row);
+        }
+    }
+    std::fclose(captured);
+    *screen = the2_presenter::present(model);
+    return rc;
 }

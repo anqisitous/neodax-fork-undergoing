@@ -1,0 +1,11 @@
+# Template: webfetch writes one independent file per URL/title identity.
+# File name: page_records/page-<stable-url-title-hash>.rest
+# `webfetch --lookup <term>` searches URL and TITLE fields and returns both.
+
+SEARCH <query-that-caused-fetch>
+GET <page-url>
+###
+URL: <same-page-url>
+TITLE: <title-associated-with-that-url>
+BODY:
+<retrieved-page-body>

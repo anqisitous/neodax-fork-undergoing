@@ -4,7 +4,7 @@
 // log.tsv に 1 行 1 事実で書く: 時刻 \t 出元 \t 事象 \t 内容。
 // うまくいったことは書かれない。この分析エンジンはそのログを読み、
 //   1. 素の日本語の文で何が起きたかを stderr に出す
-//   2. 「情報が手に入らなかった語」を次の queries.tsv に繋ぐ
+//   2. 「情報が手に入らなかった語」を次の queries.rest に繋ぐ
 //      (別の検索源で再度試させる — 巡が進めば他の源で取れる)
 // をする。判定の実装はここ 1 か所。loop_plan.txt の 1 行 logscan で
 // 巡に入る。
@@ -17,11 +17,12 @@
 #include <string>
 #include <vector>
 #include "hexio.hpp"
+#include "query_rest.hpp"
 using namespace std;
 
 int main(){
     vector<string> kinds={"取得できず","実質不足","語が本文になし","文脈の採用を見送った"};
-    // 語ごとに最後の事象を覚える (queries.tsv に繋げる用)
+    // 語ごとに最後の事象を覚える (queries.rest に繋げる用)
     map<string,string> term_kind;
     int nlog=0;
     {   FILE* f=fopen("log.tsv","rb");
@@ -62,30 +63,23 @@ int main(){
     for(const auto& kv:by_kind)
         std::fprintf(stderr,"%s が %d 件あった。\n",kv.first.c_str(),kv.second);
 
-    // 繋ぐ: 手に入らなかった語を次の queries.tsv に**追記**する (最大 3 語)。
-    // 繋ぐべき語がないときは queries.tsv に**触らない** (essay が自分で
+    // 繋ぐ: 手に入らなかった語を次の queries.rest に**追記**する (最大 3 語)。
+    // 繋ぐべき語がないときは queries.rest に**触らない** (essay が自分で
     // 選んだ次の語を消さないため。空で上書きするのが前版の無駄だった)。
-    // 既に queries.tsv にある語は追記しない (同じ巡で同じ語を 2 度調べさせない)。
+    // 既に queries.rest にある語は追記しない (同じ巡で同じ語を 2 度調べさせない)。
     // 繋ぐ前に既存の語を読んでおく。
     std::set<std::string> queued;
-    {   FILE* q=fopen("queries.tsv","rb");
-        if(q){ char b[4096];
-            while(fgets(b,sizeof(b),q)){
-                std::string t(b);
-                while(!t.empty()&&(t.back()=='\n'||t.back()=='\r')) t.pop_back();
-                if(!t.empty()) queued.insert(hex_maybe(t));
-            }
-            fclose(q); } }
+    for(const QueryRest& q:query_rest_read()) queued.insert(q.term);
     int nq=0;
     for(const auto& kv:term_kind){
         if(nq>=3) break;
-        if(kv.second=="文脈の採用を見送った") continue;   // corpus との相性の問題は再取得しない
-        if(queued.count(kv.first)) continue;             // 既に繋いでいる語は増やさない
-        FILE* qf=fopen("queries.tsv","ab");
-        if(qf){ std::fprintf(qf,"%s\n",hex_encode(kv.first).c_str()); fclose(qf);
+        if(kv.second=="文脈の採用を見送った") continue;
+        if(queued.count(kv.first)) continue;
+        if(query_rest_append({kv.first,""})){
             queued.insert(kv.first);
-            std::fprintf(stderr,"%s をもう一度調べる語にした。\n",kv.first.c_str()); }
-        nq++;
+            std::fprintf(stderr,"%s をもう一度調べる語にした。\n",kv.first.c_str());
+            nq++;
+        }
     }
     if(nq==0) std::fprintf(stderr,"再調査する語はなかった。\n");
     return 0;

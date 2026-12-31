@@ -1,0 +1,69 @@
+# Responsibilities and current integration points.
+# In/out contract and HTML Viewer feedback limitation are recorded in presenter_inout.rest.
+node request                 [1]入力 要件と対象を受け取る
+node nx_vibe_wf_find         [2]選択 the1/the2/circuit/amb を dispatch
+node nx_presenter            [3]既存入力表記を step 形式へ正規化
+node model.graph             [4]意味 spec から state/goals/nodes/依存を読む
+node strategy.the1           [5]分析 nx_vibe_code
+node strategy.the2           [5]分析 nx_vibe_code_the2
+node strategy.circuit        [5]分析 gate 段を直列化し同段を並列化
+node strategy.amb            [5]分析 曖昧さの回路
+node nx_vibe_code_the2_present [5]接続 the2 Screen 付き入口
+node nx_vibe_code_circuit_present [5]接続 circuit Screen 付き入口
+node nx_vibe_code_present [5]接続 the1 Screen 付き入口
+node nx_vibe_code_amb_present [5]接続 amb Screen 付き入口
+node nx_presenter.present_spec [3]整形 既存 circuit の入力を step 行へ変換
+node nx_jp_to_spec [3]整形 日本語から spec へ変換
+node nx_circuit_grammar [3]整形 回路向け文法を寄せる
+node nx_the2_wf.read_spec [4]意味 spec から state/goals/nodes を読む
+node nx_the2_wf.topo [5]分析 the2 の依存順を計算
+node nx_circuit_apply_edits [5]分析 回路の編集を適用
+node nx_circuit_levels [5]分析 依存から gate 段を計算
+node the2.presenter          [7]投影 Model から Screen を組み立てる
+node model.presentation      [8]表示用 Screen データ
+node viewer.html             [候補]未接続 Screen を HTML に描く
+node viewer.svg              [9]表示 graph を SVG に描く
+node html_view_observations  [候補]未接続 HTML Viewer の表示評価
+node viewer_review_candidates [候補]未接続 表示上の削除候補
+node emit.cpp                [9]出力 選んだ方式の結果から C++ を出す
+node proposal.strategy.the2  [案]未接続 the2 Presenter への将来の接続候補
+
+link request calls nx_vibe_wf_find
+link nx_vibe_wf_find calls strategy.the1
+link nx_vibe_wf_find calls strategy.the2
+link nx_vibe_wf_find calls strategy.circuit
+link nx_vibe_wf_find calls strategy.amb
+link strategy.the1 reads model.graph
+link strategy.the2 reads model.graph
+link strategy.the2 calls nx_the2_wf.read_spec
+link strategy.the2 calls nx_the2_wf.topo
+link strategy.circuit calls nx_presenter
+link strategy.circuit calls nx_jp_to_spec
+link strategy.circuit calls nx_circuit_grammar
+link strategy.circuit reads model.graph
+link strategy.circuit calls nx_the2_wf.read_spec
+link strategy.circuit calls nx_circuit_apply_edits
+link strategy.circuit calls nx_circuit_levels
+link strategy.circuit writes emit.cpp
+link nx_vibe_code_the2_present calls strategy.the2
+link nx_vibe_code_circuit_present calls strategy.circuit
+link nx_vibe_code_present calls strategy.the1
+link nx_vibe_code_amb_present calls strategy.amb
+link nx_vibe_code_the2_present calls the2.presenter
+link nx_vibe_code_circuit_present calls the2.presenter
+link nx_vibe_code_present calls the2.presenter
+link nx_vibe_code_amb_present calls the2.presenter
+link strategy.amb reads model.graph
+link nx_vibe_wf_judge reads impl_of
+link nx_vibe_wf_judge calls measure
+link nx_vibe_wf_adopt calls nx_vibe_wf_judge
+link nx_vibe_wf_judge writes pruning.candidates
+link strategy.the1 never calls strategy.circuit
+link strategy.the2 never calls strategy.circuit
+link the2.presenter reads model.graph
+link emit.cpp reads model.graph
+link the2.presenter writes model.presentation
+candidate viewer.html reads model.presentation
+candidate viewer.html writes html_view_observations
+candidate html_view_observations writes viewer_review_candidates
+candidate viewer_review_candidates reads nx_vibe_wf_judge

@@ -271,6 +271,8 @@ struct ImplSrc { const char *name; const char *file; };
 const ImplSrc kImpl[] = {
     { "nx_vibe_code",      "src/integration/plan/nx_tplcpp.cpp" },
     { "nx_vibe_code_the2", "src/integration/plan/nx_tplcpp.cpp" },
+    { "nx_vibe_code_circuit", "src/integration/plan/nx_tplcpp.cpp" },
+    { "nx_vibe_code_amb", "src/integration/plan/nx_tplcpp.cpp" },
     { "nx_vibe_code_idea", "src/integration/plan/nx_vibe_wf.cpp" },
 };
 const int kImplCount = (int)(sizeof kImpl / sizeof kImpl[0]);
@@ -282,7 +284,11 @@ bool in_pool(const std::string &n) {
 }
 
 const char *impl_of(const char *nm) {
-    return std::strcmp(nm, "the2") == 0 ? "nx_vibe_code_the2" : "nx_vibe_code";
+    if (!nm || !*nm || std::strcmp(nm, "the1") == 0) return "nx_vibe_code";
+    if (std::strcmp(nm, "the2") == 0) return "nx_vibe_code_the2";
+    if (std::strcmp(nm, "circuit") == 0) return "nx_vibe_code_circuit";
+    if (std::strcmp(nm, "amb") == 0) return "nx_vibe_code_amb";
+    return "nx_vibe_code";
 }
 
 const char *impl_file(const std::string &n) {
@@ -315,7 +321,7 @@ std::vector<std::string> split_words(const std::string &s) {
 /* 案の地図。使う側ごとに、その場所へ書く形で出す (1 か所に寄せない)。
    そのあとに個別削ぎ落とし継承: 汎用は具体が使わない残り。
    案では # の中に入るので、判定にも統合にも影響しない。 */
-std::string sketch(const char *nm, int ver) {
+std::string sketch(const char *nm) {
     const std::string base = impl_of(nm);
 
     std::string o;
@@ -348,6 +354,8 @@ std::string sketch(const char *nm, int ver) {
     o += "# node nx_vibe_wf_draft      [7]案 資料を書く (ビルド外)\n";
     o += "# node nx_vibe_wf_judge      [8]判定 元と案を比べる (書かない)\n";
     o += "# node nx_vibe_wf_adopt      [9]取込 索引に足す\n";
+    o += "# node impl_of              workflow 名から実装を選ぶ\n";
+    o += "# node measure              同じ実装で元と案を比較する\n";
     o += "# node nx_vibe_wf_idea_steps [新規] 案の # 以外を段にする\n";
     o += "# node nx_ui_node_new        [禁止] 書くのはミニマル\n";
     o += "# link nx_vibe_code          writes nx_tplcpp_emit_cpp\n";
@@ -356,7 +364,10 @@ std::string sketch(const char *nm, int ver) {
     o += "# link nx_vibe_code_the2     writes nx_tplcpp_emit_cpp\n";
     o += "# link nx_vibe_code_idea     calls  nx_vibe_code\n";
     o += "# link nx_vibe_code_idea     calls  nx_vibe_code_the2\n";
-    o += "# link nx_vibe_wf_judge      calls  nx_vibe_code_the2\n";
+    o += "# link nx_vibe_code_idea     calls  nx_vibe_code_circuit\n";
+    o += "# link nx_vibe_code_idea     calls  nx_vibe_code_amb\n";
+    o += "# link nx_vibe_wf_judge      reads  impl_of\n";
+    o += "# link nx_vibe_wf_judge      calls  measure\n";
     o += "# link nx_vibe_wf_judge      never  nx_ui_node_new\n";
     o += "# link nx_vibe_wf_adopt      calls  nx_vibe_wf_judge\n";
     o += "# link nx_vibe_wf_adopt      never  nx_ui_node_new\n";
@@ -390,7 +401,7 @@ struct Metric {
 };
 
 /* 判定は「見るだけ」。--out があっても書かない (写しを作って渡す)。 */
-Metric measure(const nx_vibe_t *v, const std::string &spec) {
+Metric measure(const nx_vibe_t *v, const std::string &spec, const char *workflow) {
     Metric r;
     nx_vibe_t m = *v;
     m.spec = spec.c_str();
@@ -399,7 +410,15 @@ Metric measure(const nx_vibe_t *v, const std::string &spec) {
 
     std::FILE *tmp = std::tmpfile();
     if (!tmp) return r;
-    r.rc = nx_vibe_code_the2(&m, tmp);
+    const char *impl = impl_of(workflow);
+    if (std::strcmp(impl, "nx_vibe_code_the2") == 0)
+        r.rc = nx_vibe_code_the2(&m, tmp);
+    else if (std::strcmp(impl, "nx_vibe_code_circuit") == 0)
+        r.rc = nx_vibe_code_circuit(&m, tmp);
+    else if (std::strcmp(impl, "nx_vibe_code_amb") == 0)
+        r.rc = nx_vibe_code_amb(&m, tmp);
+    else
+        r.rc = nx_vibe_code(&m, tmp);
     std::rewind(tmp);
     char buf[4096];
     while (std::fgets(buf, sizeof buf, tmp)) {
@@ -411,6 +430,18 @@ Metric measure(const nx_vibe_t *v, const std::string &spec) {
                 r.made = a;
                 r.want = b;
             }
+        } else if (!std::strncmp(buf, "CIRCUIT\t", 8)) {
+            int depth = 0, width = 0, gates = 0;
+            if (std::sscanf(buf + 8, "depth=%d\twidth=%d\tgates=%d",
+                            &depth, &width, &gates) == 3)
+                r.made = gates;
+        } else if (!std::strncmp(buf, "\tSLOT\t", 6)) {
+            ++r.made;
+        } else if (!std::strncmp(buf, "TRY\t", 4)) {
+            if (std::strstr(buf, "\t届かない")) ++r.miss;
+            else if (std::strstr(buf, "\t手順=")) ++r.made;
+        } else if (!std::strncmp(buf, "VERDICT\tNG", 10)) {
+            ++r.miss;
         }
     }
     std::fclose(tmp);
@@ -476,7 +507,7 @@ int nx_vibe_wf_draft(const nx_vibe_t *v, const char *name, const char *path, FIL
     text += "# base: " + std::string(nm) + "\n";
     text += "# 元の要件の写し (参考。読むときは落ちる) と、\n";
     text += "# まだ作れない目的キーの段。取り込むかどうかは --judge が決める。\n\n";
-    text += sketch(nm, next_version(nm));
+    text += sketch(nm);
     text += "\n";
     text += comment_lines(b.keep);
     text += std::string("\n# 埋まっていない") + (b.want.empty() ? "前提の段" : "目的キー") +
@@ -571,6 +602,15 @@ int nx_vibe_wf_judge(const nx_vibe_t *v, const char *name, const char *path, FIL
 
     std::fprintf(o, "SHAVE\tshaved=%d\tscope=%d\tshared=%d\timpl=%s\n",
                  (int)shaved.size(), (int)scope.size(), shared, impl_of(nm));
+    for (int i = 0; i < kImplCount; i++) {
+        const std::string impl = kImpl[i].name;
+        if (known(shaved, impl))
+            std::fprintf(o, "OUT pruning.candidates\nACTION remove\nIMPLEMENTATION %s\nSOURCE %s\nBASE %s\n###\n",
+                         impl.c_str(), kImpl[i].file, nm);
+        else if (known(scope, impl))
+            std::fprintf(o, "OUT pruning.candidates\nACTION keep\nIMPLEMENTATION %s\nSOURCE %s\nBASE %s\n###\n",
+                         impl.c_str(), kImpl[i].file, nm);
+    }
     if (!shave_ok) {
         std::fprintf(o, "FINDING\t%s\n", why.c_str());
         std::fprintf(o, "JUDGE\t取り込まない\n");
@@ -578,8 +618,8 @@ int nx_vibe_wf_judge(const nx_vibe_t *v, const char *name, const char *path, FIL
     }
 
     const std::string spec = v->spec ? v->spec : "";
-    const Metric base = measure(v, spec);
-    const Metric mrg = measure(v, spec + "\n" + read_body(idea));
+    const Metric base = measure(v, spec, nm);
+    const Metric mrg = measure(v, spec + "\n" + read_body(idea), nm);
 
     const bool readable = mrg.rc >= 0;
     const bool no_worse = mrg.finding <= base.finding && mrg.miss <= base.miss;
@@ -654,6 +694,8 @@ int nx_vibe_code_idea(const nx_vibe_t *v, FILE *out) {
     m.wf_path = NULL;
 
     if (base == "the2") return nx_vibe_code_the2(&m, out);
+    if (base == "circuit") return nx_vibe_code_circuit(&m, out);
+    if (base == "amb") return nx_vibe_code_amb(&m, out);
     return nx_vibe_code(&m, out);
 }
 

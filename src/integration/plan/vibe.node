@@ -13,6 +13,24 @@ node nx_tplcpp_emit_cpp    [6]出す --out のときだけ C++
 node nx_vibe_wf_draft      [7]案 資料を書く (ビルド外)
 node nx_vibe_wf_judge      [8]判定 元と案を比べる (書かない)
 node nx_vibe_wf_adopt      [9]取込 索引に足す
+node impl_of                [対応]workflow 名から実装を選ぶ
+node measure                [比較]同じ実装で元と案を比較
+node pruning.candidates     [出力]削る候補と残す候補を実装名・出所つきで返す
+node nx_vibe_code_the2_present [追加]既存 the2 の意味 Model を Screen に投影
+node nx_vibe_code_circuit_present [追加]既存 circuit の意味 Model を Screen に投影
+node nx_vibe_code_present [追加]既存 the1 の意味 Model を Screen に投影
+node nx_vibe_code_amb_present [追加]既存 amb の出力から Screen を投影
+node the2.presenter         [表示]Model から表示用 Screen を作る (HTML は描かない)
+node nx_vibe_code_the2_impl [内部]既存 the2 解析
+node nx_vibe_code_circuit_impl [内部]既存 circuit 解析
+node nx_vibe_code_impl [内部]既存 the1 解析
+node nx_presenter.present_spec [整形]新記法を step 行へ正規化
+node nx_jp_to_spec         [整形]日本語から spec へ変換
+node nx_circuit_grammar    [整形]回路向け文法を寄せる
+node nx_the2_wf.read_spec  [意味]spec を state/goals/nodes に読む
+node nx_circuit_apply_edits [調整]回路編集を nodes に適用
+node nx_circuit_levels     [分析]依存から gate 段を計算
+node nx_the2_wf.topo       [分析]the2 の依存順を計算
 node nx_vibe_wf_idea_steps [新規] 案の # 以外を段にする
 node nx_ui_node_new        [禁止] 書くのはミニマル
 link nx_vibe_code          writes nx_tplcpp_emit_cpp
@@ -21,7 +39,28 @@ link nx_vibe_code_the2     calls  nx_the2_wf_topo
 link nx_vibe_code_the2     writes nx_tplcpp_emit_cpp
 link nx_vibe_code_idea     calls  nx_vibe_code
 link nx_vibe_code_idea     calls  nx_vibe_code_the2
-link nx_vibe_wf_judge      calls  nx_vibe_code_the2
+link nx_vibe_code_idea     calls  nx_vibe_code_circuit
+link nx_vibe_code_idea     calls  nx_vibe_code_amb
+link nx_vibe_wf_judge      reads  impl_of
+link nx_vibe_wf_judge      calls  measure
 link nx_vibe_wf_judge      never  nx_ui_node_new
 link nx_vibe_wf_adopt      calls  nx_vibe_wf_judge
 link nx_vibe_wf_adopt      never  nx_ui_node_new
+link nx_vibe_code_the2_present calls nx_vibe_code_the2_impl
+link nx_vibe_code_circuit_present calls nx_vibe_code_circuit_impl
+link nx_vibe_code_the2_present calls the2.presenter
+link nx_vibe_code_circuit_present calls the2.presenter
+link nx_vibe_code_present calls nx_vibe_code_impl
+link nx_vibe_code_present calls the2.presenter
+link nx_vibe_code_amb_present calls nx_vibe_code_amb
+link nx_vibe_code_amb_present calls the2.presenter
+link nx_vibe_code_circuit calls nx_presenter.present_spec
+link nx_vibe_code_circuit calls nx_jp_to_spec
+link nx_vibe_code_circuit calls nx_circuit_grammar
+link nx_vibe_code_circuit calls nx_the2_wf.read_spec
+link nx_vibe_code_circuit calls nx_circuit_apply_edits
+link nx_vibe_code_circuit calls nx_circuit_levels
+link nx_vibe_code_circuit writes nx_tplcpp_emit_cpp
+link nx_vibe_code_the2 calls nx_the2_wf.read_spec
+link nx_vibe_code_the2 calls nx_the2_wf.topo
+link nx_vibe_code_the2 writes nx_tplcpp_emit_cpp

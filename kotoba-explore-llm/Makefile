@@ -5,9 +5,10 @@
 #   - macOS AppKit / WebKit (非表示 WKWebView で HTML を開き JavaScript を実行)
 #
 # webfetch は「調べたい語 → 取得した文脈」をデータとして落とす取得器。
-#   queries.tsv  (1 行 1 語, 任意で 2 列目に URL)
+#   queries.rest  (SEARCH <語>、任意で GET <URL>、### で 1 件を閉じる)
 #     → webfetch が自前ブラウザ (browser.mm) で取得
 #     → context.hex (括弧階層、hex 葉: 語 → URL → タイトル/本文)
+#     → page_records/*.rest (URL/title/body を 1 ページごとに保存、lookup 対象)
 #       → essay.cpp / think.cpp が文脈データとして読む (あれば使う, なくても動く)
 #
 # API キーは不要 (web 取得は browser.mm のみ)。キーを平文保存する箇所はない。
@@ -44,6 +45,6 @@ logscan: logscan.cpp
 	$(CXX) $(CXXFLAGS) logscan.cpp -o logscan
 
 # 自律の巡: loop_plan.txt に版を書いてから: make loop && ./loop
-# 調べたい語を queries.tsv に書いてから: make webfetch && make essay
+# 調べたい語を queries.rest に書いてから: make webfetch && make essay
 # 修繕の巡: make mend && ./mend && ./think
 .PHONY: all

@@ -1,6 +1,6 @@
 // webfetch.cpp — 「調べたい語 → 取得した文脈」をデータとして落とす取得器。
 //
-// 役割: queries.tsv (1 行 = 1 語, 任意で 2 列目に URL) を読み、
+// 役割: queries.rest (SEARCH 語、任意で GET URL) を読み、
 //       web から文脈を取って context.hex に書く。**解釈はしない**。
 //       文脈をどう使うかは既存の解釈器 (essay.cpp / think.cpp) が読む。
 //
@@ -11,8 +11,8 @@
 //   1. Qiita/Ameba、または crawl_seeds.tsv の起点ページから検索欄を探す。
 //      ブラウザJSで検索を試し、フォームがないときはJS設定中の検索入口を探す。
 //   2. 検索結果や記事の a href をたどり、最大 6 ページを走査する。
-//   3. 転置索引: 各ページをトークン化 (ASCII 語 + 日本語 2 グラム) し、
-//      語 → ページ → 出現数 の表を作る。**index.tsv にデータとして残る**。
+//   3. 取得ページは 1 URL/title ごとの page_records/*.rest に保存する。
+//      URL・タイトル・本文を IN/OUT で結び、--lookup が URL/title を検索する。
 //      実際に見えた向き付きリンクは **web_edges.tsv** に残る。
 //   3. ランキング: BM25 風 (TF-IDF: 語がそのページに多く出る × 珍しい語で
 //      ヒットしたほど強い) + 被リンク数 (PageRank の最低限の代用)。
@@ -23,13 +23,17 @@
 // context.hex には書かず、取得済みの断片を failed.tsv に残して essay --failed へ渡す。
 //
 // 使い方: make webfetch && ./webfetch
+// 索引検索: ./webfetch --lookup "URL またはページタイトル"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <dirent.h>
+#include <fstream>
 #include <mutex>
 #include <map>
 #include <set>
@@ -37,9 +41,11 @@
 #include <thread>
 #include <utility>
 #include <vector>
+#include <sys/stat.h>
 #include "logfmt.hpp"
 #include "chain.hpp"
 #include "hexio.hpp"
+#include "query_rest.hpp"
 
 using std::string;
 using std::vector;
@@ -112,20 +118,6 @@ static string extract_page_title(const string& html){
     return b==string::npos?string():title.substr(b,z-b+1);
 }
 
-// 実質文字の数え方 (品質しきい値の共通部品):
-//   日本語などマルチバイト 1 字 = 1、ASCII の英数字 = 1。記号・空白は 0。
-static int substantive(const string& s){
-    int n=0;
-    for(size_t i=0;i<s.size();){
-        unsigned char c=(unsigned char)s[i];
-        int len=(c<0x80)?1:((c&0xE0)==0xC0?2:((c&0xF0)==0xE0?3:4));
-        if(c<0x80){ if((c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z')) n++; }
-        else n++;
-        i+=(size_t)len;
-    }
-    return n;
-}
-
 // 品質しきい値: 実質文字 80 未満、または異なり文字 20 未満 (雛形・同じ語の
 // 繰り返し) は文脈として落とす。
 static bool context_ok(const string& s,int* subst_out){
@@ -183,7 +175,7 @@ static string strip_boilerplate(string h){
 // 書き込みの整形 (単位・文末・4 列の形) は logfmt.hpp の log_fact が担う。
 // **うまくいったことは書かない**。必要な情報が手に入らなかったとき
 // (取得失敗・語が本文になし・検索源が壊れている) だけがログになる。
-// 読むのは logscan (ログ分析エンジン)。findings が次の queries.tsv に
+// 読むのは logscan (ログ分析エンジン)。findings が次の queries.rest に
 // 繋がる。
 
 // ---- ブラウザ取得部品 (browser.mm) ----
@@ -1104,16 +1096,81 @@ static int rank_pages(const vector<Page>& pages,const string& term,
     return hit_terms;
 }
 
-// TSV の 1 列に入るよう、TAB/改行/CR をエスケープする
-static string tsv_escape(const string& s){
-    string o;
+static string rest_escape(const string& s){
+    string out;
     for(char c:s){
-        if(c=='\n'){ o+="\\n"; continue; }
-        if(c=='\r'){ continue; }
-        if(c=='\t'){ o+="\\t"; continue; }
-        o+=c;
+        if(c=='\\') out+="\\\\";
+        else if(c=='\n') out+="\\n";
+        else if(c=='\r') continue;
+        else if(c=='\t') out+="\\t";
+        else out+=c;
     }
-    return o;
+    return out;
+}
+
+static string page_record_path(const string& url,const string& title){
+    uint64_t h=1469598103934665603ULL;
+    const string key=url+"\n"+title;
+    for(unsigned char c:key){ h^=c; h*=1099511628211ULL; }
+    char name[64]; std::snprintf(name,sizeof(name),"page_records/page-%016llx.rest",
+        (unsigned long long)h);
+    return name;
+}
+
+// URL と結び付くタイトルごとに 1 ファイル。取得した本文を同じ OUT に置く。
+static void write_page_record(const string& query,const Page& page){
+    mkdir("page_records",0755);
+    const string path=page_record_path(page.url,page.title);
+    if(FILE* f=fopen(path.c_str(),"wb")){
+        std::fprintf(f,"SEARCH %s\nGET %s\n###\nURL: %s\nTITLE: %s\nBODY:\n%s",
+            rest_escape(query).c_str(),rest_escape(page.url).c_str(),
+            rest_escape(page.url).c_str(),rest_escape(page.title).c_str(),page.text.c_str());
+        fclose(f);
+    }
+}
+
+struct RestHit { string url,title; int score=0,url_hits=0,title_hits=0; };
+
+// .rest の各ページ記録を直接検索し、URL/title の対応を崩さず返す。
+static int lookup_rest(const string& query){
+    const auto qtf=tokenize(query);
+    if(qtf.empty()){ std::printf("SEARCH %s\n###\nMATCHES 0\n",rest_escape(query).c_str()); return 1; }
+    DIR* dir=opendir("page_records");
+    if(!dir){ std::printf("SEARCH %s\n###\nMATCHES 0\n",rest_escape(query).c_str()); return 1; }
+    vector<RestHit> ranked;
+    struct dirent* ent;
+    while((ent=readdir(dir))!=nullptr){
+        string name=ent->d_name;
+        if(name.size()<5||name.substr(name.size()-5)!=".rest") continue;
+        std::ifstream in(string("page_records/")+name);
+        if(!in) continue;
+        RestHit hit; string line;
+        while(std::getline(in,line)){
+            if(line.rfind("URL: ",0)==0) hit.url=line.substr(5);
+            else if(line.rfind("TITLE: ",0)==0) hit.title=line.substr(7);
+        }
+        if(hit.url.empty()) continue;
+        const auto ut=tokenize(hit.url), tt=tokenize(hit.title);
+        for(const auto& q:qtf){
+            auto ui=ut.find(q.first);
+            if(ui!=ut.end()){ hit.score+=8*ui->second*q.second; hit.url_hits++; }
+            auto ti=tt.find(q.first);
+            if(ti!=tt.end()){ hit.score+=12*ti->second*q.second; hit.title_hits++; }
+        }
+        if(hit.score>0) ranked.push_back(hit);
+    }
+    closedir(dir);
+    std::stable_sort(ranked.begin(),ranked.end(),[](const RestHit& a,const RestHit& b){
+        if(a.score!=b.score) return a.score>b.score;
+        return a.url<b.url;
+    });
+    if(ranked.empty()){ std::printf("SEARCH %s\n###\nMATCHES 0\n",rest_escape(query).c_str()); return 1; }
+    std::printf("SEARCH %s\n###\nMATCHES %d\n",rest_escape(query).c_str(),(int)ranked.size());
+    for(const auto& hit:ranked)
+        std::printf("GET %s\nTITLE %s\nSCORE %d\nURL_HITS %d\nTITLE_HITS %d\n###\n",
+            rest_escape(hit.url).c_str(),rest_escape(hit.title).c_str(),hit.score,
+            hit.url_hits,hit.title_hits);
+    return 0;
 }
 
 // ---- 残りの場所の保存 (データで足す) ----
@@ -1322,23 +1379,38 @@ struct FetchFragment { string context, source, reason; };
 int main(int argc,char** argv){
     // --scan: 早い走査 (シード 1 枚だけ。フロントエンド部品をスキップする)
     bool scan=false;
-    for(int i=1;i<argc;i++)
+    string lookup_query;
+    for(int i=1;i<argc;i++){
         if(std::string(argv[i])=="--scan") scan=true;
-    // queries.tsv: 1 行 = 1 語 (任意で 2 列目に URL)
+        else if(std::string(argv[i])=="--lookup"&&i+1<argc) lookup_query=argv[++i];
+    }
+    if(!lookup_query.empty()) return lookup_rest(lookup_query);
+    // queries.rest: SEARCH <語>、任意で GET <URL>、### で 1 件を閉じる。
+    // 旧 queries.tsv は読み取り互換だけを残す。
     vector<std::pair<string,string>> queries;
-    { FILE* f=fopen("queries.tsv","rb");
-      if(!f){ std::printf("queries.tsv がない (1 行 1 語で書いてください)\n"); return 1; }
-      char line[4096];
-      while(fgets(line,sizeof(line),f)){
-          string l(line);
-          while(!l.empty()&&(l.back()=='\n'||l.back()=='\r')) l.pop_back();
-          if(l.empty()) continue;
-          size_t t=l.find('\t');
-          if(t==string::npos) queries.push_back({hex_maybe(l),""});
-          else queries.push_back({hex_maybe(l.substr(0,t)),hex_maybe(l.substr(t+1))});
+    bool rest_queue=false;
+    { const auto entries=query_rest_read();
+      if(!entries.empty()){
+          rest_queue=true;
+          for(const auto& q:entries) queries.push_back({q.term,q.url});
+      }else if(FILE* f=fopen("queries.rest","rb")){
+          rest_queue=true; fclose(f);
       }
-      fclose(f); }
-    if(queries.empty()){ std::printf("queries.tsv が空\n"); return 1; }
+    }
+    if(!rest_queue){
+        if(FILE* f=fopen("queries.tsv","rb")){
+            char line[4096];
+            while(fgets(line,sizeof(line),f)){
+                string l(line); while(!l.empty()&&(l.back()=='\n'||l.back()=='\r')) l.pop_back();
+                if(l.empty()) continue;
+                size_t t=l.find('\t');
+                if(t==string::npos) queries.push_back({hex_maybe(l),""});
+                else queries.push_back({hex_maybe(l.substr(0,t)),hex_maybe(l.substr(t+1))});
+            }
+            fclose(f);
+        }else { std::printf("queries.rest がない (SEARCH <語> と ### を書いてください)\n"); return 1; }
+    }
+    if(queries.empty()){ std::printf("queries.rest が空\n"); return 1; }
 
     // then/now: context.hex に同じ語のノードがあれば再取得しない
     vector<string> have;
@@ -1360,18 +1432,19 @@ int main(int argc,char** argv){
     // reference サイト (reference_sites.tsv) は検索源に追加で入る
     std::map<string,string> ref_tag_by_host;
 
-    // 索引とリンクはデータとして残す (後から検査できる)
-    FILE* idxf=fopen("index.tsv","wb");
-    FILE* lnkf=fopen("links.tsv","wb");
+    auto write_pages=[&](const string& query,const vector<Page>& pages){
+        std::lock_guard<std::mutex> lk(io_mu);
+        for(const auto& pg:pages) write_page_record(query,pg);
+    };
 
     FILE* of=fopen("context.hex","ab");
     if(!of){ std::printf("context.hex を開けない\n"); return 1; }
     int got=0,miss=0;
-    size_t processed=0;   // 処理し切った語の数 (残りは queries.tsv に残す)
-    // 旧 2 秒予算の 3 倍 (6 秒)。語を処理し切れない場合は queries.tsv に残す。
+    std::vector<bool> pending(queries.size(),false);
+    // 旧 2 秒予算の 3 倍 (6 秒)。語を処理し切れない場合は queries.rest に残す。
     // (アルゴリズムの策定は
     // 早く、文脈の理解=深読みは時間が掛かってもよい — 策定に使う分だけ取る)。
-    // 予算を超えたら残りの語は queries.tsv に**残す** (次の巡に回る)。
+    // 予算を超えたら残りの語は queries.rest に残す (次の巡に回る)。
     // loop (駆動器) が残り予算を環境変数で渡す (killtime の掛け算を防ぐ)
     long budget_ms=6000;
     if(const char* b=std::getenv("WEBFETCH_BUDGET_MS")){
@@ -1415,11 +1488,15 @@ int main(int argc,char** argv){
         vector<FetchFragment> fragments;
         long search_ms=0,crawl_ms=0;   // 段ごとの所要 (検索段・取得段)
         if(!q.second.empty()){
-            // 直接 URL が最優先 (queries.tsv の 2 列目)。
+            // 直接 URL が最優先 (queries.rest の GET 行)。
             string html=fetch_html(q.second,nullptr,nullptr);
             title=extract_page_title(html);
             ctx=strip_boilerplate(html);
             src=q.second; why="direct:url";
+            if(!ctx.empty()){
+                Page page; page.url=src; page.title=title; page.text=ctx;
+                write_pages(q.first,vector<Page>{page});
+            }
         }else{
             // 検索源は search_sites.tsv の判定 ok の行を順に試す。
             // 1 元が壊れても次の元で取れる (多源化)。一覧は 1 度だけ読む。
@@ -1470,6 +1547,7 @@ int main(int argc,char** argv){
             }
             const Page* own_best=nullptr; string own_why;
             int own_hits=rank_pages(own_pages,q.first,site_tags,&own_best,&own_why);
+            write_pages(q.first,own_pages);
             if(own_best&&own_hits>0&&context_ok(own_best->text,&subst)){
                 ctx=own_best->text; src=own_best->url; title=own_best->title;
                 why="自前リンク検索:"+own_why; got_ctx=true;
@@ -1559,16 +1637,7 @@ int main(int argc,char** argv){
                 crawl_ms+=(long)std::chrono::duration_cast<std::chrono::milliseconds>(
                     std::chrono::steady_clock::now()-t_search0).count();
                 t_search0=std::chrono::steady_clock::now();
-                // 転置索引とリンクを TSV に書く (1 行 = 1 語×1 ページ)
-                {   std::lock_guard<std::mutex> lk(io_mu);   // 並列の語が同じ表に書く
-                    if(idxf) for(const auto& pg:pages)
-                        for(const auto& kv:pg.tf)
-                            std::fprintf(idxf,"%s\t%s\t%d\n",
-                                kv.first.c_str(),pg.url.c_str(),kv.second);
-                    if(lnkf) for(const auto& pg:pages)
-                        if(pg.inbound>0)
-                            std::fprintf(lnkf,"%s\t被リンク=%d\n",pg.url.c_str(),pg.inbound);
-                }
+                write_pages(q.first,pages);
                 const Page* best=nullptr;
                 const std::map<string,std::set<string>> site_snap=[&]{
                     std::lock_guard<std::mutex> lk(io_mu); return site_tags; }();
@@ -1702,6 +1771,7 @@ int main(int argc,char** argv){
         if(budget_over()){
             std::printf("[時間切れ] 残り %zu 語は次の巡に回す\n",
                 queries.size()-wi);
+            for(size_t k=wi;k<queries.size();k++) pending[k]=true;
             log_fact("webfetch","時間切れ",
                 "1 巡の時間予算 ("+jp_ms(budget_ms)+") を使い切ったので、残り "
                 +jp_ken((long)(queries.size()-wi))+"は次の巡に回す");
@@ -1710,23 +1780,17 @@ int main(int argc,char** argv){
         const size_t n2=1;
         for(size_t k=0;k<n2;k++){
             const char r=process_word(queries[wi+k]);
-            if(r==0){ got++; processed++; }
-            else if(r==1) miss++;
-            else if(r==2) processed++;
+            if(r==0) got++;
+            else if(r==1){ miss++; pending[wi+k]=true; }
         }
         wi+=n2;
     }
     fclose(of);
-    if(idxf) fclose(idxf);
-    if(lnkf) fclose(lnkf);
-    // 消費した語だけ queries.tsv から消す (処理できなかった語は残り、
-    // 次の巡に回る。再調査に繋ぐのは logscan だけ — 失敗語は logscan が
-    // 書き戻す)。これで loop の「essay ?queries」の条件も実際に成立する
-    if(FILE* qf=fopen("queries.tsv","wb")){
-        for(size_t i=processed;i<queries.size();i++)
-            std::fprintf(qf,"%s\t%s\n",hex_encode(queries[i].first).c_str(),
-                hex_encode(queries[i].second).c_str());
-        fclose(qf);
+    if(rest_queue||miss>0){
+        std::vector<QueryRest> rest_pending;
+        for(size_t i=0;i<queries.size();i++) if(pending[i])
+            rest_pending.push_back({queries[i].first,queries[i].second});
+        query_rest_write(rest_pending);
     }
     // 失敗語をそのまま捨てず、既存の essay 経路でローカルの材料から書く。
     // essay が無い・失敗したときは failed.tsv を残して次回に回す。
@@ -1743,10 +1807,9 @@ int main(int argc,char** argv){
             log_fact("webfetch","失敗語のessay",
                 "failed.tsv の語を essay.txt に書いた");
     }
-    log_fact("webfetch","queries.tsv を整理した",
-        "queries.tsv のうち処理できたのは "+jp_ken(processed)+"、残したのは "
-        +jp_ken((long)(queries.size()-processed))+"。文脈を追加できたのは "
+    log_fact("webfetch","queries.rest を整理した",
+        "queries.rest に残したのは "+jp_ken((long)miss)+"。文脈を追加できたのは "
         +jp_ken(got)+"、手に入らなかったのは "+jp_ken(miss)+"だった");
-    std::printf("context.hex: %d 件追加, %d 件失敗 (index.tsv / links.tsv に索引を残した)\n",got,miss);
+    std::printf("context.hex: %d 件追加, %d 件失敗 (page_records/*.rest に URL/title/body を保存)\n",got,miss);
     return 0;
 }

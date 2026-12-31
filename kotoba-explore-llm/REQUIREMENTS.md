@@ -9,7 +9,8 @@
 | chain.hpp (文→==鎖、対偶検出) | 実装済み |
 | webfetch: 鎖でヒット判定 / 対偶で全文読み | 実装済み |
 | hexio.hpp (TSV の列を hex 化) | 実装済み |
-| queries.tsv / site_tags.tsv の hex 化 | 実装済み |
+| queries.rest / page_records/*.rest の IN/OUT と URL・タイトル検索 | 実装済み |
+| site_tags.tsv の hex 化 | 実装済み |
 | neodax circuit (曖昧行→gate、文法学習) | 実装済み |
 
 ## 残りの要件 (ここを実装する)
@@ -35,13 +36,11 @@
   (読む前のオーバーヘッドを増やさない)。
 - essay と think は同じ `chain_tags.tsv` を読む (表は 1 か所)。
 
-### R3. 語の並列化 (webfetch.cpp main ループ)
-- 現在は語ごとに直列 (1 語 ≈ 1.8s)。**2 語を同時に**走らせる。
-- `std::async(std::launch::async, ...)` で語ごとの処理を futures に投げ、
-  先に終わった方から context.hex に書く (書き込みは直列化する)。
-- 共有データ (frontier.tsv / site_tags.tsv / log.tsv への追記) は
-  **mutex 1 本**で守る。読み専のもの (read_urls / site_tags) は守らない。
-- 時間予算 (budget_ms) は語単位で共有のまま (1 巡 3 秒以内は変えない)。
+### R3. 語ごとの直列処理 (webfetch.cpp / loop.cpp)
+- webfetch は queries.rest の語を記載順に 1 件ずつ処理する。
+- loop.cpp は loop_plan.txt のコマンドを記載順に 1 つずつ完了まで実行する。
+- 共有ファイルの書き込み順を固定し、essay → webfetch → logscan → essay の
+  入出力が次の段へ渡るようにする。時間予算は既存の killtime を使う。
 
 ### R4. 対偶の深読みは次の巡に回す (webfetch.cpp)
 - 対偶が出て全文を読み直す処理は今は同巡で走る。これを
@@ -81,9 +80,9 @@
 cd kotoba-explore-llm && make
 mkdir -p /tmp/vc && cd /tmp/vc
 cp ../../Downloads/neodax-fork-undergoing/kotoba-explore-llm/{webfetch,essay,think,search_sites.tsv,reference_sites.tsv} .
-printf '二分探索\nセグメント木\n' > queries.tsv   # 2 語 = R3 の並列を試す
+printf 'SEARCH 二分探索\n###\nSEARCH セグメント木\n###\n' > queries.rest   # 記載順に処理
 time ../../Downloads/neodax-fork-undergoing/kotoba-explore-llm/webfetch --scan
-# → 2 語合計が 1 語分の時間に近づけば R3 成功 (目安: <2.5s)
+# → queries.rest の順序どおりに処理されれば R3 成功
 # → chains.tsv に hex の行が出ていれば R1 成功
 
 cd neodax-fork-undergoing

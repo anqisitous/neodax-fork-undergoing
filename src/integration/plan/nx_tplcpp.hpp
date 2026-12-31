@@ -37,6 +37,7 @@
  */
 
 #include <cstdio>
+#include "../../../the2/presenter.hpp"
 
 #ifdef __cplusplus
 extern "C" {
@@ -300,22 +301,34 @@ typedef struct nx_vibe {
 /* いまのワークフロー (the1)。既存の資産をそのまま使う。
    選ばれた版が資料 (受け取った案) でも、実際に組むのはこの関数。 */
 int nx_vibe_code(const nx_vibe_t *v, FILE *out);
+/* 既存の the1 実装から Screen を返す追加入口。 */
+int nx_vibe_code_present(const nx_vibe_t *v, FILE *out,
+                         the2_presenter::Screen *screen);
 
 /* 次のワークフロー (the2) の入口。依存の順に並べ、観測の事実で判定する。
    ここも状態は書かない (書くのは node-* と fix/apply)。
    the1 を書き換えずに、入口だけを分けて足した。 */
 int nx_vibe_code_the2(const nx_vibe_t *v, FILE *out);
+/* 既存の the2 実装を動かし、意味 Model から作った Screen を返す表示用入口。 */
+int nx_vibe_code_the2_present(const nx_vibe_t *v, FILE *out,
+                              the2_presenter::Screen *screen);
 
 /* ワークフロー (circuit) の入口。step を gate とみなし、依存で段 (level) を
    求める。同じ段は並列 (std::async)、段と段は直列でつなぐ。C++ は最後に出す。
    日本語の説明のまま gate の本体に残す (曖昧さは原文で)。 */
 int nx_vibe_code_circuit(const nx_vibe_t *v, FILE *out);
+/* circuit の既存分析結果を Presenter の Screen としても返す。 */
+int nx_vibe_code_circuit_present(const nx_vibe_t *v, FILE *out,
+                                 the2_presenter::Screen *screen);
 
 /* ワークフロー (amb) の入口。曖昧さの回路: 1 つの変数に引数の型 (次元) を
    複数設定し、話題ごとに未確定/肯定/否定へ逐次更新する。
    先頭語の行が変数 (行の残りが第 1 の次元)、| で始まる行がその次の次元。
    1 行 = 1 次元。C++ は --out のときだけ出す。 */
 int nx_vibe_code_amb(const nx_vibe_t *v, FILE *out);
+/* amb の既存出力を保ったまま、同じ結果から Screen を返す追加入口。 */
+int nx_vibe_code_amb_present(const nx_vibe_t *v, FILE *out,
+                             the2_presenter::Screen *screen);
 
 /* 状態を 1 行ずつ並べた「机」を作る。引数はいま開いているもの。 */
 int nx_tplcpp_desk(const char *const *open, size_t n_open, const char *ns, FILE *out);
