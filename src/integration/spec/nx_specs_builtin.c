@@ -80,6 +80,26 @@ const nx_spec_t nx_spec_http_status = {
     http_fields, (int)(sizeof(http_fields) / sizeof(http_fields[0]))
 };
 
+/* ---- 動画の現在位置 (little-endian の byte range) ---------------- */
+/* offset: 0..7, length: 8..15, flags bit0: 16。gen で C++ 型にする。 */
+static const nx_field_t video_range_fields[] = {
+    { "offset", NX_F_ABS, NX_D_U64LE, 0, 8, 0, 0, 1, NULL, 0 },
+    { "length", NX_F_ABS, NX_D_U64LE, 8, 8, 0, 0, 1, NULL, 0 },
+    { "flags",  NX_F_BITS, NX_D_U8,   16, 1, 0, 0x1, 1, NULL, 0 },
+};
+
+static int video_range_check(const uint8_t *d, size_t n) {
+    (void)d;
+    return n >= 17;
+}
+
+const nx_spec_t nx_spec_video_range = {
+    "video_range", "video",
+    "current video byte range: offset u64le, length u64le, flags u8",
+    NULL, 0, 0, video_range_check,
+    video_range_fields, (int)(sizeof(video_range_fields) / sizeof(video_range_fields[0]))
+};
+
 /* ---- Mach-O (.o / 実行ファイル / dylib / fat) -------------------- */
 /* 先頭 4 バイトの magic で 32/64bit・エンディアンが決まる。
    .o も実行ファイルも同じヘッダなので、filetype だけが違う。 */
@@ -235,6 +255,7 @@ void nx_specs_builtin_register(void) {
     nx_spec_register(&nx_spec_ws_frame);
     nx_spec_register(&nx_spec_lenprefixed_be);
     nx_spec_register(&nx_spec_http_status);
+    nx_spec_register(&nx_spec_video_range);
     nx_spec_register(&nx_spec_pe_dos_header);
     nx_spec_register(&nx_spec_pe_nt_signature);
     nx_spec_register(&nx_spec_pe_file_header);

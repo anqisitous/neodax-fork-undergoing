@@ -24,6 +24,9 @@
 //
 // 使い方: make webfetch && ./webfetch
 // 索引検索: ./webfetch --lookup "URL またはページタイトル"
+// 動画: ./webfetch --video --url URL --offset N --bytes N
+// Web:  ./webfetch --web-scrape --url URL --plan
+// Range の仕様参考: RFC 8216 (EXT-X-BYTERANGE)、DASH SegmentURL/mediaRange。
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -46,6 +49,8 @@
 #include "chain.hpp"
 #include "hexio.hpp"
 #include "query_rest.hpp"
+#include "integration/web/nx_web.hpp"
+#include "integration/web/nx_video.hpp"
 
 using std::string;
 using std::vector;
@@ -198,27 +203,19 @@ static bool g_cookies_loaded=false;
 static const string cookie_for(const string& url){
     if(!g_cookies_loaded){
         g_cookies_loaded=true;
-        FILE* f=fopen("cookie.tsv","rb");
-        if(f){ char l[16384];
-            while(fgets(l,sizeof(l),f)){
-                string s(l);
-                while(!s.empty()&&(s.back()=='\n'||s.back()=='\r')) s.pop_back();
-                size_t t=s.find('\t'); if(t==string::npos) continue;
-                // 列は hex (hexio.hpp と同じ形)。旧形式 (生の列) も読める
-                g_cookies[hex_maybe(s.substr(0,t))]=hex_maybe(s.substr(t+1));
-            } fclose(f); }
+        g_cookies=nxweb::load_cookie_tsv("cookie.tsv");
+        // browser_path.tsv があって cookie.tsv が無いときは、Python ではなく
+        // neodax の native reader で同じ hex 形式を作る。
+        if(g_cookies.empty()){
+            const string browser=nxweb::browser_path_from_file();
+            if(!browser.empty()){
+                string error;
+                nxweb::read_browser_cookies(browser,"","cookie.tsv",error);
+                g_cookies=nxweb::load_cookie_tsv("cookie.tsv");
+            }
+        }
     }
-    // host 部分だけ切り出して照合 (scheme は見ない)
-    size_t b=url.find("://"); string rest=(b==string::npos)?url:url.substr(b+3);
-    size_t e=rest.find('/'); string host=(e==string::npos)?rest:rest.substr(0,e);
-    auto it=g_cookies.find(host);
-    if(it!=g_cookies.end()) return it->second;
-    // 後方一致 (サブドメイン): codewars.com が www.codewars.com に効く形
-    for(const auto& kv:g_cookies)
-        if(host.size()>kv.first.size()&&
-           host.compare(host.size()-kv.first.size(),kv.first.size(),kv.first)==0&&
-           host[host.size()-kv.first.size()-1]=='.') return kv.second;
-    return "";
+    return nxweb::cookie_for_url(url,g_cookies);
 }
 
 // WKWebView Performance API が見た subresource/fetch URL を保存する。
@@ -1377,6 +1374,29 @@ static void chains_log(const string& term,const vector<Page>& pages,
 struct FetchFragment { string context, source, reason; };
 
 int main(int argc,char** argv){
+    // 動画/Web scrape は neodax の web 分類へ委譲する。従来の
+    // SEARCH/GET の queries.rest 経路は下の本体をそのまま使う。
+    bool video_mode=false,web_mode=false,url_mode=false;
+    for(int i=1;i<argc;i++){
+        const string arg=argv[i];
+        if(arg=="--video") video_mode=true;
+        else if(arg=="--web-scrape") web_mode=true;
+        else if(arg=="--url") url_mode=true;
+    }
+    if(video_mode||web_mode||url_mode){
+        std::vector<char*> native_args;
+        native_args.push_back(argv[0]);
+        native_args.push_back(const_cast<char*>(video_mode?"video":"web-scrape"));
+        for(int i=1;i<argc;i++){
+            const string arg=argv[i];
+            if(arg=="--video"||arg=="--web-scrape") continue;
+            native_args.push_back(argv[i]);
+        }
+        const int native_argc=static_cast<int>(native_args.size());
+        return video_mode ? nx_video_scrape_command(native_argc,native_args.data(),stdout)
+                          : nx_web_scrape_command(native_argc,native_args.data(),stdout);
+    }
+
     // --scan: 早い走査 (シード 1 枚だけ。フロントエンド部品をスキップする)
     bool scan=false;
     string lookup_query;

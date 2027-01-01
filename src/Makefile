@@ -4,7 +4,7 @@
 CC = gcc
 CFLAGS = -std=c99 -Wall -Wextra -O2 -g
 INCLUDES = -I. -I../include -I../gui
-LIBS = -lpthread -lm -lsqlite3 -framework CoreFoundation -framework CFNetwork -framework Carbon -framework Security -framework CoreGraphics -framework ApplicationServices
+LIBS = -lpthread -lm -lsqlite3 -framework CoreFoundation -framework CFNetwork -framework Carbon -framework Security -framework CoreGraphics -framework ApplicationServices -framework PDFKit
 
 # C++ の解析器 (逆track / 起動条件)。リンクは C++ ドライバで行う。
 CXX = clang++
@@ -97,6 +97,9 @@ CAT_ATTACH = $(if $(wildcard integration/attach/*.c),$(patsubst %.c,$(LIB_DIR)/a
 CAT_SPEC = $(patsubst %.c,$(LIB_DIR)/spec_%.o,$(notdir $(wildcard integration/spec/*.c)))
 CAT_PLAN = $(patsubst %.cpp,$(LIB_DIR)/plan_%.o,$(notdir $(wildcard integration/plan/*.cpp)))
 CAT_PLAN += $(LIB_DIR)/plan_the2_presenter.o
+# Web/動画は PDF の view とは別の分類。通信計画と macOS アダプタを分ける。
+CAT_WEB = $(patsubst %.cpp,$(LIB_DIR)/web_%.o,$(notdir $(wildcard integration/web/*.cpp))) \
+          $(patsubst %.mm,$(LIB_DIR)/web_%.o,$(notdir $(wildcard integration/web/*.mm)))
 CAT_TRACK = $(LIB_DIR)/track_advise.o $(LIB_DIR)/track_search.o
 
 # OS 固有の操作 (mac / win) は os/ 配下に分かれている。
@@ -105,9 +108,13 @@ CAT_TRACK = $(LIB_DIR)/track_advise.o $(LIB_DIR)/track_search.o
 UNAME_S := $(shell uname -s)
 ifeq ($(UNAME_S),Darwin)
 OS_DIR = os/mac
+PDF_ANALYZER_SRC = ../the2/pdf_analyzer.mm
 else
 OS_DIR = os/win
+PDF_ANALYZER_SRC = ../the2/pdf_analyzer.cpp
 endif
+# PDF解析は the2 の実装を plan アーカイブに組み込む。
+CAT_PLAN += ../the2/pdf_analyzer.o
 OS_OBJS = $(patsubst %.c,%.o,$(wildcard $(OS_DIR)/*.c)) \
           $(patsubst %.cpp,%.o,$(wildcard $(OS_DIR)/*.cpp))
 # integrated は C ドライバでリンクするので、C++ の OS 実装は含めない。
@@ -115,17 +122,17 @@ OS_C_OBJS = $(patsubst %.c,%.o,$(wildcard $(OS_DIR)/*.c))
 CAT_OS = $(patsubst %.c,$(LIB_DIR)/os_%.o,$(notdir $(wildcard $(OS_DIR)/*.c))) \
          $(patsubst %.cpp,$(LIB_DIR)/os_%.o,$(notdir $(wildcard $(OS_DIR)/*.cpp)))
 
-CAT_OBJS = $(CAT_CORE) $(CAT_ATTACH) $(CAT_SPEC) $(CAT_PLAN) $(CAT_TRACK) $(CAT_OS)
+CAT_OBJS = $(CAT_CORE) $(CAT_ATTACH) $(CAT_SPEC) $(CAT_PLAN) $(CAT_TRACK) $(CAT_WEB) $(CAT_OS)
 LIB_ARCHIVES = $(LIB_DIR)/libnxc_core.a $(LIB_DIR)/libnxc_attach.a \
 	$(LIB_DIR)/libnxc_spec.a $(LIB_DIR)/libnxc_plan.a $(LIB_DIR)/libnxc_track.a \
-	$(LIB_DIR)/libnxc_os.a
+	$(LIB_DIR)/libnxc_web.a $(LIB_DIR)/libnxc_os.a
 # build.sh と同じフラグ (挙動を変えない)
 CAT_CXXFLAGS = -std=c++17 -O2
 # 分類の中身を「分類名なし」で include できるようにする (ヘッダを増やさない)。
 # zstd があれば seek は圧縮セッションも読む (無ければ読めないまま)
 ZSTD_INCLUDES := $(shell test -f /opt/homebrew/include/zstd.h && echo -I/opt/homebrew/include || (test -f /usr/local/include/zstd.h && echo -I/usr/local/include))
 CAT_INCLUDES = -I. -I../include -Iintegration -Iintegration/attach $(ZSTD_INCLUDES) \
-	-Iintegration/plan -I$(OS_DIR) -Ianalysis
+	-Iintegration/plan -Iintegration/web -I$(OS_DIR) -Ianalysis
 
 # All source files
 ALL_SRCS = $(CORE_SRCS) $(LEGACY_SRCS) $(ANALYSIS_SRCS) $(FLOW_SRCS) $(TRACKING_SRCS) $(INTEGRATION_SRCS) $(MAIN_SRCS)
@@ -213,6 +220,18 @@ $(LIB_DIR)/plan_%.o: integration/plan/%.cpp | $(LIB_DIR)
 	$(CXX) $(CAT_CXXFLAGS) $(CAT_INCLUDES) -c $< -o $@
 $(LIB_DIR)/plan_the2_presenter.o: ../the2/presenter.cpp ../the2/presenter.hpp | $(LIB_DIR)
 	$(CXX) $(CAT_CXXFLAGS) $(CAT_INCLUDES) -c ../the2/presenter.cpp -o $@
+../the2/pdf_analyzer.o: $(PDF_ANALYZER_SRC) ../the2/pdf_analyzer.hpp
+	$(MAKE) -C ../the2 pdf_analyzer.o
+$(LIB_DIR)/web_%.o: integration/web/%.cpp | $(LIB_DIR)
+	$(CXX) $(CAT_CXXFLAGS) $(CAT_INCLUDES) -c $< -o $@
+$(LIB_DIR)/web_%.o: integration/web/%.mm | $(LIB_DIR)
+	$(CXX) $(CAT_CXXFLAGS) $(CAT_INCLUDES) -x objective-c++ -fobjc-arc -c $< -o $@
+# Request のlayout を共有するので、header 変更時も必ず再コンパイルする。
+$(LIB_DIR)/web_nx_web.o: integration/web/nx_web.hpp
+$(LIB_DIR)/web_nx_video.o: integration/web/nx_video.hpp integration/web/nx_web.hpp integration/web/nx_video_range_generated.hpp
+$(LIB_DIR)/web_nx_web_command.o: integration/web/nx_web.hpp integration/web/nx_video.hpp
+$(LIB_DIR)/web_nx_web_mac.o: integration/web/nx_web.hpp
+$(LIB_DIR)/web_nx_browser_cookie.o: integration/web/nx_web.hpp
 $(LIB_DIR)/track_advise.o: integration/track/advise.cpp | $(LIB_DIR)
 	$(CXX) $(CAT_CXXFLAGS) $(CAT_INCLUDES) -c $< -o $@
 $(LIB_DIR)/track_search.o: integration/track/search.cpp | $(LIB_DIR)
@@ -233,6 +252,8 @@ $(LIB_DIR)/libnxc_spec.a: $(CAT_SPEC)
 $(LIB_DIR)/libnxc_plan.a: $(CAT_PLAN)
 	rm -f $@ && ar rcs $@ $^
 $(LIB_DIR)/libnxc_track.a: $(CAT_TRACK)
+	rm -f $@ && ar rcs $@ $^
+$(LIB_DIR)/libnxc_web.a: $(CAT_WEB)
 	rm -f $@ && ar rcs $@ $^
 $(LIB_DIR)/libnxc_os.a: $(CAT_OS)
 	rm -f $@ && ar rcs $@ $^

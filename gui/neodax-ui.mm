@@ -66,6 +66,7 @@ static std::string nx_trim(const std::string &s) {
 #include "integration/plan/nx_cmd.h"
 #include "integration/plan/nx_jump.hpp"
 #include "integration/plan/nx_view.hpp"
+#include "morph.hpp"
 #include "integration/plan/nx_norm.hpp"
 
 /* neodax の検索 (ABD 安全化済み) */
@@ -3082,6 +3083,7 @@ static int run_gen(int argc, char **argv) {
     const char *spec = flag(argc, argv, "--spec");
     const char *cls = flag(argc, argv, "--class");
     const char *outp = flag(argc, argv, "-o");
+    if (!outp) outp = flag(argc, argv, "--out");
     nx_specs_builtin_register();
     FILE *o = stdout;
     if (outp) { o = fopen(outp, "wb"); if (!o) { fprintf(stderr, "gen: cannot write %s\n", outp); return 1; } }
@@ -3676,11 +3678,16 @@ static bool nx_approval_pending(void) {
 - (void)commitApproval:(NSString *)path {
     FILE *f = fopen("browser_path.tsv", "ab");
     if (f) { fprintf(f, "%s\n", path.UTF8String); fclose(f); }
+    // 承認された app パスから、既存 webfetch が読める cookie.tsv を
+    // Python を介さず native コマンドで作る。
+    char *cookie_argv[] = { (char *)"neodax-ui", (char *)"browser-cookie",
+                            (char *)"--browser-path", (char *)path.UTF8String, nullptr };
+    nx_browser_cookie_command(4, cookie_argv, stdout);
     NSString *p = [NSString stringWithFormat:@"%s/approval.tsv", getcwd(0,0)];
     rename(p.UTF8String, [p stringByAppendingString:@".done"].UTF8String);
     self.approvalMode = NO;
     self.argField.placeholderString = @"引数 (選ぶと入ります。編集可)";
-    self.status.stringValue = @"承認済: browser_path.tsv に書いた (read_cookie が cookie.tsv に落とす)";
+    self.status.stringValue = @"承認済: browser_path.tsv に書いた (browser-cookie が cookie.tsv に落とす)";
     [self refreshApproval];
 }
 
@@ -5073,6 +5080,12 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
                 fputs(out.c_str(), stdout);
             }
             return 0;
+        } else if (strcmp(cmd, "video") == 0) {
+            return nx_video_scrape_command(argc, argv, stdout);
+        } else if (strcmp(cmd, "web-scrape") == 0) {
+            return nx_web_scrape_command(argc, argv, stdout);
+        } else if (strcmp(cmd, "browser-cookie") == 0) {
+            return nx_browser_cookie_command(argc, argv, stdout);
         } else if (strcmp(cmd, "view") == 0) {
             /* emulator が載せる view を読み、widget 列を TSV で出す。
                種類は nx_view が拡張子で判定する (呼ぶ側で決めない)。 */
@@ -5080,14 +5093,44 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             if (!file) { fprintf(stderr, "view: --file <path> が要る\n"); return 2; }
             std::vector<nxview::Widget> ws;
             std::string err;
-            if (!nxview::load(file, ws, err)) {
+            const bool is_pdf = nxview::kind_from_path(file) == nxview::Kind::Pdf;
+            nxview::PdfAnalysis pdf;
+            if (!nxview::load(file, ws, err, is_pdf ? &pdf : nullptr)) {
                 fprintf(stderr, "view: %s\n", err.c_str());
                 return 1;
             }
             printf("KIND\t%s\n", nxview::kind_name(nxview::kind_from_path(file)));
-            for (const nxview::Widget &w : ws)
+            /* TSV の1行を保つため、PDF の本文中の制御文字はエスケープする。 */
+            auto tsv = [](const std::string &s) {
+                std::string r;
+                for (char c : s) {
+                    if (c == '\\') r += "\\\\";
+                    else if (c == '\n') r += "\\n";
+                    else if (c == '\r') r += "\\r";
+                    else if (c == '\t') r += "\\t";
+                    else r += c;
+                }
+                return r;
+            };
+            if (is_pdf) {
+                std::size_t characters = 0;
+                for (const nxview::PdfPage &page : pdf.pages) characters += page.characters;
+                printf("PDF\tpages=%zu\ttitle=%s\tcharacters=%zu\n",
+                       pdf.pages.size(), tsv(pdf.title.empty() ? "-" : pdf.title).c_str(),
+                       characters);
+                for (const nxview::PdfPage &page : pdf.pages)
+                    printf("PAGE\t%zu\t%.0f\t%.0f\t%zu\n", page.number,
+                           page.width, page.height, page.characters);
+                if (has_flag(argc, argv, "--text")) {
+                    for (const nxview::PdfPage &page : pdf.pages)
+                        printf("TEXT\t%zu\t%s\n", page.number, tsv(page.text).c_str());
+                }
+            }
+            for (const nxview::Widget &w : ws) {
+                const std::string text = is_pdf ? tsv(w.text) : w.text;
                 printf("W\t%s\t%.0f\t%.0f\t%.0f\t%.0f\t%s\n",
-                       w.name.c_str(), w.x, w.y, w.w, w.h, w.text.c_str());
+                       w.name.c_str(), w.x, w.y, w.w, w.h, text.c_str());
+            }
             return 0;
         } else if (strcmp(cmd, "llm") == 0) {
             return nx_llm_command(argc, argv, stdout);
@@ -5426,7 +5469,24 @@ extern "C" int nx_cli_dispatch_public(int argc, char **argv) {
             const char *c = flag(argc, argv, "--context");
             const char *l = flag(argc, argv, "--limit");
             const char *t = flag(argc, argv, "--time");
-            return nx_seek(pattern, root, inc, flags, c ? atoi(c) : 0,
+            const bool kotoba = has_flag(argc, argv, "--kotoba");
+            if (kotoba && has_flag(argc, argv, "--regex")) {
+                fprintf(stderr, "seek: --kotoba と --regex は併用できません\n");
+                return 2;
+            }
+            std::string normalized = pattern;
+            if (kotoba) {
+                /* kotoba の文節分割をそのまま検索語に適用する。 */
+                normalized.clear();
+                for (const auto &clause : morph::segment(pattern)) {
+                    for (const auto &token : clause) {
+                        if (!normalized.empty()) normalized += ' ';
+                        normalized += token;
+                    }
+                }
+                if (normalized.empty()) normalized = pattern;
+            }
+            return nx_seek(normalized.c_str(), root, inc, flags, c ? atoi(c) : 0,
                            l ? atoi(l) : 1000, t ? atoi(t) : 15000, stdout);
         } else if (strcmp(cmd, "exits") == 0) {
             const char *root = ".";

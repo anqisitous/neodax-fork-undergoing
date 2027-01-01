@@ -92,6 +92,10 @@
 #include "attach/nx_renderer.h"
 #include "attach/nx_payload.h"
 
+/* --- Web/動画 (PDF の view と別の通信計画) --- */
+#include "web/nx_web.hpp"
+#include "web/nx_video.hpp"
+
 /* --- 構造認識・生成 --- */
 #include "spec/nx_spec.h"
 #include "spec/nx_specs_builtin.h"

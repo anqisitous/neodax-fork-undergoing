@@ -76,8 +76,8 @@ fi
 clang++ -std=c++17 -ObjC++ -fobjc-arc -O2 \
     -I src -I include -I kotoba-explore-llm $ZSTD_CFLAGS \
     -framework Cocoa -framework CoreGraphics -framework ImageIO -framework CoreFoundation \
-    -framework ApplicationServices \
-    gui/neodax-ui.mm gui/nx_cli_registry.c src/lib/*.a -lpthread -lm -lsqlite3 $ZSTD_LIBS \
+    -framework ApplicationServices -framework WebKit -framework Security -framework PDFKit \
+    gui/neodax-ui.mm gui/nx_cli_registry.c kotoba-explore-llm/morph.cpp src/lib/*.a -lpthread -lm -lsqlite3 $ZSTD_LIBS \
     -o bin/neodax-ui
 echo "built: bin/neodax-ui"
 

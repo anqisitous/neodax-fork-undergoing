@@ -18,6 +18,9 @@ extern const nx_spec_t nx_spec_lenprefixed_be;
 /* HTTP レスポンスヘッダ行の記述例。 */
 extern const nx_spec_t nx_spec_http_status;
 
+/* 動画の現在の読み位置を表す byte range (オフセット/長さ/フラグ)。 */
+extern const nx_spec_t nx_spec_video_range;
+
 /* PE 構造 */
 extern const nx_spec_t nx_spec_pe_dos_header;
 extern const nx_spec_t nx_spec_pe_nt_signature;

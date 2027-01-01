@@ -1630,7 +1630,7 @@ static int nx_vibe_code_impl(const nx_vibe_t *v, FILE *out,
     for (const auto &fc : files) {
         std::error_code ec;
         std::fprintf(out, "INPUT\t%s\t%s\t%s\n", fc.first.c_str(),
-                     fs::exists(fc.second, ec) ? "あり" : "なし", fc.second.c_str());
+                     fs::exists(fc.first, ec) ? "あり" : "なし", fc.second.c_str());
     }
 
     /* 手順の並びを既存の検算に渡す */

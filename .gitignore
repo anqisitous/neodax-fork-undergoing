@@ -34,3 +34,9 @@ screenshots/
 tools/amb/amb
 tools/amb/ambgen
 tools/amb/amb.cpp
+
+# native-tools / audit のローカルビルド成果物
+kotoba-explore-llm/fetcher
+kotoba-explore-llm/read_cookie
+the2/workflow_audit
+tools/process_observe

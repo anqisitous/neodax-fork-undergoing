@@ -18,7 +18,23 @@ CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra
 OBJCFLAGS ?= -x objective-c++ -std=c++17 -O2 -Wall -Wextra
 LDFLAGS ?= -framework Foundation -framework AppKit -framework WebKit
 
-all: essay think mend kotoba_demo webfetch loop logscan
+all: essay think mend kotoba_demo webfetch loop logscan native-tools morph.o logic.o
+
+# Python の read_cookie.py / fetcher.py を置き換える native 入口。
+# neodax の web 分類ライブラリを再利用し、curl_cffi を使わない。
+NATIVE_WEB_LIBS = ../src/lib/libnxc_web.a ../src/lib/libnxc_core.a
+NATIVE_WEB_FLAGS = -I../src $(LDFLAGS) -framework Security -lsqlite3 -lpthread
+
+../src/lib/libnxc_web.a ../src/lib/libnxc_core.a:
+	$(MAKE) -C ../src nx-categories
+
+native-tools: read_cookie fetcher
+
+read_cookie: read_cookie.cpp $(NATIVE_WEB_LIBS)
+	$(CXX) $(CXXFLAGS) -I../src read_cookie.cpp $(NATIVE_WEB_LIBS) $(NATIVE_WEB_FLAGS) -o read_cookie
+
+fetcher: fetcher.cpp fetcher.hpp $(NATIVE_WEB_LIBS)
+	$(CXX) $(CXXFLAGS) -DNX_FETCHER_CLI -I../src fetcher.cpp $(NATIVE_WEB_LIBS) $(NATIVE_WEB_FLAGS) -o fetcher
 
 essay: essay.cpp essay_categories.hpp chain_layers.hpp kotoba_ring.hpp
 	$(CXX) $(CXXFLAGS) -I../src/integration/plan essay.cpp -o essay
@@ -35,8 +51,8 @@ kotoba_demo: kotoba_demo.cpp
 browser.o: browser.mm
 	$(CXX) $(OBJCFLAGS) -c browser.mm -o browser.o
 
-webfetch: webfetch.cpp browser.o
-	$(CXX) $(CXXFLAGS) webfetch.cpp browser.o $(LDFLAGS) -o webfetch
+webfetch: webfetch.cpp browser.o $(NATIVE_WEB_LIBS)
+	$(CXX) $(CXXFLAGS) -I../src webfetch.cpp browser.o $(NATIVE_WEB_LIBS) $(NATIVE_WEB_FLAGS) -o webfetch
 
 loop: loop.cpp
 	$(CXX) $(CXXFLAGS) loop.cpp -o loop
@@ -44,7 +60,13 @@ loop: loop.cpp
 logscan: logscan.cpp
 	$(CXX) $(CXXFLAGS) logscan.cpp -o logscan
 
+morph.o: morph.cpp morph.hpp
+	$(CXX) $(CXXFLAGS) -c morph.cpp -o morph.o
+
+logic.o: logic.cpp logic.hpp
+	$(CXX) $(CXXFLAGS) -c logic.cpp -o logic.o
+
 # 自律の巡: loop_plan.txt に版を書いてから: make loop && ./loop
 # 調べたい語を queries.rest に書いてから: make webfetch && make essay
 # 修繕の巡: make mend && ./mend && ./think
-.PHONY: all
+.PHONY: all native-tools

@@ -8,10 +8,6 @@
 
 #include "nx_jump.hpp"
 
-#if defined(__APPLE__)
-#include <ApplicationServices/ApplicationServices.h>
-#endif
-
 namespace nxview {
 
 Kind kind_from_path(const char *path) {
@@ -91,36 +87,29 @@ static bool load_html(const char *path, std::vector<Widget> &out, std::string &e
     return true;
 }
 
-/* ---- pdf: ページごとに 1 ウィジェット (CoreGraphics) ---- */
-static bool load_pdf(const char *path, std::vector<Widget> &out, std::string &err) {
-#if defined(__APPLE__)
-    CFURLRef url = CFURLCreateFromFileSystemRepresentation(
-        kCFAllocatorDefault, (const UInt8 *)path, (CFIndex)std::strlen(path), false);
-    if (!url) { err = "bad url"; return false; }
-    CGPDFDocumentRef doc = CGPDFDocumentCreateWithURL(url);
-    CFRelease(url);
-    if (!doc) { err = std::string("cannot open pdf ") + path; return false; }
-    size_t n = CGPDFDocumentGetNumberOfPages(doc);
-    for (size_t i = 1; i <= n; ++i) {
-        CGPDFPageRef page = CGPDFDocumentGetPage(doc, i);
-        CGRect box = CGPDFPageGetBoxRect(page, kCGPDFMediaBox);
+/* ---- pdf: 分析結果から、ページごとに 1 ウィジェットを作る ---- */
+static bool load_pdf(const char *path, std::vector<Widget> &out, std::string &err,
+                     PdfAnalysis *analysis_out) {
+    PdfAnalysis analysis;
+    if (!analyze_pdf(path, analysis, err)) return false;
+    if (analysis_out) *analysis_out = analysis;
+    for (const PdfPage &page : analysis.pages) {
         Widget w;
-        w.name = "page" + std::to_string(i);
-        /* 2 列に並べる ( emulator の表示域に収めるため) */
-        w.x = 24 + (double)((i - 1) % 2) * 320;
-        w.y = 24 + (double)((i - 1) / 2) * 420;
+        w.name = "page" + std::to_string(page.number);
+        /* 2 列に並べる ( emulator の表示域に収めるため)。
+           従来の表示寸法は変えず、本文は報告用の先頭だけにする。 */
+        w.x = 24 + (double)((page.number - 1) % 2) * 320;
+        w.y = 24 + (double)((page.number - 1) / 2) * 420;
         w.w = 300; w.h = 400;
-        (void)box;
+        w.text = page.text.substr(0, 160);
         out.push_back(w);
     }
-    CGPDFDocumentRelease(doc);
     if (out.empty()) { err = "pdf has no pages"; return false; }
     return true;
-#else
-    (void)path; (void)out;
-    err = "pdf は macOS でだけ読める";
-    return false;
-#endif
+}
+
+bool analyze_pdf(const char *path, PdfAnalysis &out, std::string &err) {
+    return the2_pdf::analyze(path, out, err);
 }
 
 /* ---- pptx: スライドごとに 1 ウィジェット (unzip で slide XML) ---- */
@@ -178,13 +167,15 @@ static bool load_pptx(const char *path, std::vector<Widget> &out, std::string &e
     return true;
 }
 
-bool load(const char *path, std::vector<Widget> &out, std::string &err) {
+bool load(const char *path, std::vector<Widget> &out, std::string &err,
+          PdfAnalysis *pdf) {
     out.clear();
+    if (pdf) { pdf->title.clear(); pdf->pages.clear(); }
     Kind k = kind_from_path(path);
     switch (k) {
         case Kind::Txt:  return load_txt(path, out, err);
         case Kind::Html: return load_html(path, out, err);
-        case Kind::Pdf:  return load_pdf(path, out, err);
+        case Kind::Pdf:  return load_pdf(path, out, err, pdf);
         case Kind::Pptx: return load_pptx(path, out, err);
         default: err = std::string("unknown view type: ") + path; return false;
     }

@@ -1,0 +1,21 @@
+# 動画 scrape の実装要求 (neodax the2 の構造化 spec)
+# 現在位置を含むセグメントだけを先頭から少量 Range 読みする。前のセグメントは読まない。
+# HLS のメディア・シーケンス/byte range、直接 URL、MPD SegmentURL/mediaRange を扱う。
+# 通信は先に全部計画し、JS検査結果から役立つ候補だけを選ぶ。失敗時は順番に fallback。
+# 未実行の低優先度依頼を先に取消し、実行中は開始が早い＝長く実行しているものから取消す。
+# ブラウザ app/Cookies DB を native C++ で読み、Cookie 値をログに出さない。Python/PDF viewは作らない。
+# 参考: RFC 8216 (https://www.rfc-editor.org/rfc/rfc8216.html)、Apple WKHTTPCookieStore。
+# DASH の mediaRange は SegmentURL 内のバイト範囲として扱う。
+
+state video=none
+state candidates=js
+state range=current
+state cancelled=oldest
+state body=prefix
+
+goal scrape range=current,body=prefix
+
+step inspect JS検査結果を先に読む do: candidates=js
+step plan 現在位置のセグメントと役立つ通信だけを選ぶ requires: inspect do: range=current
+step cancel 未実行を先に実行中は oldest first で取り消す requires: plan do: cancelled=oldest
+step fetch 現在位置から小さく読む requires: cancel do: body=prefix
